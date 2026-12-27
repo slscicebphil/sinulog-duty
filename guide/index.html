@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../scanner/icon-192.png">
+<title>Sinulog Duty guide</title>
+<!-- The guide for officers and maintainers. All words are in GUIDE below. The QR codes are made from this page's own address, so they stay right if the pages move. -->
+<style>
+  :root { --navy:#1b2a5c; --muted:#5b6779; --line:#cbd5e1; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 Roboto, system-ui, "Segoe UI", Arial, sans-serif; color:#1f2937; background:#eef1f5; }
+  header { background:var(--navy); color:#fff; padding:14px 16px; border-bottom:5px solid #f78c1e; }
+  h1 { font-size:20px; margin:0; } header p { margin:2px 0 0; font-size:14px; }
+  main { max-width:820px; margin:0 auto; padding:14px 12px 40px; }
+  section { background:#fff; border-radius:12px; padding:14px 16px; margin-bottom:12px; }
+  h2 { font-size:18px; margin:0 0 8px; color:var(--navy); } h3 { font-size:16px; margin:0 0 4px; } p { margin:4px 0 10px; }
+  a { color:#1d4ed8; }
+  button, .btn { font:inherit; min-height:46px; padding:10px 18px; border-radius:9px; border:1px solid var(--line); background:#fff; color:inherit; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+  button:disabled { opacity:.45; cursor:default; } .main { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .apps { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+  .app { border:1px solid var(--line); border-radius:12px; padding:12px; text-align:center; } .app svg { width:170px; height:170px; display:block; margin:6px auto; }
+  .app small { display:block; overflow-wrap:anywhere; color:var(--muted); margin:6px 0 8px; }
+  .pick { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; } .pick button.on { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .card { border:1px solid var(--line); border-radius:12px; padding:14px; min-height:190px; display:flex; flex-direction:column; }
+  .card .n { font-size:14px; color:var(--muted); } .card .body { flex:1; font-size:17px; } .card .body ul { margin:6px 0; padding-left:22px; }
+  .nav { display:flex; justify-content:space-between; gap:8px; margin-top:12px; }
+  .muted { color:var(--muted); font-size:14px; }
+  @media print { header p, #steps, .btn { display:none; } section { break-inside:avoid; } }
+</style>
+</head>
+<body>
+<header><h1>Sinulog Duty guide</h1><p>For officers and maintainers of Surf Life Saving Cebu</p></header>
+<main>
+  <section>
+    <h2>Open the apps</h2>
+    <p>Point a phone’s camera at a code, or tap the button. Sign in with the Google Account that a maintainer approved.</p>
+    <div class="apps" id="apps"></div>
+  </section>
+  <section id="steps">
+    <h2>How to</h2>
+    <div class="pick" id="pick"></div>
+    <div class="card"><div class="n" id="n"></div><h3 id="t"></h3><div class="body" id="b"></div>
+      <div class="nav"><button id="back">Back</button><button id="next" class="main">Next</button></div></div>
+  </section>
+  <section><p class="muted" style="margin:0">Volunteers’ details: <a href="../privacy.html">Privacy Notice</a></p></section>
+</main>
+<script src="../lib/qrcode.js"></script>
+<script>
+const SCAN = new URL('../scanner/', location.href).href, DASH = new URL('../dashboard/', location.href).href, HOME = new URL('../', location.href).href;
+const link = (u, t) => '<a href="' + u + '" target="_blank" rel="noopener">' + t + '</a>', list = (...x) => '<ul>' + x.map((y) => '<li>' + y + '</li>').join('') + '</ul>';
+const APPS = [['Phone scanner', 'For officers who scan ID cards', SCAN], ['Map dashboard', 'For the Base laptop', DASH], ['Maintainer page', 'People, officers, hours and backups', HOME]];
+const GUIDE = [
+  ['Install on an iPhone', [
+    ['Open the scanner in Safari', 'Open ' + link(SCAN, 'the phone scanner') + ' in Safari, not in Messenger’s own browser.'],
+    ['Add it to the Home Screen', 'Tap the Share button, then <b>Add to Home Screen</b>, then <b>Add</b>.'],
+    ['Open it and sign in', 'Open it from the new icon. Tap <b>Sign in with Google</b> and choose your approved account.'],
+    ['Allow the camera', 'Tap <b>Start scanning</b>, then <b>Allow</b>. You are ready.']]],
+  ['Install on Android', [
+    ['Open the scanner in Chrome', 'Open ' + link(SCAN, 'the phone scanner') + ' in Chrome, not in Messenger’s own browser.'],
+    ['Add it to the Home screen', 'Tap the three dots, then <b>Add to Home screen</b> or <b>Install app</b>.'],
+    ['Open it and sign in', 'Open it from the new icon. Tap <b>Sign in with Google</b> and choose your approved account.'],
+    ['Allow the camera', 'Tap <b>Start scanning</b>, then <b>Allow</b>. You are ready.']]],
+  ['Scan people', [
+    ['Before you leave for duty', 'Open the scanner once with signal, so the newest list of people is on your phone.'],
+    ['Time in', 'Tap <b>Start scanning</b> and point at the QR code. The first scan of the day is the time in.'],
+    ['Time out', 'Scan the same card again. The phone asks before it records a time out. A scan soon after the time in is not counted.'],
+    ['No card, or a walk-in', 'Give them a Spare ID card and scan it. The phone asks who is using it.'],
+    ['No signal', 'Keep scanning. Everything stays on the phone with its real time, and goes out when the signal is back.'],
+    ['Before you go home', 'Open <b>Sync</b> and wait for <b>Everything is sent</b>.']]],
+  ['Run the Base laptop', [
+    ['Open the dashboard', 'Open ' + link(DASH, 'the map dashboard') + ' in Chrome and sign in.'],
+    ['Open a station', 'Click a place on the map and set it to <b>Active</b>. Every place starts each day Inactive.'],
+    ['Send people', 'Choose people under <b>At Base</b>, then send them to a place with their roles.'],
+    ['Radio calls', 'Press <b>Field</b> for roll calls, requests and announcements. Stations report by radio, and you type it in.'],
+    ['The TV', 'Press <b>Open TV view</b> and drag that window to the TV. It never shows health details.']]],
+  ['One-day laptop pass', [
+    ['What it is', 'Someone who is not an officer can run the Base laptop for one day. They see no health details and no emergency contacts, and can’t open the maintainer page, Edit Mode or the daily report.'],
+    ['Give it', 'The person times in first. On the dashboard: <b>Menu</b> > <b>One-day laptop pass…</b>. The Incident Commander or an officer with <b>Can give the pass</b> signs in, chooses the person, and types their Google email.'],
+    ['They sign in', 'Press <b>Sign in as…</b>. What is waiting is sent first, then the last person’s copy is erased from the laptop.'],
+    ['When an officer arrives', 'After an officer times in, the laptop asks <b>Take over?</b> They sign in with their own account, or press <b>Not now</b>.'],
+    ['It ends by itself', 'At 11:59 PM, or when the person times out. If records are still waiting, an officer signs in and they are sent.']]],
+  ['Daily report', [
+    ['After everyone has timed out', 'On the dashboard: <b>Menu</b> > <b>Daily report…</b>. Volunteers, hours, places and roles are filled in already.'],
+    ['Type the rest', 'Patients and incidents as totals, supplies, expenses and remarks. Never type a patient’s name. An empty box prints “Not recorded”.'],
+    ['Save it', 'Press <b>Print or save as PDF</b>. It is one A4 page. What you type stays on this laptop only.']]],
+  ['Maintainer: before a duty day', [
+    ['Load the newest people', 'Open the ' + link(HOME, 'maintainer page') + ', then <b>People</b>, and press <b>Load people from the tracker</b>. Read the preview before you save.'],
+    ['Correct a detail', 'Under <b>Corrections</b>, find the person and type the right value. It stays, also after the next load.'],
+    ['Check the officers', 'On the same page, under <b>Officers</b>, check that everyone on duty is ticked Active. Do this the day before.'],
+    ['Same version everywhere', 'On every device, tap <b>Update</b> if a yellow bar offers it. The version is at the bottom of each app.'],
+    ['One test scan', 'Scan one card and check that the name shows on the laptop.']]],
+  ['Maintainer: after a duty day', [
+    ['Everything is sent', 'Ask every officer to open <b>Sync</b> and check for <b>Everything is sent</b>.'],
+    ['Nobody left on duty', 'On the dashboard, check who is still on duty, and that the Spare ID cards are back.'],
+    ['Save a backup', 'Open the ' + link(HOME, 'maintainer page') + ', then <b>Backup</b>, and press <b>Save a backup</b>.'],
+    ['Hours for the tracker', 'Under <b>Hours</b>, choose the day and press <b>Save a file for the tracker</b>. Drag the file into Google Drive. In the tracker spreadsheet: <b>Tracker</b> > <b>Bring in records from Sinulog Duty</b>. The same file twice does no harm.'],
+    ['Keep it private', 'Put the backup file in the group’s private Drive folder. It has names and health notes, so never send it in a group chat.']]],
+  ['When something goes wrong', [
+    ['One phone shows nothing new', 'Check its signal, then tap <b>Sync now</b>. If that fails, close the app and open it again.'],
+    ['It says you are not on the Officers list', 'Ask a maintainer to check your exact Google email under <b>Officers</b>. Scans that were not sent stay on the phone.'],
+    ['Never do these while records are waiting', list('Don’t tap Erase', 'Don’t clear the browser’s data', 'Don’t remove the app')],
+    ['Everything stops updating', 'Keep scanning. If the free daily limit is used up, it starts again at 4 PM and the devices send what they kept.'],
+    ['Nothing works', 'Write the time, the ID and in or out on paper, and call a maintainer.']]]
+];
+const $ = (id) => document.getElementById(id); let g = 0, i = 0;
+$('apps').innerHTML = APPS.map(([t, d, u]) => { const q = qrcode(0, 'M'); q.addData(u); q.make(); return '<div class="app"><h3>' + t + '</h3><div class="muted">' + d + '</div>' + q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }) + '<small>' + u + '</small><a class="btn main" href="' + u + '" target="_blank" rel="noopener">Open</a></div>'; }).join('');
+function draw() {
+  $('pick').innerHTML = GUIDE.map((x, k) => '<button data-k="' + k + '" class="' + (k === g ? 'on' : '') + '">' + x[0] + '</button>').join('');
+  $('pick').querySelectorAll('button').forEach((b) => { b.onclick = () => { g = +b.dataset.k; i = 0; draw(); }; });
+  const s = GUIDE[g][1]; $('n').textContent = 'Step ' + (i + 1) + ' of ' + s.length; $('t').textContent = s[i][0]; $('b').innerHTML = '<p>' + s[i][1] + '</p>';
+  $('back').disabled = i === 0; $('next').disabled = i === s.length - 1;
+}
+$('back').onclick = () => { i--; draw(); }; $('next').onclick = () => { i++; draw(); }; draw();
+</script>
+</body>
+</html>
