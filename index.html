@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1b2a5c">
+<link rel="icon" href="scanner/icon-192.png">
+<title>Sinulog Duty</title>
+<!--
+  Sinulog Duty: the start page, for officers and maintainers. The scanner is in scanner/, the map dashboard in dashboard/, the shared parts in lib/.
+  Officers see how to open the apps. Maintainers also see people, officers, hours, backup, modules and clean-up.
+
+  Who can get in: the officers list in Firebase and the access rules (firestore.rules), not this page. Hiding a section here is only for tidiness.
+  The tracker spreadsheet is only ever read, and only when a maintainer presses "Load people from the tracker". Its link is kept in Firebase.
+  Never put a password, a key, a spreadsheet link or anyone's name or email in this file.
+
+  v0.4 28 Dec 2026  Corrections; who approves waivers and who can give the one-day pass; Spare ID cards in hand; a file with the hours for the tracker.
+  v0.1 25 Dec 2026  First version.
+-->
+<style>
+  :root { --navy:#1b2a5c; --muted:#5b6779; --line:#cbd5e1; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 Roboto, system-ui, "Segoe UI", Arial, sans-serif; color:#1f2937; background:#eef1f5; }
+  header { background:var(--navy); color:#fff; padding:14px 16px; border-bottom:5px solid #f78c1e; }
+  header > div { max-width:876px; margin:0 auto; }
+  h1 { font-size:20px; margin:0; } header p { margin:2px 0 0; font-size:14px; }
+  main { max-width:900px; margin:0 auto; padding:14px 12px 40px; }
+  section, details.card { background:#fff; border-radius:12px; padding:14px 16px; margin-bottom:12px; }
+  h2 { font-size:17px; margin:0 0 6px; } h3 { font-size:16px; margin:18px 0 4px; } p { margin:4px 0 8px; }
+  details.card { padding:0 16px; } details.card[open] { padding-bottom:16px; }
+  details.card > summary { display:flex; flex-wrap:wrap; gap:0 10px; align-items:center; min-height:56px; padding:8px 24px 8px 0; position:relative; list-style:none; font-weight:400; }
+  details.card > summary::-webkit-details-marker { display:none; }
+  details.card > summary::after { content:""; position:absolute; right:4px; top:50%; width:9px; height:9px; border:solid var(--muted); border-width:0 2px 2px 0; transform:translateY(-70%) rotate(45deg); }
+  details.card[open] > summary::after { transform:translateY(-30%) rotate(-135deg); }
+  details.card > summary h2 { margin:0; } summary .muted { flex:1 1 auto; } summary .red { color:#b91c1c; font-weight:600; }
+  button, .btn { font:inherit; min-height:46px; padding:10px 18px; border-radius:9px; border:1px solid var(--line); background:#fff; color:inherit; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0; }
+  .main { background:var(--navy); color:#fff; border-color:var(--navy); } button:disabled { opacity:.5; cursor:default; }
+  .danger { border-color:#b91c1c; color:#b91c1c; }
+  .st { padding:9px 12px; border-radius:8px; background:#f1f5f9; margin-top:8px; overflow-wrap:anywhere; white-space:pre-line; }
+  .st.ok { background:#dcf5e3; color:#14532d; } .st.bad { background:#fde2e2; color:#7f1d1d; } .st.warn { background:#fef3c7; color:#713f12; } .st:empty { display:none; }
+  main > .st, #boss > .st { margin:0 0 12px; border-radius:12px; padding:12px 16px; }
+  input, select, textarea { font:inherit; min-height:46px; padding:10px 12px; border:1px solid #94a3b8; border-radius:8px; max-width:100%; background:#fff; color:inherit; } textarea { width:100%; min-height:90px; }
+  input.wide { width:100%; } label.over { display:block; margin:8px 0 4px; font-weight:600; }
+  input[type=checkbox] { width:24px; height:24px; min-height:0; flex:none; margin:0; padding:0; accent-color:var(--navy); }
+  .tick { display:flex; gap:12px; align-items:center; min-height:46px; cursor:pointer; padding:4px 0; }
+  ul { list-style:none; margin:0; padding:0; } li { padding:9px 0; border-top:1px solid #e2e8f0; overflow-wrap:anywhere; } li b { display:block; }
+  .muted { color:var(--muted); font-size:14px; }
+  .wrap { overflow-x:auto; } table { border-collapse:collapse; width:100%; font-size:14px; margin-top:8px; } th, td { text-align:left; padding:7px 8px; border-bottom:1px solid #e2e8f0; white-space:pre-line; vertical-align:top; } th { background:#f1f5f9; }
+  details:not(.card) > summary { cursor:pointer; font-weight:600; padding:11px 0; min-height:46px; }
+  .open a { flex:1 1 220px; min-height:60px; font-size:18px; } .links a { flex:1 1 220px; }
+  .box { border:2px solid var(--navy); border-radius:12px; padding:14px; margin-top:12px; } .box.red { border-color:#b91c1c; }
+  .facts { display:grid; grid-template-columns:repeat(auto-fill, minmax(132px, 1fr)); gap:8px; margin:8px 0; } .facts div { background:#f1f5f9; border-radius:8px; padding:8px 10px; font-size:14px; } .facts b { display:block; font-size:20px; }
+  .people li { display:flex; flex-wrap:wrap; gap:2px 20px; align-items:center; } .people li > div { flex:1 1 220px; min-width:0; }
+  .people .row { gap:0 24px; margin:0; } @media (max-width:560px) { #oMail, #oName { width:100%; } }
+  .hits button { width:100%; justify-content:flex-start; text-align:left; margin-top:6px; }
+  input.typed { width:130px; text-transform:uppercase; }
+  :focus-visible { outline:3px solid #f78c1e; outline-offset:2px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header><div><h1>Sinulog Duty</h1><p>Surf Life Saving Cebu · Volunteer attendance and deployment</p></div></header>
+<main>
+  <section id="off" hidden><h2>Not connected to Firebase yet</h2><p>This app is almost ready. The maintainer still has to connect it to its Firebase project. After that, officers can sign in here.</p></section>
+  <section id="door">
+    <h2>Sign in</h2>
+    <p id="who">Use the Google Account that a maintainer added for you.</p>
+    <div class="row"><button id="in" class="main" disabled>Sign in with Google</button><button id="again" hidden>Check again</button><button id="out" hidden>Sign out</button></div>
+    <div id="s1" class="st" role="status">Loading…</div>
+  </section>
+  <section id="apps" hidden>
+    <h2>Open the apps</h2>
+    <div class="row open"><a class="btn main" href="scanner/">Phone scanner</a><a class="btn main" href="dashboard/">Map dashboard</a></div>
+    <p class="muted">Use the scanner on phones and the dashboard on the laptop. Sign in with this same account.</p>
+    <div class="row links"><a class="btn" href="guide/">How-to guide</a><a class="btn" href="privacy.html">Privacy notice</a></div>
+  </section>
+
+  <div id="boss" hidden>
+  <div id="stage" class="st" role="status"></div>
+  <div id="remind" class="st bad" role="status"></div>
+
+  <details class="card" id="cPeople"><summary><h2>People</h2><span class="muted" id="hPeople"></span></summary>
+    <label class="over" for="sheet">Link of the tracker spreadsheet</label>
+    <input class="wide" id="sheet" type="url" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/…">
+    <p class="muted">Remembered after the first load. Google asks to let this page view your Google Sheets. It cannot change them.</p>
+    <div class="row"><button id="load" class="main">Load people from the tracker</button><button id="pick">Load from files (CSV)</button><input type="file" id="files" accept=".csv,text/csv,text/plain" multiple hidden></div>
+    <p class="muted">Nothing is saved until you have seen what changes. Home addresses, birthdays, medication and email addresses of volunteers are never saved.</p>
+    <div id="s2" class="st" role="status"></div>
+    <div id="pv" class="box" hidden></div>
+  </details>
+
+  <details class="card" id="cOff"><summary><h2>Officers</h2><span class="muted" id="hOff"></span></summary>
+    <p><b>Active</b> can open the apps. <b>Maintainer</b> can also use everything on this page. <b>Approves waivers</b> can clear a person here with a waiver. <b>Can give the pass</b> can lend the Base laptop to someone for one day (dashboard, Menu). A tick is saved at once. Nobody can change their own.</p>
+    <ul id="offs" class="people"></ul>
+    <h3>Add an officer</h3>
+    <div class="row"><input id="oMail" type="email" autocomplete="off" placeholder="Google Account email" aria-label="Email of the new officer"><input id="oName" autocomplete="off" placeholder="Name" aria-label="Name of the new officer"><button id="oAdd">Add officer</button></div>
+    <p class="muted">To use the tracker’s Officers tab, load people from the tracker. It shows who gets access and who loses it.</p>
+    <div id="s3" class="st" role="status"></div>
+  </details>
+
+  <details class="card" id="cIc"><summary><h2>Main Incident Commander</h2><span class="muted" id="hIc"></span></summary>
+    <p>This person gets the Incident Commander role as soon as they time in.</p>
+    <label class="over" for="icq">Search by name or ID</label>
+    <input class="wide" id="icq" type="search" autocomplete="off">
+    <div id="hits" class="hits"></div>
+    <div class="row"><button id="icok" class="main" disabled>Save</button><button id="icno">Choose nobody</button></div>
+    <div id="s4" class="st" role="status"></div>
+  </details>
+
+  <details class="card" id="cFix"><summary><h2>Corrections</h2><span class="muted" id="hFix"></span></summary>
+    <p>Correct one detail of one person. It stays, also when the people are loaded again. Nothing in the tracker changes until you bring in the hours file.</p>
+    <label class="over" for="fq">Person: search by name or ID</label>
+    <input class="wide" id="fq" type="search" autocomplete="off"><div id="fhits" class="hits"></div>
+    <div id="fbox" hidden><label class="over" for="ff">What to correct</label><select id="ff" class="wide"></select><p class="muted" id="fnow"></p>
+      <label class="over" for="fv">Correct value</label><input class="wide" id="fv" autocomplete="off"><select id="fs" class="wide" hidden></select>
+      <div id="fwhy" hidden><label class="over" for="fr">Reason for the waiver</label><input class="wide" id="fr" autocomplete="off"></div>
+      <div class="row"><button id="fok" class="main">Save the correction</button></div></div>
+    <div id="s11" class="st" role="status"></div>
+    <details><summary>Corrections made so far</summary><ul id="flist"></ul></details>
+  </details>
+
+  <details class="card" id="cCards"><summary><h2>Spare ID cards in hand</h2><span class="muted" id="hCards"></span></summary>
+    <p>How many printed Spare ID cards are really at Base. The dashboard offers only those, starting from 001. Leave it empty for all of them.</p>
+    <div class="row"><input id="cn" type="number" min="0" max="999" inputmode="numeric" aria-label="Spare ID cards in hand"><button id="cok" class="main">Save</button></div>
+    <div id="s12" class="st" role="status"></div>
+  </details>
+
+  <details class="card" id="cHours"><summary><h2>Hours</h2><span class="muted">Who was on duty and for how long</span></summary>
+    <div class="row"><label for="d1">From</label><input type="date" id="d1"><label for="d2">to</label><input type="date" id="d2"><button id="hours" class="main">Show hours</button></div>
+    <p class="muted">31 days at most. The whole Tour of Duty reads many records, so do that only once or twice, after the last day.</p>
+    <div id="s6" class="st" role="status"></div>
+    <div class="wrap"><table id="ht" hidden></table></div>
+    <div class="row"><button id="csv" hidden>Save as spreadsheet file</button></div>
+    <h3>Send the hours to the tracker</h3>
+    <p>This saves a file with the scans, walk-ins, changes, Spare ID cards and corrections of the days chosen above. In the tracker, open Tracker &gt; Bring in records from Sinulog Duty and choose the file. Then the Summary and the certificates are right. The same file twice does no harm. It works only while real duty is on, so test scans can’t get in.</p>
+    <div class="row"><button id="hand">Save a file for the tracker</button></div>
+    <div id="s13" class="st" role="status"></div>
+    <details><summary>Compare with the tracker’s Duty Matrix</summary>
+      <p class="muted">In the tracker, select the Duty Matrix from Volunteer ID to Hours on Duty, copy it, and paste it here. It stays on this page. Use the same dates as above.</p>
+      <textarea id="paste" aria-label="Pasted Duty Matrix"></textarea><div class="row"><button id="cmp">Compare the hours</button></div>
+      <div id="s7" class="st" role="status"></div></details>
+  </details>
+
+  <details class="card" id="cBack"><summary><h2>Backup</h2><span class="muted" id="hBack"></span></summary>
+    <p>Save one after every duty day and keep it somewhere safe. The file has names, phone numbers and health notes, so do not post or share it.</p>
+    <p class="muted"><b>Save a backup</b> holds the days since the last one, so keep every file. <b>Save everything</b> reads the whole Tour of Duty: use it at the end.</p>
+    <div class="row"><button id="bsave" class="main">Save a backup</button><button id="ball">Save everything</button><button id="bpick">Restore from a backup…</button><input type="file" id="bfile" accept=".json,application/json" hidden></div>
+    <div id="s8" class="st" role="status"></div>
+    <div id="rs" class="box" hidden><h2>Check before restoring</h2><div id="rst"></div>
+      <p>Scans and actions that are missing are added. Those already here stay as they are.</p>
+      <label class="tick"><input type="checkbox" id="rp"><span>Also put back the people list from the backup. It replaces the list in the app.</span></label>
+      <label class="tick"><input type="checkbox" id="ro"><span>Also put back the officers from the backup. This can change who has access.</span></label>
+      <div class="row"><button id="rgo" class="main">Restore</button><button id="rno">Cancel</button></div></div>
+  </details>
+
+  <details class="card" id="cPerf"><summary><h2>How the app is doing</h2><span class="muted">Speed and problems on every device</span></summary>
+    <p>Only times and counts are kept, never names.</p>
+    <div class="row"><label for="d3">Day</label><input type="date" id="d3"><button id="perf" class="main">Collect and show</button><button id="pfile" hidden>Save this report</button></div>
+    <div id="s9" class="st" role="status"></div>
+    <div class="wrap"><table id="pt" hidden></table></div>
+    <div class="wrap"><table id="pd" hidden></table></div>
+    <details><summary>What each line means</summary><ul id="pw"></ul></details>
+    <p class="muted" id="use"></p>
+  </details>
+
+  <details class="card" id="cMods"><summary><h2>Modules</h2><span class="muted">Extra features, on or off</span></summary>
+    <p>Take the tick off to turn one off on every device at once.</p>
+    <div id="modlist"></div>
+  </details>
+
+  <details class="card" id="cStage"><summary><h2>Clean-up and real duty</h2><span class="muted" id="hStage"></span></summary>
+    <div id="test">
+      <p>Test records can be cleared until real duty starts.</p>
+      <div class="row"><button id="clr" class="danger">Clear today’s scans…</button><button id="clrs" class="danger">Clear walk-ins, pins and places…</button></div>
+      <div id="sure" class="box red" hidden><p id="suret"></p><div class="row"><button id="yes" class="danger">Yes, clear</button><button id="no">Cancel</button></div></div>
+      <h3>Start real duty</h3>
+      <p>Do this once, after the last test and before the first real scan. From then on, nobody can delete records, not even a maintainer, unless a maintainer goes back to the test stage first.</p>
+      <button id="go">Start real duty…</button>
+    </div>
+    <div id="real"><p>Real duty is on. Nobody can delete records.</p><button id="back">Go back to the test stage…</button></div>
+    <div id="sw" class="box red" hidden><p id="swt"></p><label class="over" for="swi" id="swl"></label>
+      <div class="row"><input id="swi" class="typed" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="swy" class="main" disabled></button><button id="swn">Cancel</button></div></div>
+    <div id="s10" class="st" role="status"></div>
+  </details>
+  </div>
+  <p class="muted" id="ver"></p>
+</main>
+<script type="module">
+import * as B from './lib/bridge.js';
+import { summary, together, TASKS, COUNTS } from './lib/stats.js';
+import { readTabs, parseCsv, whichTab, compare, TAB_NAMES } from './lib/people.js';
+import { makeFile } from './lib/handback.js';
+import { makeBackup, checkBackup, restoreBackup } from './lib/backup.js';
+import * as F from './lib/fb/firebase-firestore.js';
+
+const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+const $ = (id) => document.getElementById(id);
+const say = (id, text, kind) => { $(id).textContent = text; $(id).className = 'st' + (kind ? ' ' + kind : ''); };
+const el = (t, x, c) => { const n = document.createElement(t); if (c) n.className = c; if (x !== undefined) n.textContent = x; return n; };
+const MNL = (t, o) => new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: 'Asia/Manila' }, o)).format(new Date(t));
+const hhmm = (t) => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }).format(new Date(t));
+const dayName = (d) => MNL(d + 'T12:00:00+08:00', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(',', '');
+const when = (t) => dayName(B.ymd(t)) + ', ' + hhmm(t);
+const millis = (t) => !t ? 0 : typeof t === 'number' ? t : t.toMillis ? t.toMillis() : Date.parse(t) || 0;
+const count = (n, one, more) => n + ' ' + (n === 1 ? one : more);
+const table = (id, head, rows) => { const t = $(id), tr = (c, tag) => { const r = document.createElement('tr'); c.forEach((x) => r.append(el(tag, String(x)))); return r; }; t.replaceChildren(tr(head, 'th'), ...rows.map((r) => tr(r, 'td'))); t.hidden = !rows.length; };
+const save = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+/** Runs a button's work once at a time and shows a plain message if it fails. */
+const act = (btn, out, fn) => { $(btn).onclick = async () => { $(btn).disabled = true; try { await fn(); } catch (e) { say(out, B.why(e), 'bad'); } finally { $(btn).disabled = false; showUse(); } }; };
+function showUse() { const u = B.usage(); $('use').textContent = 'This device today: ' + u.r + ' of 50,000 free reads and ' + u.w + ' of 20,000 free writes. All devices share those limits.'; }
+
+// ---------- Sign in ----------
+let me = null, people = null, officers = [], settings = {}, token = '', fixes = {};
+async function opened() {
+  $('apps').hidden = $('boss').hidden = $('again').hidden = true; me = null;
+  const u = await B.signedIn();
+  $('in').hidden = !!u; $('in').disabled = false; $('out').hidden = !u;
+  if (!u) { $('who').textContent = 'Use the Google Account that a maintainer added for you.'; say('s1', ''); return; }
+  $('who').textContent = 'Signed in as ' + u.email; say('s1', 'Checking your access…');
+  try { me = await B.access(); }
+  catch (e) { $('again').hidden = false; return say('s1', e.code === 'NOT_OFFICER' ? 'This account does not have access yet. Ask a maintainer to add ' + u.email + ', then press Check again.' : B.why(e), 'bad'); }
+  me.email = String(me.email || u.email).toLowerCase();
+  $('who').textContent = 'Signed in as ' + (me.name ? me.name + ' (' + me.email + ')' : me.email); say('s1', ''); $('apps').hidden = false;
+  if (!me.manage) return;
+  try { await fill(); $('boss').hidden = false; } catch (e) { $('again').hidden = false; say('s1', B.why(e), 'bad'); }
+}
+act('in', 's1', async () => { say('s1', 'Waiting for the Google window…'); await B.signIn(new URLSearchParams(location.search).get('as') || undefined); await opened(); });
+act('again', 's1', opened);
+act('out', 's1', async () => { token = ''; dropPreview(); closeAsks(); await B.signOut(); await opened(); });
+
+// ---------- What the maintainer sees ----------
+let lastScan = 0;
+async function fill() {
+  [settings, people, officers, fixes] = await Promise.all([B.readSettings(), B.getPeople(), B.readOfficers(), B.readFixes()]); settings = settings || {};
+  lastScan = await newestScan().catch(() => 0);
+  $('sheet').value = settings.sheet || ''; paint(); if (!people) $('cPeople').open = true;
+}
+/** When the newest scan came in. Looks only at what came after the last backup. */
+async function newestScan() {
+  const parts = [F.orderBy('srv', 'desc'), F.limit(25)], since = millis(settings.lastBackup); if (since) parts.unshift(F.where('srv', '>', F.Timestamp.fromMillis(since)));
+  const s = await F.getDocs(F.query(F.collection(B.db, 'events'), ...parts)); B.counted(Math.max(1, s.size), 0);
+  const all = s.docs.map((d) => d.data()), one = all.find((x) => x.kind === 'scan') || all[0]; return one ? millis(one.srv) : 0;
+}
+const persons = () => people ? people.ids.filter((p) => p.Type === 'Volunteer' || p.Type === 'Doctor') : [];
+function paint() {
+  const n = persons().length; $('hPeople').textContent = people ? count(n, 'person', 'people') + (people.at ? ', saved ' + when(millis(people.at)) : '') : 'No people yet. Start here.'; $('hPeople').classList.toggle('red', !people);
+  $('load').textContent = people ? 'Load people again' : 'Load people from the tracker';
+  const on = officers.filter((o) => o.active); $('hOff').textContent = count(on.length, 'officer has access', 'officers have access');
+  $('offs').replaceChildren(...officers.slice().sort((a, b) => b.active - a.active || (a.name < b.name ? -1 : 1)).map(officerRow));
+  const ic = persons().find((p) => p.ID === settings.mainIc); $('hIc').textContent = ic ? ic.Name : settings.mainIc ? settings.mainIc + ' is not on the people list' : 'Nobody chosen'; $('hIc').classList.toggle('red', !!settings.mainIc && !ic); $('icno').hidden = !settings.mainIc;
+  paintFixes(); $('hCards').textContent = settings.usableSpares ? settings.usableSpares + ' cards' : 'All of them'; $('cn').value = settings.usableSpares || '';
+  // Backup: red when there was never one, or a day with scans came after it
+  const b = millis(settings.lastBackup), today = B.ymd(Date.now()), scanDay = lastScan ? B.ymd(lastScan) : '';
+  const old = !b ? 'No backup has been made yet.' : scanDay && (B.ymd(b) < scanDay || (scanDay < today && b < lastScan)) ? 'The last backup is older than the scans of ' + dayName(scanDay) + '.' : '';
+  $('hBack').textContent = b ? 'Last backup: ' + when(b) : 'Never made'; $('hBack').classList.toggle('red', !!old);
+  $('remind').textContent = old ? old + ' Open Backup below and press Save a backup.' : '';
+  // Test stage or real duty
+  const live = settings.live === true;
+  say('stage', live ? 'Real duty is on' + (settings.liveAt ? ' since ' + when(millis(settings.liveAt)) : '') + '. Records can’t be deleted.' : 'Test stage: records can still be cleared.', live ? 'ok' : 'warn');
+  $('hStage').textContent = live ? 'Real duty is on' : 'Test stage'; $('test').hidden = live; $('real').hidden = !live; showUse();
+}
+
+// ---------- People: load, look, save ----------
+const sheetId = (s) => { const m = String(s).match(/\/d\/([\w-]{20,})/) || String(s).trim().match(/^([\w-]{20,})$/); return m ? m[1] : ''; };
+act('load', 's2', async () => {
+  dropPreview();
+  const id = sheetId($('sheet').value); if (!id) { $('sheet').focus(); throw new Error('Paste the link of the tracker spreadsheet first. It starts with https://docs.google.com/spreadsheets/'); }
+  if (!token) {
+    say('s2', 'Waiting for the Google window…');
+    const { GoogleAuthProvider, reauthenticateWithPopup } = await signInParts, p = new GoogleAuthProvider(); p.addScope(SCOPE); p.setCustomParameters({ login_hint: B.auth.currentUser.email });
+    token = GoogleAuthProvider.credentialFromResult(await reauthenticateWithPopup(B.auth.currentUser, p)).accessToken;
+  }
+  say('s2', 'Reading the tracker…');
+  const keys = Object.keys(TAB_NAMES), q = keys.map((k) => 'ranges=' + encodeURIComponent("'" + TAB_NAMES[k] + "'")).join('&');
+  const res = await fetch('https://sheets.googleapis.com/v4/spreadsheets/' + id + '/values:batchGet?' + q + '&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING', { headers: { Authorization: 'Bearer ' + token } }).catch(() => { throw { code: 'network' }; });
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) token = '';
+    const m = (((await res.json().catch(() => ({}))).error || {}).message) || '', tab = (m.match(/parse range: '?([^'!]+)/i) || [])[1];
+    throw new Error(res.status === 401 ? 'The Google permission has run out. Press the button again.' : /scope/i.test(m) ? 'The Google Sheets permission was not ticked. Press the button again and tick it.' : /has not been used|is disabled/i.test(m) ? 'Reading Google Sheets is not turned on for this app yet (Google Sheets API). Use Load from files for now.'
+      : res.status === 403 ? 'This Google Account cannot open that spreadsheet. Ask its owner to share it with you.' : res.status === 404 ? 'No spreadsheet was found at that link.' : tab ? 'The ' + tab + ' tab is missing from that spreadsheet. Is it the tracker?' : 'The spreadsheet could not be read (' + res.status + '). Try again in a minute.');
+  }
+  const got = (await res.json()).valueRanges || [], tabs = {}; keys.forEach((k, i) => { tabs[k] = (got[i] && got[i].values) || []; });
+  await preview(tabs, 'https://docs.google.com/spreadsheets/d/' + id + '/edit');
+});
+const signInParts = import('./lib/fb/firebase-auth.js');                       // loaded before the press, so the browser does not block the Google window
+signInParts.catch(() => {});
+
+// Files: each tab saved as CSV (File > Download > Comma-separated values). They may be chosen together or one by one.
+let fileTabs = {};
+$('pick').onclick = () => { $('files').value = ''; $('files').click(); };
+$('files').onchange = async () => {
+  const list = [...$('files').files]; if (!list.length) return; dropPreview();
+  try {
+    const odd = []; for (const f of list) { const g = parseCsv(await f.text()), k = whichTab(g); if (k) fileTabs[k] = g; else odd.push(f.name); }
+    const have = Object.keys(TAB_NAMES).filter((k) => fileTabs[k]), need = ['ids', 'clean', 'days'].filter((k) => !fileTabs[k]);
+    const words = (odd.length ? 'Not a tab of the tracker, so not used:\n' + odd.map((x) => '• ' + x).join('\n') + '\n' : '') + (have.length ? 'Ready:\n' + have.map((k) => '• ' + TAB_NAMES[k]).join('\n') + '\n' : '');
+    if (need.length) return say('s2', words + 'Still needed:\n' + need.map((k) => '• ' + TAB_NAMES[k]).join('\n') + '\nIn the tracker, open each tab, then File > Download > Comma-separated values. Press Load from files again to add them.', odd.length ? 'bad' : 'warn');
+    const tabs = fileTabs; fileTabs = {}; await preview(tabs, ''); if (odd.length) say('s2', words.trim(), 'warn');
+  } catch (e) { fileTabs = {}; say('s2', B.why(e), 'bad'); }
+};
+
+let pending = null;
+function dropPreview() { pending = null; $('pv').hidden = true; $('pv').replaceChildren(); }
+const more = (title, items) => { const d = el('details'), ul = el('ul'); d.append(el('summary', title), ul); ul.append(...items.map((x) => el('li', x))); return d; };
+const person = (p) => p.name + ' (' + p.id + ')';
+/** Who gets access and who loses it if the Officers tab is used. The person pressing the button never changes. */
+function officerChanges(list) {
+  const now = {}, tab = {}, out = { writes: [], gain: [], lose: [], up: [], down: [] }; officers.forEach((o) => { now[o.email] = o; }); (list || []).forEach((o) => { tab[o.email] = o; });
+  Object.values(tab).forEach((o) => {
+    if (o.email === me.email) return; const was = now[o.email], pickOf = (k) => (o[k] === null || o[k] === undefined ? !!(was && was[k]) : o[k]), manage = pickOf('manage'), approve = pickOf('approve'), give = pickOf('give'), vid = o.vid || (was && was.vid) || '', line = o.name + ' (' + o.email + ')';
+    if (!was && !o.active) return; if (was && was.active === o.active && was.manage === manage && was.approve === approve && was.give === give && was.vid === vid && was.name === o.name) return;
+    out.writes.push({ email: o.email, name: o.name, active: o.active, manage, approve, give, vid });
+    if (o.active && give && !(was && was.give)) out.up.push(line + ': can give the one-day pass'); if (was && was.give && !give) out.down.push(line + ': can no longer give the one-day pass');
+    if (o.active && !(was && was.active)) out.gain.push(line + (manage ? ', as maintainer' : '')); if (!o.active && was && was.active) out.lose.push(line);
+    if (o.active && was && was.active) { if (manage && !was.manage) out.up.push(line + ': maintainer'); if (!manage && was.manage) out.down.push(line + ': no longer a maintainer'); }
+  });
+  officers.filter((o) => o.active && !tab[o.email] && o.email !== me.email).forEach((o) => { out.writes.push({ email: o.email, active: false, manage: false, give: false, approve: false }); out.lose.push(o.name + ' (' + o.email + '), not in the tab'); });
+  return out;
+}
+async function preview(tabs, link) {
+  say('s2', 'Checking…');
+  const r = readTabs(tabs), rep = r.report, fixed = B.withFixes(r.people, fixes), c = compare(people, fixed); let scans = null;
+  if (!r.people.noticeVersion && people) r.people.noticeVersion = people.noticeVersion || '';
+  if (!r.people.usableSpares && people) r.people.usableSpares = people.usableSpares || '';
+  if (people && c.removed.length) scans = await B.liveDay().then((d) => d.scans, () => null);
+  const here = new Set((scans || []).map((s) => s.vid)), lost = c.removed.filter((p) => here.has(p.id)), pv = $('pv'), wrap = [];
+  const fact = (n, t) => { const d = el('div'); d.append(el('b', String(n)), document.createTextNode(t)); return d; }, facts = el('div', undefined, 'facts');
+  facts.append(fact(rep.volunteers, 'volunteers'), fact(rep.doctors, 'doctors'), fact(rep.spare, 'Spare IDs'), fact(rep.cleared, 'cleared'), fact(rep.notCleared.length, 'not cleared'), fact(rep.noConsent.length, 'without consent'), fact(rep.minors.length, 'under 18'), fact(rep.days.count, 'duty days'));
+  wrap.push(el('h2', 'Check before saving'), facts);
+  if (rep.days.count) wrap.push(el('p', 'Duty days: ' + (rep.days.count === 1 ? dayName(rep.days.first) : dayName(rep.days.first) + ' to ' + dayName(rep.days.last)) + '.'));
+  if (rep.test) wrap.push(el('p', count(rep.test, 'test ID is', 'test IDs are') + ' left out.', 'muted'));
+  if (rep.notCleared.length) wrap.push(more('Not cleared (' + rep.notCleared.length + ')', rep.notCleared.map((p) => person(p) + (p.reason ? ': ' + p.reason : ''))));
+  if (rep.noConsent.length) { const d = more('Without consent (' + rep.noConsent.length + ')', rep.noConsent.map(person)); d.querySelector('summary').after(el('p', 'Their phone number, health notes and emergency contact are left out.', 'muted')); wrap.push(d); }
+  if (rep.minors.length) wrap.push(more('Under 18 (' + rep.minors.length + ')', rep.minors.map(person)));
+  rep.warnings.forEach((w) => wrap.push(el('div', w, 'st warn')));
+
+  wrap.push(el('h3', 'What changes'));
+  if (!people) wrap.push(el('p', 'This is the first list. ' + count(c.added.length, 'ID is', 'IDs are') + ' added.'));
+  else if (!c.any) wrap.push(el('p', 'Nothing. The list is the same as the one in the app.'));
+  else [['New', c.added, person], ['Removed', c.removed, person], ['Clearance changed', c.clearance, (p) => person(p) + ': ' + p.from + ' → ' + p.to], ['Name changed', c.renamed, (p) => p.id + ': ' + p.from + ' → ' + p.name], ['Other details changed', c.details, person], ['Duty days added', c.daysAdded, dayName], ['Duty days removed', c.daysRemoved, dayName]]
+    .forEach(([t, l, f]) => { if (l.length) wrap.push(more(t + ' (' + l.length + ')', l.map(f))); });
+  const total = persons().length, gone = c.removed.length, stops = [];
+  if (lost.length) stops.push(count(lost.length, 'person who was', 'people who were') + ' scanned today will be removed:\n' + lost.map((p) => '• ' + person(p)).join('\n') + '\nTheir scans stay, but the app will no longer know who they are.');
+  else if (gone && !scans) stops.push('Could not check today’s scans. Someone who is on duty now may be among those removed.');
+  if (total && gone > total / 5) stops.push('This removes ' + gone + ' IDs. Is this the right spreadsheet?');
+  if (settings.mainIc && c.removed.some((p) => p.id === settings.mainIc)) stops.push('The main Incident Commander is removed. Choose another one after saving.');
+
+  // Officers
+  const off = r.officers ? officerChanges(r.officers) : null; let use = null;
+  if (off) {
+    wrap.push(el('h3', 'Officers'));
+    if (!off.writes.length) wrap.push(el('p', 'The Officers tab matches the app. Nothing changes.'));
+    else {
+      const l = el('label', undefined, 'tick'); use = el('input'); use.type = 'checkbox'; use.id = 'useOff'; use.checked = !off.lose.length && !off.down.length; l.append(use, el('span', 'Use the tracker’s Officers tab')); wrap.push(l);
+      [['Gets access', off.gain], ['Loses access', off.lose], ['Gets more rights', off.up], ['Loses a right', off.down]].forEach(([t, x], i) => { if (x.length) wrap.push(el('div', t + ':\n' + x.map((y) => '• ' + y).join('\n'), 'st ' + (i % 2 ? 'bad' : 'ok'))); });
+      if (!off.gain.length && !off.lose.length && !off.up.length && !off.down.length) wrap.push(el('p', 'Only names, IDs or waiver ticks change.', 'muted'));
+      wrap.push(el('p', 'Your own access never changes here.', 'muted'));
+    }
+  }
+  let sure = null;
+  if (stops.length) { stops.forEach((t) => wrap.push(el('div', t, 'st bad'))); const l = el('label', undefined, 'tick'); sure = el('input'); sure.type = 'checkbox'; sure.id = 'pvSure'; l.append(sure, el('span', 'I have checked this and still want to save')); wrap.push(l); }
+  const row = el('div', undefined, 'row'), yes = el('button', 'Save these people', 'main'), no = el('button', 'Cancel'); yes.id = 'pvYes'; no.id = 'pvNo'; row.append(yes, no); wrap.push(row);
+  if (sure) { yes.disabled = true; sure.onchange = () => { yes.disabled = !sure.checked; }; }
+  if (use) { const name = () => { yes.textContent = use.checked ? 'Save these people and officers' : 'Save these people'; }; use.onchange = name; name(); }
+  const mine = pending = {};
+  no.onclick = () => { dropPreview(); say('s2', 'Cancelled. Nothing was changed.'); };
+  yes.onclick = async () => {
+    if (pending !== mine) return; yes.disabled = no.disabled = true; say('s2', 'Saving…');
+    try {
+      await B.savePeople(r.people); let text = count(rep.people, 'person', 'people') + ' saved. Phones and dashboards get the new list by themselves.';
+      if (link && link !== settings.sheet) await B.saveSettings({ sheet: link });
+      if (use && use.checked) { await B.saveOfficers(off.writes); text += '\nOfficers updated: ' + off.writes.length + '.'; }
+      dropPreview(); await fill().catch(() => {}); say('s2', text, 'ok');
+    } catch (e) { yes.disabled = no.disabled = false; say('s2', 'Not everything was saved. ' + B.why(e) + '\nIt is safe to press Save again.', 'bad'); }
+  };
+  pv.replaceChildren(...wrap); pv.hidden = false; say('s2', ''); pv.scrollIntoView({ block: 'start' });
+}
+
+// ---------- Officers ----------
+function officerRow(o) {
+  const li = el('li'), who = el('div'), self = o.email === me.email, ticks = el('span', undefined, 'row'); who.append(el('b', o.name || o.email), el('span', o.email + (self ? ' · you' : ''), 'muted'));
+  const tick = (key, word) => { const l = el('label', undefined, 'tick'), c = el('input'); c.type = 'checkbox'; c.checked = !!o[key]; c.disabled = self || (key !== 'active' && !o.active); c.setAttribute('aria-label', word + ': ' + (o.name || o.email));
+    c.onchange = async () => {
+      const next = Object.assign({}, o, { [key]: c.checked }); if (!next.active) next.manage = next.give = next.approve = false; c.disabled = true;
+      try { await B.saveOfficers([{ email: o.email, active: !!next.active, manage: !!next.manage, approve: !!next.approve, give: !!next.give }]); officers = officers.map((x) => x.email === o.email ? next : x); paint(); say('s3', (o.name || o.email) + (!next.active ? ' no longer has access.' : ' has access.' + (next.manage ? ' Maintainer.' : '') + (next.approve ? ' Approves waivers.' : '') + (next.give ? ' Can give the pass.' : '')), 'ok'); }
+      catch (e) { c.checked = !c.checked; c.disabled = false; say('s3', B.why(e), 'bad'); }
+    }; l.append(c, el('span', word)); return l; };
+  ticks.append(tick('active', 'Active'), tick('manage', 'Maintainer'), tick('approve', 'Approves waivers'), tick('give', 'Can give the pass'));
+  // Their own ID: needed for the offer to take over the laptop, and for the Incident Commander to give a pass
+  const link = el('span', undefined, 'muted'), hit = persons().find((p) => p.ID === o.vid), b = el('button', hit ? 'Change ID' : 'Link their ID'); link.textContent = hit ? 'ID: ' + hit.ID + ' ' + hit.Name + ' ' : 'No ID linked. ';
+  b.onclick = () => { const i = el('input'); i.placeholder = 'ID, for example 001 (empty = none)'; const ok = el('button', 'Save'); link.replaceChildren(i, ok); i.focus();
+    ok.onclick = async () => { const v = i.value.trim().toUpperCase(), p = v && persons().find((x) => x.ID === v || (/^\d+$/.test(v) && x.ID.endsWith('-SLV' + v.padStart(3, '0')))); if (v && !p) return say('s3', 'No person has that ID.', 'bad');
+      try { const vid = p ? p.ID : ''; await B.saveOfficers([{ email: o.email, vid }]); officers = officers.map((x) => x.email === o.email ? Object.assign({}, x, { vid }) : x); paint(); say('s3', (o.name || o.email) + (p ? ' is linked to ' + p.Name + '.' : ' has no ID linked now.'), 'ok'); } catch (e) { say('s3', B.why(e), 'bad'); } }; };
+  if (o.active) { link.append(b); who.append(el('br'), link); } li.append(who, ticks); return li;
+}
+act('oAdd', 's3', async () => {
+  const email = $('oMail').value.trim().toLowerCase(), name = $('oName').value.replace(/\s+/g, ' ').trim();
+  if (!/^[^@\s/]+@[^@\s/]+\.[a-z]{2,}$/.test(email)) throw new Error('Type the full email of their Google Account.'); if (!name) throw new Error('Type their name too.');
+  const was = officers.find((o) => o.email === email); if (was) throw new Error((was.name || email) + ' is already on the list' + (was.active ? '.' : '. Tick Active to give access again.'));
+  const o = { email, name, active: true, manage: false, approve: false, give: false, vid: '' }; await B.saveOfficers([o]); officers.push(o); $('oMail').value = $('oName').value = ''; paint(); say('s3', name + ' can now sign in. Tick Maintainer if they should also use this page.', 'ok');
+});
+
+// ---------- Main Incident Commander ----------
+let icPick = null;
+$('icq').oninput = () => {
+  icPick = null; $('icok').disabled = true; const words = $('icq').value.toLowerCase().split(/[\s,]+/).filter(Boolean); if (!words.length) return $('hits').replaceChildren();
+  const hit = persons().filter((p) => { const t = (p.Name + ' ' + p.ID).toLowerCase(); return words.every((w) => t.includes(w)); });
+  $('hits').replaceChildren(...hit.slice(0, 8).map((p) => { const b = el('button', p.Name + ' (' + p.ID + ')'); b.onclick = () => { icPick = p; $('icq').value = p.Name; $('hits').replaceChildren(); $('icok').disabled = false; $('icok').focus(); say('s4', 'Chosen: ' + p.Name + ' (' + p.ID + '). Press Save.'); }; return b; }),
+    ...(hit.length > 8 ? [el('p', (hit.length - 8) + ' more. Type more letters.', 'muted')] : hit.length ? [] : [el('p', people ? 'Nobody found.' : 'Load the people first.', 'muted')]));
+};
+$('icok').onclick = async () => { const p = icPick; if (!p) return; $('icok').disabled = true; try { await B.saveSettings({ mainIc: p.ID }); settings.mainIc = p.ID; icPick = null; $('icq').value = ''; paint(); say('s4', p.Name + ' is the main Incident Commander. They get the role when they time in.', 'ok'); } catch (e) { $('icok').disabled = false; say('s4', B.why(e), 'bad'); } };
+act('icno', 's4', async () => { await B.saveSettings({ mainIc: '' }); settings.mainIc = ''; paint(); say('s4', 'Saved. Nobody is chosen.', 'ok'); });
+
+// ---------- Spare ID cards in hand ----------
+act('cok', 's12', async () => { const v = $('cn').value.trim(), n = v === '' ? '' : String(Math.max(0, Math.min(999, parseInt(v, 10) || 0))); await B.saveSettings({ usableSpares: n }); settings.usableSpares = n; paint(); say('s12', n ? 'Saved. The dashboard offers Spare IDs 001 to ' + n.padStart(3, '0') + '.' : 'Saved. The dashboard offers every Spare ID.', 'ok'); });
+
+// ---------- Corrections ----------
+const CHOICES = { Category: ['Doctor', 'Registered Nurse', 'Nursing Graduate (Unlicensed)', 'Student Nurse', 'Allied Health', 'Others'], Sex: ['Female', 'Male'], Minor: ['Yes', 'No'], Waiver: ['Cleared (Waiver)'] };
+const LABEL = { Minor: 'Under 18', Phone: 'Mobile number', Email: 'Email (for the certificate)', Clearance: 'Clear this person with a waiver', 'Clearance Reason': 'Reason for the waiver' };
+let fixP = null;
+const detailOf = (p, k) => { const c = people.clean.find((r) => r.Email === p.Email) || {}, f = (fixes[p.ID] || {})[k]; return k === 'Email' ? (f ? f.v : '(in the tracker only)') : (k === 'Name' ? p.Name : c[k]) || ''; };
+function fixField() {
+  const k = $('ff').value, list = k === 'Clearance' ? CHOICES.Waiver : CHOICES[k], now = detailOf(fixP, k); $('fnow').textContent = 'Now: ' + (now || 'empty');
+  $('fs').hidden = !list; $('fv').hidden = !!list; $('fwhy').hidden = k !== 'Clearance'; $('fr').value = ''; if (list) { $('fs').replaceChildren(...list.map((x) => el('option', x))); if (list.includes(now)) $('fs').value = now; } $('fv').value = list || k === 'Email' && !(fixes[fixP.ID] || {}).Email ? '' : now;
+}
+$('ff').onchange = fixField;
+$('fq').oninput = () => {
+  $('fbox').hidden = true; fixP = null; const words = $('fq').value.toLowerCase().split(/[\s,]+/).filter(Boolean); if (!words.length) return $('fhits').replaceChildren();
+  const hit = persons().filter((p) => { const t = (p.Name + ' ' + p.ID).toLowerCase(); return words.every((w) => t.includes(w)); });
+  $('fhits').replaceChildren(...hit.slice(0, 8).map((p) => { const b = el('button', p.Name + ' (' + p.ID + ')'); b.onclick = () => { fixP = p; $('fq').value = p.Name; $('fhits').replaceChildren(); $('fbox').hidden = false;
+    $('ff').replaceChildren(...B.FIXABLE.filter((k) => k !== 'Clearance Reason' && (k !== 'Clearance' || me.approve)).map((k) => { const o = el('option', LABEL[k] || k); o.value = k; return o; })); fixField(); say('s11', ''); }; return b; }), ...(hit.length ? [] : [el('p', 'Nobody found.', 'muted')]));
+};
+act('fok', 's11', async () => {
+  if (!fixP) return; const k = $('ff').value, v = ($('fs').hidden ? $('fv').value : $('fs').value).replace(/\s+/g, ' ').trim(), why = $('fr').value.trim();
+  if (k === 'Email' && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v)) throw new Error('Type a complete email address.'); if (k === 'Name' && !/^[^,]+, .+/.test(v)) throw new Error('Type the name as Family Name, First Name.');
+  if (k === 'Phone' && v && !/^09\d{9}$/.test(v)) throw new Error('Type the mobile number as 09XXXXXXXXX.'); if (k === 'Clearance' && !why) throw new Error('Type the reason for the waiver.');
+  const p = fixP; await B.saveFix(p.ID, k, v, why); if (k === 'Clearance') await B.saveFix(p.ID, 'Clearance Reason', why);
+  await fill(); $('fq').value = ''; $('fbox').hidden = true; fixP = null; say('s11', p.Name + ': ' + (LABEL[k] || k) + ' saved. Phones and the dashboard get it by themselves.', 'ok');
+});
+function paintFixes() {
+  const rows = Object.entries(fixes).flatMap(([id, f]) => Object.entries(f).map(([k, x]) => ({ id, k, x }))).sort((a, b) => b.x.at - a.x.at); $('hFix').textContent = rows.length ? count(rows.length, 'correction', 'corrections') : 'None yet';
+  $('flist').replaceChildren(...rows.map(({ id, k, x }) => { const li = el('li'), p = persons().find((q) => q.ID === id), b = el('button', 'Take it back'); li.append(el('b', (p ? p.Name : id) + ': ' + (LABEL[k] || k)), document.createTextNode((x.was ? x.was + ' → ' : '') + x.v + (x.note ? ' (' + x.note + ')' : '')), el('br'), el('span', x.by + ', ' + when(x.at) + ' ', 'muted'), b);
+    b.onclick = async () => { b.disabled = true; try { await B.saveFix(id, k, null); await fill(); say('s11', 'The correction was taken back.', 'ok'); } catch (e) { b.disabled = false; say('s11', B.why(e), 'bad'); } }; return li; }));
+}
+
+// ---------- Hours ----------
+let shown = null; $('d1').value = $('d2').value = $('d3').value = B.ymd(Date.now());
+act('hours', 's6', async () => {
+  const a = $('d1').value, z = $('d2').value; if (!a || !z || z < a) throw new Error('Choose a first and a last day.');
+  const days = []; for (let t = Date.parse(a + 'T12:00:00+08:00'); B.ymd(t) <= z && days.length < 32; t += 86400000) days.push(B.ymd(t));
+  if (days.length > 31) throw new Error('Choose 31 days or fewer.');
+  if (!people) throw new Error('Load the people first.');
+  const all = {}, notes = {}; let n = 0;
+  for (const d of days) { say('s6', 'Working out the hours: ' + dayName(d) + '…'); const r = await B.dayReport(d); n += r.events.filter((e) => e.kind === 'scan').length; Object.values(r.results).forEach((x) => { notes[x] = (notes[x] || 0) + 1; });
+    Object.entries(r.times).forEach(([id, x]) => { const p = all[id] = all[id] || { name: x.name, days: 0, ms: 0, cells: {} }; p.days++; p.ms += x.ms;
+      const last = x.stints.length - 1; p.cells[d] = x.stints.map((s, i) => hhmm(s.tin) + ' to ' + (i === last && x.auto ? hhmm(s.tout) + ' (auto)' : s.tout ? hhmm(s.tout) : x.card ? 'card not returned' : 'on duty')).join('\n'); }); }
+  const rows = Object.entries(all).sort((x, y) => x[0] < y[0] ? -1 : 1).map(([id, p]) => [id, p.name, ...days.map((d) => p.cells[d] || ''), p.days, Math.round(p.ms / 360000) / 10]);
+  shown = { days, rows, head: ['ID', 'Name', ...days, 'Days', 'Hours'] };
+  table('ht', ['ID', 'Name', ...days.map(dayName), 'Days', 'Hours'], rows); $('csv').hidden = !rows.length;
+  say('s6', rows.length ? count(rows.length, 'person', 'people') + ', ' + count(n, 'scan', 'scans') + '.\n' + Object.entries(notes).sort().map(([k, v]) => '• ' + k + ': ' + v).join('\n') : 'No scans on these dates.', rows.length ? 'ok' : '');
+});
+$('csv').onclick = () => save('Sinulog Duty hours ' + shown.days[0] + (shown.days.length > 1 ? ' to ' + shown.days[shown.days.length - 1] : '') + '.csv', '\ufeff' + [shown.head, ...shown.rows].map((r) => r.map((x) => '"' + String(x).replace(/^[=+@-]/, "'$&").replace(/"/g, '""') + '"').join(',')).join('\r\n'), 'text/csv');
+act('hand', 's13', async () => {
+  const a = $('d1').value, z = $('d2').value; if (!a || !z || z < a) throw new Error('Choose a first and a last day at the top of this part.');
+  say('s13', 'Collecting…'); const f = await makeFile(B, F, { from: a, to: z }), c = f.counts;
+  save('Hours for the tracker ' + a + (a === z ? '' : ' to ' + z) + '.json', JSON.stringify(f), 'application/json');
+  say('s13', 'The file is in your Downloads folder.\n• Scans: ' + c.scans + '\n• Walk-ins: ' + c.walkins + '\n• Changed walk-in details: ' + c.updates + '\n• Spare ID cards: ' + c.links + '\n• Corrections: ' + c.fixes + '\nNext: open the tracker, then Tracker > Bring in records from Sinulog Duty. The file has names, so do not post or share it.', 'ok');
+});
+$('cmp').onclick = () => {
+  if (!shown) return say('s7', 'Press Show hours first.', 'bad');
+  const real = {}; $('paste').value.split(/\r?\n/).forEach((l) => { const c = l.split('\t'); const id = String(c[0] || '').replace(/^'/, '').trim().toUpperCase(), h = parseFloat(c[c.length - 1]); if (/^@/.test(id) && !isNaN(h)) real[id] = h; });
+  if (!Object.keys(real).length) return say('s7', 'No hours found. Copy the rows from Volunteer ID to Hours on Duty.', 'bad');
+  const mine = {}, names = {}; shown.rows.forEach((r) => { mine[r[0]] = r[r.length - 1]; names[r[0]] = r[1]; });
+  const ids = [...new Set([...Object.keys(real).filter((k) => real[k]), ...Object.keys(mine)])], off = ids.filter((k) => Math.abs((real[k] || 0) - (mine[k] || 0)) > 0.05);
+  say('s7', off.length ? off.length + ' of ' + ids.length + ' people differ:\n' + off.slice(0, 40).map((k) => '• ' + (names[k] || k) + ': tracker ' + (real[k] || 0) + ', this app ' + (mine[k] || 0)).join('\n') + (off.length > 40 ? '\n• and ' + (off.length - 40) + ' more' : '') : count(ids.length, 'person has', 'people have') + ' the same hours in both.', off.length ? 'bad' : 'ok');
+};
+
+// ---------- Backup ----------
+const progress = (text, done, total) => say('s8', text + (done ? ': ' + done.toLocaleString('en-US') + (total ? ' of ' + total.toLocaleString('en-US') : '') : '') + '…');
+/** all = everything; otherwise what is new since the last backup, from two days before it, so a phone that sent late is included. */
+async function backUp(all) {
+  const t = Date.now(), last = millis(settings.lastBackup), range = all || !last ? null : { from: B.ymd(last - 2 * 86400000), to: B.ymd(t) };
+  say('s8', 'Collecting…'); const text = JSON.stringify(await makeBackup(B, F, range, progress));
+  save('Sinulog Duty backup ' + (range ? range.from + ' to ' + range.to : 'everything ' + B.ymd(t)) + ' ' + MNL(t, { hour: '2-digit', minute: '2-digit', hour12: false }).replace(':', '') + '.json', text, 'application/json');
+  await B.saveSettings({ lastBackup: t }); settings.lastBackup = t; lastScan = 0; paint(); say('s8', 'The backup is in your Downloads folder. Check that it is there, then copy it somewhere safe.' + (range ? ' It holds the days since the last backup, so keep every backup file.' : ''), 'ok');
+}
+act('bsave', 's8', () => backUp(false)); act('ball', 's8', () => backUp(true));
+let backup = null;
+$('bpick').onclick = () => { $('bfile').value = ''; $('bfile').click(); };
+$('bfile').onchange = async () => {
+  const f = $('bfile').files[0]; if (!f) return; backup = null; $('rs').hidden = true; say('s8', 'Checking the file…');
+  let o; try { o = JSON.parse(await f.text()); } catch (e) { return say('s8', 'This is not a backup file of Sinulog Duty, or it is damaged.', 'bad'); }
+  try {
+    const c = checkBackup(o); if (!c.ok) return say('s8', c.text, 'bad');
+    backup = o; $('rst').replaceChildren(el('p', f.name, 'muted'), el('div', c.text, 'st ok')); $('rp').checked = $('ro').checked = false; $('rs').hidden = false; say('s8', '');
+  } catch (e) { say('s8', B.why(e), 'bad'); }
+};
+$('rno').onclick = () => { backup = null; $('rs').hidden = true; say('s8', 'Cancelled. Nothing was changed.'); };
+act('rgo', 's8', async () => {
+  if (!backup) return; $('rno').disabled = true; say('s8', 'Restoring…');
+  try { const r = await restoreBackup(B, F, backup, { people: $('rp').checked, officers: $('ro').checked }, progress); backup = null; $('rs').hidden = true; await fill(); say('s8', 'Done. ' + count(r.added, 'record', 'records') + ' added, ' + r.already + ' already here' + (r.replaced ? ', ' + r.replaced + ' replaced' : '') + '.' + (r.notes || []).map((x) => '\n• ' + x).join(''), 'ok'); }
+  catch (e) { say('s8', 'The restore stopped. ' + B.why(e) + '\nIt is safe to press Restore again. Nothing is counted twice.', 'bad'); }
+  finally { $('rno').disabled = false; }
+});
+
+// ---------- How the app is doing ----------
+const ms = (x) => x < 1 ? 'under 1 ms' : x < 1000 ? Math.round(x) + ' ms' : x < 60000 ? (x / 1000).toFixed(1) + ' s' : x < 3600000 ? (x / 60000).toFixed(1) + ' min' : (x / 3600000).toFixed(1) + ' h';
+let report = null;
+$('pw').replaceChildren(...Object.values(TASKS).map((t) => { const li = document.createElement('li'); li.append(el('b', t.name), el('span', t.tells + (t.good ? ' Target: 95 of 100 within ' + ms(t.good) + '.' : ''), 'muted')); return li; }));
+act('perf', 's9', async () => {
+  const day = $('d3').value || B.ymd(Date.now());
+  if (day === B.ymd(Date.now())) { say('s9', 'Asking every open device for its numbers…'); await B.askStats(); await new Promise((ok) => setTimeout(ok, 5000)); }
+  const list = await B.readStats(day), all = together(list), rows = summary(all), c = all.c;
+  report = { day, made: new Date().toISOString(), devices: list, summary: rows };
+  $('pfile').hidden = !list.length; if (!list.length) { table('pt', [], []); table('pd', [], []); return say('s9', 'No numbers for this day yet.'); }
+  table('pt', ['Task', 'Times', 'Usual', '95 of 100 within', 'Slowest', 'Result'], rows.map((r) => [r.name, r.n, ms(r.usual), ms(r.most), ms(r.max), r.verdict]));
+  table('pd', ['Device', 'App', 'Scans', 'Update work', 'Froze', 'Internet lost', 'Problems', 'Reads', 'Writes', 'Last report'], list.sort((a, b) => a.page < b.page ? -1 : 1).map((d) => { const u = summary(d).find((x) => x.key === 'update'), k = d.c || {};
+    return [d.kind + ' (' + d.device + ')', d.page + ' ' + d.version, k.scans || 0, u ? ms(u.usual) : '', d.t.freeze ? d.t.freeze.n : 0, (k.lost || 0) + (k.lostMs ? ' (' + ms(k.lostMs) + ')' : ''), Object.values(d.e || {}).reduce((a, b) => a + b, 0), k.reads || 0, k.writes || 0, d.at ? hhmm(millis(d.at)) : '']; }));
+  const slow = rows.filter((r) => /Slow|Look/.test(r.verdict)), watch = rows.filter((r) => r.verdict === 'Watch'), bad = Object.entries(all.e);
+  say('s9', count(list.length, 'device report', 'device reports') + '. ' + (slow.length ? 'Needs work: ' + slow.length + '.' : watch.length ? 'Keep an eye on: ' + watch.length + '.' : 'Nothing slow found.') +
+    [...slow, ...watch].map((r) => '\n• ' + r.name + ': ' + r.verdict).join('') +
+    '\n• Free limit used: ' + Math.round((c.reads || 0) / 500) + '% of reads, ' + Math.round((c.writes || 0) / 200) + '% of writes' +
+    '\n• Scans sent: ' + (c.scans || 0) + ', sent again and counted once: ' + (c.again || 0) + '\n• Actions refused by the rules: ' + (c.refused || 0) + '\n• Started from the shared picture: ' + (c.quick || 0) + ', read the whole day: ' + (c.full || 0) +
+    (bad.length ? '\nProblems:' + bad.sort((a, b) => b[1] - a[1]).map(([k, n]) => '\n• ' + k + ' (' + n + ')').join('') : '\n• No problems recorded'), slow.length || bad.length ? 'bad' : 'ok');
+});
+$('pfile').onclick = () => save('Sinulog Duty performance ' + report.day + '.json', JSON.stringify(Object.assign({ meaning: { tasks: TASKS, counts: COUNTS } }, report), null, 1), 'application/json');
+
+// ---------- Modules: loaded when the section is opened ----------
+let modsOn = false;
+$('cMods').ontoggle = async () => { if (!$('cMods').open || modsOn) return; modsOn = true; try { (await import('./lib/modpanel.js')).panel($('modlist'), B, F); } catch (e) { modsOn = false; $('modlist').replaceChildren(el('div', B.why(e), 'st bad')); } };
+
+// ---------- Clean-up, real duty and back ----------
+let doClear = null, doSwitch = null;
+function closeAsks() { $('sure').hidden = $('sw').hidden = true; doClear = doSwitch = null; $('swi').value = ''; }
+const ask = (text, fn) => { closeAsks(); say('s10', ''); $('suret').textContent = text; $('sure').hidden = false; doClear = fn; };
+$('no').onclick = closeAsks;
+$('clr').onclick = () => ask('This removes today’s scans, deployments and station statuses for everyone. It can’t be undone. People and officers stay.', () => B.clearDay(B.ymd(Date.now())));
+$('clrs').onclick = () => ask('This removes all walk-ins, Spare ID links, saved pins, added places and added Base roles for everyone. It can’t be undone. People and officers stay.', () => B.clearDay('setup'));
+act('yes', 's10', async () => {
+  if (!doClear) return; const fn = doClear; settings = (await B.readSettings()) || {};      // another maintainer may have started real duty meanwhile
+  if (settings.live === true) { closeAsks(); paint(); throw new Error('Real duty has started, so nothing was cleared.'); }
+  const n = await fn(); closeAsks(); say('s10', count(n || 0, 'record', 'records') + ' removed.', 'ok');
+});
+const typed = (word, button, text, fn) => { closeAsks(); say('s10', ''); $('swt').textContent = text; $('swl').textContent = 'Type ' + word + ' to confirm'; $('swy').textContent = button; $('swy').disabled = true; $('sw').hidden = false; $('swi').oninput = () => { $('swy').disabled = $('swi').value.trim().toUpperCase() !== word; }; doSwitch = fn; $('swi').focus(); };
+$('swn').onclick = closeAsks;
+$('go').onclick = () => typed('START', 'Start real duty', 'After this, records can’t be deleted by anyone. Test scans that are still here will count as real, so clear them first.' + (people ? '' : ' There are no people in the app yet.'), async () => { const t = Date.now(); await B.saveSettings({ live: true, liveAt: t }); settings.live = true; settings.liveAt = t; return 'Real duty has started. Records can’t be deleted any more.'; });
+$('back').onclick = () => typed('STOP', 'Go back to the test stage', 'After this, any maintainer can delete records again, also real ones. Save everything first, under Backup. Phones keep working as before.', async () => { await B.saveSettings({ live: false }); settings.live = false; return 'Back in the test stage. Records can be cleared again.'; });
+$('swy').onclick = async () => { if (!doSwitch) return; $('swy').disabled = true; try { const text = await doSwitch(); closeAsks(); paint(); say('s10', text, 'ok'); } catch (e) { $('swy').disabled = false; say('s10', B.why(e), 'bad'); } };
+
+$('ver').textContent = 'Sinulog Duty v' + B.VERSION + ' · rules of tracker back end ' + B.RULES_VERSION;
+if (B.REAL === false) { $('off').hidden = false; $('door').hidden = true; } else opened().catch((e) => say('s1', B.why(e), 'bad'));
+</script>
+</body>
+</html>

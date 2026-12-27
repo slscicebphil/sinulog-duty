@@ -1,0 +1,125 @@
+rules_version = '2';
+// Sinulog Duty: who may read and write what. The table in DESIGN.md says the same in words.
+// To use it: put the owner's Google email between the quotes in owner() below, in place of the capital letters. Then paste everything in
+// Firebase console > Firestore Database > Rules, and press Publish. Never save the real email in the public repository.
+// Health details, emergency contacts and walk-ins' emails are in health/, apart from everything else: a one-day pass can read all the rest, never those.
+// Looking up the officer costs one read for each request, however many records it holds. The owner costs none.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Who is asking ----------
+    // Signed in, and Google confirmed that the email is theirs.
+    function verified() { return request.auth != null && request.auth.token.email_verified == true; }
+    function me() { return request.auth.token.email.lower(); }
+    // The owner always gets in, also before there is any officer list.
+    function owner() { return verified() && me() == 'OWNER_EMAIL'; }
+    function myself() { return get(/databases/$(database)/documents/officers/$(me())).data; }
+    function officer() { return owner() || (verified() && myself().active == true); }
+    function manager() { return owner() || (verified() && myself().active == true && myself().manage == true); }
+
+    // The one-day pass for the Base laptop: one record, pass/now. It is checked on every request, with Google's own clock, so ending it works at once.
+    function passNow() { return get(/databases/$(database)/documents/pass/now).data; }
+    function pass() { return verified() && passNow().email == me() && passNow().ended == false && passNow().ends > request.time; }
+    function staff() { return officer() || pass(); }
+    // Tonight, 11:59 PM in the Philippines (always 8 hours ahead of UTC).
+    function tonight() { return (request.time + duration.value(8, 'h')).date() + duration.value(15, 'h') + duration.value(59, 'm'); }
+    // Who may give the pass: the tick Can Give Pass, or the Incident Commander of the moment (an officer), named on the Base laptop in pass/ic.
+    function giver() {
+      return verified() && myself().active == true && (myself().get('give', false) == true
+        || (get(/databases/$(database)/documents/pass/ic).data.email == me() && get(/databases/$(database)/documents/pass/ic).data.at > request.time - duration.value(30, 'm')));
+    }
+
+    // ---------- What is being saved ----------
+    function old() { return resource.data; }
+    function new() { return request.resource.data; }
+    // Under the sender's own email (lower case), with the server's own time.
+    function honest() { return new().by == me() && new().srv == request.time; }
+    // The same record sent again, because no answer came the first time. Another officer may be signed in on that phone by then, so the
+    // sender may differ too. Nothing else may.
+    function sentAgain(may) { return new().diff(old()).affectedKeys().hasOnly(may) && honest(); }
+    // Events can be read with a one-day pass, so nothing private may be in them. It belongs in health/walkins.
+    function noHealth() { return !new().get('fields', {}).keys().hasAny(['Allergies', 'Chronic Conditions', 'Physical Disabilities', 'Medication', 'Emergency Name', 'Emergency Relationship', 'Emergency Phone', 'Email', 'Notes']); }
+    // What a pass may save: scans, walk-ins, Spare ID cards, and the day's own actions. Never pins, places or Base role names.
+    function passMay() {
+      return new().kind in ['scan', 'link', 'walkin', 'update'] || (new().kind == 'op' && new().day == passNow().day && new().action in
+        ['deploy', 'callBack', 'callBackAll', 'moveAll', 'sameAsYesterday', 'createTeam', 'removeTeam', 'standby', 'swap', 'status', 'markCard', 'assignBase', 'startRun', 'endRun']);
+    }
+    // Nobody changes their own rights. (A new record under your own email: only the owner, who gets in first.)
+    function notMyRights(email) { return email != me() || !new().diff(old()).affectedKeys().hasAny(['active', 'manage', 'give', 'approve']); }
+    // While the app is used for real duty, nothing can be deleted. No settings yet = not live.
+    function notLive() {
+      return !exists(/databases/$(database)/documents/settings/main)
+        || get(/databases/$(database)/documents/settings/main).data.get('live', false) != true;
+    }
+
+    // ---------- The officer list ----------
+    match /officers/{email} {
+      allow get: if (request.auth != null && me() == email) || officer();     // your own record: also when you are not (or no longer) an officer
+      allow list: if officer();
+      allow create: if email == email.lower() && manager() && (email != me() || owner());      // a capital letter in the name would never match anyone
+      allow update: if manager() && notMyRights(email);
+      allow delete: if manager() && email != me();
+    }
+
+    // ---------- One record each: people, settings, module switches ----------
+    match /roster/main { allow get: if staff(); allow write: if manager(); }
+    match /settings/main { allow get: if staff(); allow write: if manager(); }
+    match /mods/switch { allow get: if staff(); allow write: if manager(); }
+
+    // ---------- Private: health details, emergency contacts, walk-ins' emails. Officers only, never a pass ----------
+    match /health/main { allow get: if officer(); allow write: if manager(); }                // from the tracker, only people who gave consent
+    match /health/fixes { allow get: if officer(); allow write: if manager(); }               // corrections typed on the maintainer page
+    match /health/walkins {                                                                   // typed on phones and the laptop
+      allow get: if officer();
+      allow create: if officer();
+      allow update: if manager() || (officer() && new().people.keys().hasAll(old().people.keys()));      // details can be added and changed, nobody can be dropped
+      allow delete: if manager() && notLive();
+    }
+
+    // ---------- The one-day pass ----------
+    match /pass/now {
+      allow get: if officer() || (verified() && old().email == me());
+      allow create, update: if (giver() && (resource == null || old().ended == true || old().ends <= request.time) && new().by == me() && new().given == request.time
+          && new().ended == false && new().ends == tonight() && new().email == new().email.lower() && new().email != me()
+          && !exists(/databases/$(database)/documents/officers/$(new().email))
+          && getAfter(/databases/$(database)/documents/passlog/$(new().passId)).data.email == new().email)
+        || (resource != null && (officer() || old().email == me()) && verified() && old().ended == false && new().ended == true && new().endedBy == me() && new().endedAt == request.time
+          && new().diff(old()).affectedKeys().hasOnly(['ended', 'endedAt', 'endedBy', 'why']));
+      allow delete: if manager() && notLive();
+    }
+    match /pass/ic { allow get: if officer(); allow write: if officer() && new().by == me() && new().at == request.time; }
+    // Who had the laptop, and when. Added to, never erased while live.
+    match /passlog/{id} {
+      allow read: if officer();
+      allow create: if (giver() && new().by == me() && new().given == request.time) || manager();
+      allow update: if (officer() || (verified() && old().email == me())) && new().endedBy == me() && new().diff(old()).affectedKeys().hasOnly(['endedAt', 'endedBy', 'why']);
+      allow delete: if manager() && notLive();
+    }
+
+    // ---------- Scans and actions: added, never changed ----------
+    match /events/{id} {
+      allow read: if staff();
+      allow create: if noHealth() && ((honest() && (officer() || (pass() && passMay()))) || manager());     // a manager may put back a backup, with the original names and times
+      allow update: if sentAgain(['srv', 'seq', 'sent', 'by', 'made']) && staff();
+      allow delete: if manager() && notLive();
+    }
+
+    // ---------- Who looked at medical details: only managers can read it ----------
+    match /views/{id} {
+      allow read: if manager();
+      allow create: if (honest() && officer()) || manager();
+      allow update: if sentAgain(['srv', 'by']) && officer();
+      allow delete: if manager() && notLive();
+    }
+
+    // ---------- The saved picture of a day: can always be made again from the events ----------
+    match /days/{day} { allow read: if staff(); allow write: if officer() || (pass() && day == passNow().day); }
+
+    // ---------- Modules, notifications, speed numbers ----------
+    match /field/{id} { allow read, create, update: if staff(); allow delete: if manager() && notLive(); }
+    match /notes/{id} { allow read, create, update: if staff(); allow delete: if manager() && notLive(); }
+    match /stats/{id} { allow read, create, update: if staff(); allow delete: if manager() && notLive(); }
+
+    // Anything not named above is refused.
+  }
+}

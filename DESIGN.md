@@ -1,0 +1,50 @@
+# Sinulog Duty: design contract (v0.4, 28 Dec 2026)
+
+The Firebase version for real duty. A separate copy of Tester v1.8 with its own Firebase project, storage names and addresses. Plain English everywhere the user sees; every button and pop-up in English; NO browser-native dialogs (alert/confirm/prompt). Never put names, emails of people, spreadsheet IDs, passwords or keys in these files: the repository will be public. "Tester" must not appear in anything a user sees; call it "Sinulog Duty". Lists are one item per line, never separated by commas.
+
+Firebase settings live in `lib/config.js` (`export const FIREBASE = {...}`; empty until the real project exists). On localhost everything uses the emulator, project id `demo-sinulog-duty` (auth 9099, firestore 8088).
+
+## Firestore
+| Path | Holds | Read | Write |
+| --- | --- | --- | --- |
+| `officers/<email, lower case>` | `{ name, active, manage, approve (waivers), give (the one-day pass), vid (their own ID), at, by }`. Nobody changes their own rights | active officers; anyone signed in may `get` their OWN doc, also when `active` is false or the doc is missing | managers |
+| `roster/main` | `{ ids:[], clean:[], days:[], dutyYear, noticeVersion, usableSpares, at, by }`, see People | officers | managers |
+| `settings/main` | `{ mainIc, epoch, collect, live, liveAt, sheet, lastBackup }` | officers | managers |
+| `events/<id>` | scans and actions, `{ kind, day, at, by, device, srv, seq, ... }` | officers | officers create (`by` = own email in lower case, `srv` = request.time). Same id sent again: allowed only when nothing but `srv`, `seq`, `sent`, `by` differs, with `by` = the sender's own email and `srv` = request.time (another officer may be signed in when the phone tries again). Managers may create with any `by`/`srv` (restore). Delete: managers, only while `settings/main.live` is not true |
+| `days/<date>` | saved picture of a day, can be made again | officers | officers |
+| `field/<id>`, `notes/<id>`, `stats/<id>` | modules, notifications, speed numbers | officers | officers create and update; delete: managers while not live |
+| `views/<id>` | who looked at medical details `{ vid, at, by, device, srv }` | managers | officers create with own `by` and `srv` = request.time. Same id sent again: as events, but only `srv`, `by` may differ. Otherwise never edited. Managers may create with any `by`/`srv` (restore). Delete as events |
+| `mods/switch` | module switches | officers | managers |
+Everything else: refused. "Officer" = signed in, email verified, `officers/<email>` exists with `active == true`. "Manager" = officer with `manage == true`, or the OWNER email written in the rules (placeholder `OWNER_EMAIL`; in tests `owner@example.com`), so the first person can get in. The owner counts as officer and manager even with no officers doc.
+
+## From v0.4: private details and the one-day pass
+| Path | Holds | Read | Write |
+| --- | --- | --- | --- |
+| `health/main` | `{ people: { ID: { Allergies, 'Chronic Conditions', 'Emergency Name', 'Emergency Relationship', 'Emergency Phone' } or { noConsent: true } } }`, from the tracker | officers | managers |
+| `health/walkins` | the same for walk-ins, and their Email, typed on phones and the laptop. Events never hold these; the rules refuse it | officers | officers add and change, nobody can be dropped |
+| `health/fixes` | corrections: `{ list: { ID: { field: { v, was, by, at, note } } } }`, put in again at every load of people | officers | managers |
+| `pass/now` | the one-day pass: `{ passId, email, id, name, by, given, ends (11:59 PM), day, officers: [IDs], ended, endedAt, endedBy, why }` | officers, and the person it names | give: `give` tick or the Incident Commander of the moment (`pass/ic`, half an hour). End: an officer or that person |
+| `passlog/<passId>` | who had the laptop and when | officers | with the pass |
+A pass may read everything else that officers read except `officers`, `views` and `passlog`. It may add scans, walk-ins, cards and the day's own actions, and save the picture of its day. The list is in `firestore.rules`, `passMay()`.
+`events` may hold `made`: who did it, when an officer sent what a pass person had left on the laptop.
+
+## People: `roster/main`
+Arrays of plain objects using the tracker's own column names, so the rules engine can use them as tabs.
+- `ids`: `{ ID, Name, Email, Category, Type, 'Linked To', 'Card Status' }`. Type: Volunteer, Doctor, Spare ID (others kept as they are). `Email` is NOT an email: it is a key `p1`, `p2`... that only joins `ids` to `clean`.
+- `clean` (only people who have an ID): `{ Email (same key), Category, Clearance, 'Clearance Reason', Membership, Nickname, Minor, Sex, Phone, Allergies, 'Chronic Conditions', 'Emergency Name', 'Emergency Relationship', 'Emergency Phone', Missing }` as `getPeople()` gives it. In Firestore the health details and emergency contact are NOT here but in `health/main`. For a person whose `Checks` cell contains "no Data Privacy consent" the last six fields (Phone onward) are left empty and `noConsent: true` is set. Never stored: home address, birthday, medication, disabilities, email addresses.
+- `usableSpares`: the tracker's Settings > Usable Spare IDs (cards in hand); empty = every Spare ID.
+- `days`: `{ Date: 'YYYY-MM-DD', Name, Shift, Active: true }` (only Active ones).
+IDs accepted: `@2027-SLV001`, `@2027-SLVD001`, `@2027-SLV*001` (any 4-digit year = the Duty Year). `@TEST-` IDs are left out and counted.
+
+## `lib/bridge.js` exports used by the start page (written by the main chat)
+`VERSION, RULES_VERSION, auth, db, ymd(t), why(err)->text, signedIn()->user|null, signIn(testName?)->email (on localhost signs in testName@example.com), signOut(), onChange(fn), usage()->{r,w}, counted(reads,writes), stats`
+`access() -> { email, name, manage }` or throws with `code 'NOT_OFFICER'`
+`getPeople() -> roster/main data or null`, `savePeople({ ids, clean, days, dutyYear, noticeVersion })`
+`readOfficers() -> [{ email, name, active, manage }]`, `saveOfficers([{ email, name, active, manage }])` (writes only those given)
+`readSettings() -> object`, `saveSettings(partial)` (merge)
+`liveDay() -> { day, scans:[{vid,at,srv,action,device}], people:[{id,name}], mainIc }` (today; needs roster loaded), `dayReport(day) -> { events, times, results }` (as Tester)
+`clearDay(day)` (day = date or 'setup'; refuses when live), `askStats()`, `readStats(day)`
+`REAL` = false when `lib/config.js` is empty and the page is not on localhost.
+
+## `lib/people.js` (pure, no Firebase): `readTabs({ ids, clean, days, officers, settings })` where each is a grid (array of rows, first row headers) -> `{ people, officers, report }`
+## `lib/backup.js`: `makeBackup(B, F, { from, to } | null, onProgress) -> object`, `checkBackup(obj) -> { ok, text, counts }`, `restoreBackup(B, F, obj, { people, officers }, onProgress) -> { added, already }`
