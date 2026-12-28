@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <title>SLSCI Sinulog ToD</title>
 <!--
-  Sinulog Duty scanner v0.4.3. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty scanner v0.4.4. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -238,7 +238,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these two lines at handover) ----------------
-const APP_VERSION = 'Duty 0.4.3';
+const APP_VERSION = 'Duty 0.4.4';
 const TEST = false;
 const PREFIX = 'duty.scan.';
 let bridgeP = null, bridgeN = 0;
@@ -445,7 +445,7 @@ function decide(scanned, holder, t, link) {
   const st = statusOf(holder, t);
   const lastMine = hist.filter(h => h.holder === holder).map(h => new Date(h.time).getTime()).sort().pop();
   if (st.out && hasBack()) { feedback('warn'); backSheet(scanned, holder, t, link, true); return; }
-  if (lastMine && t - lastMine < REPEAT_MS) {
+  if (lastMine && st.tin && t - lastMine < REPEAT_MS) {      // a time out by mistake, with no time in, can be put right at once
     if (link) record(scanned, holder, t, '', saveLink(link));
     feedback('repeat'); showResult(card, link ? 'Spare ID given. They are already recorded.' : 'Already recorded ' + Math.max(1, Math.round((t - lastMine) / 60000)) + ' min ago: nothing new was saved', false); return;
   }
@@ -481,6 +481,26 @@ function already() {
     if (!out[h.holder] || new Date(out[h.holder].h.time).getTime() < at) out[h.holder] = { h, at, since: new Date(p.from || p.timeIn).getTime() };
   });
   return Object.values(out).sort((a, b) => a.at - b.at);
+}
+/** Time outs saved here for people with no time in anywhere. Waits 2 minutes, so that other phones can send it; goes away by itself when the time in arrives. */
+function noTimeIn() {
+  const today = ymd(Date.now()), seen = store.get('asked', []), out = {};
+  if (!data || data.date !== today) return [];
+  hist.filter(h => h.action === 'Out' && h.sent && ymd(h.time) === today && !seen.includes(h.scanId)).forEach(h => {
+    const at = new Date(h.time).getTime();
+    if (syncedAt() - at < 2 * 60000 || statusOf(h.holder).tin) return;
+    if (!out[h.holder] || out[h.holder].at < at) out[h.holder] = { h, at };
+  });
+  return Object.values(out).sort((a, b) => a.at - b.at);
+}
+function noTimeInSheet() {
+  const list = noTimeIn(); if (!list.length) { closeSheet(); render(); return; }
+  openSheet(`<h2>Timed out, but never timed in</h2><p class="hint">This phone saved a time out for them, but no time in has arrived from any device, so the time out does not count yet. Another phone may still have to send it. If so, wait: this goes away by itself.</p>${list.map((x, i) => `<div class="card" style="margin:10px 0"><div class="name"><b>${esc(nameOf(x.h.holder))}</b></div><div class="hint">Time out saved here at ${hhmm(x.at)}.</div>
+    <div class="row" style="margin-top:8px"><button data-came="${i}">They were arriving: time in at ${hhmm(x.at)}</button><button class="ghost" data-gone="${i}">They really left</button></div></div>`).join('')}<div class="actions"><button class="ghost" id="nt-x">Decide later</button></div>`);
+  const done = (x) => { store.set('asked', store.get('asked', []).slice(-300).concat(hist.filter(h => h.holder === x.h.holder && h.action === 'Out').map(h => h.scanId))); };
+  $('sheet').querySelectorAll('[data-came]').forEach(b => b.onclick = () => { const x = list[b.dataset.came]; done(x); record(x.h.id, x.h.holder, x.at + 1000, 'In', '', 'Was arriving; time out pressed by mistake'); feedback('ok'); noTimeInSheet(); });
+  $('sheet').querySelectorAll('[data-gone]').forEach(b => b.onclick = () => { const x = list[b.dataset.gone]; done(x); openSheet('<h2>Tell Base</h2><p><b>' + esc(nameOf(x.h.holder)) + '</b> left at ' + hhmm(x.at) + ', but nobody timed them in. Give Base their name and the time they arrived, so that a maintainer can add their hours.</p><div class="actions"><button id="nt-ok">OK</button></div>'); $('nt-ok').onclick = noTimeInSheet; });
+  $('nt-x').onclick = closeSheet;
 }
 function alreadySheet() {
   const list = already(); if (!list.length) { closeSheet(); render(); return; }
@@ -966,9 +986,12 @@ function render() {
   if (data && !tokenOk() && pending() && navigator.onLine) b.push('<div class="info">' + pending() + ' waiting: sign in to send them.<button class="ghost" id="bn-si">Sign in</button></div>');
   const al = already();
   if (al.length) b.push('<div class="stale"><b>' + (al.length === 1 ? esc(nameOf(al[0].h.holder)) + ' was' : al.length + ' people were') + ' already on duty when scanned here.</b> Leaving?<button class="ghost" id="bn-al">Check</button></div>');
+  const nt = noTimeIn();
+  if (nt.length) b.push('<div class="stale"><b>' + (nt.length === 1 ? esc(nameOf(nt[0].h.holder)) + ' was' : nt.length + ' people were') + ' timed out here, but never timed in.</b><button class="ghost" id="bn-nt">Check</button></div>');
   if (syncing) b.push('<div class="info">Syncing…</div>');
   $('banners').innerHTML = b.join('');
   if ($('bn-al')) $('bn-al').onclick = alreadySheet;
+  if ($('bn-nt')) $('bn-nt').onclick = noTimeInSheet;
   if ($('bn-upd')) $('bn-upd').onclick = () => { updateWorker.postMessage('skip'); };
   if ($('bn-si')) $('bn-si').onclick = askSignIn;
   // Sync tab
