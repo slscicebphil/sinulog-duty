@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.7. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.8. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -470,7 +470,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.7';
+const APP_VERSION = 'Duty 0.8';
 const TEST = false;
 const TV = /[?&]tv\b/.test(location.search);
 const PREFIX = 'duty.dash.';
@@ -4376,6 +4376,7 @@ function renderRep() {
   $('rp-none').onchange = () => { if ($('rp-none').checked && repDraft().inc.some(x => x && Object.values(x).some(Boolean))) { $('rp-none').checked = false; toast('Empty the incident boxes first.'); return; } repSay('noInc', $('rp-none').checked ? 'yes' : ''); };
   $('rep-print').disabled = !d; repPage();
   if (window.SLSCIDash) window.SLSCIDash.report($('rep-pat'), rep.date);
+  if (window.SLSCILogi) window.SLSCILogi.report(rep.date);
 }
 /** The A4 page itself. */
 function repPage() {
@@ -4506,8 +4507,9 @@ async function refresh(manual, first) {
     data = Object.assign(data || {}, res, { fetchedAt: Date.now() }, needBoot ? { bootAt: Date.now(), officer: res.officer || (auth && auth.email) || '' } : {});
     keepWho(res, needBoot);
     if (needBoot && !res.patients) delete data.patients;
+    if (!res.logistics) delete data.logistics;
     if (needBoot) data.modTag = res.mod || ''; else if ((res.mod || '') !== (data.modTag || '')) { data.bootAt = 0; soon(200); }      // turned ON or OFF, or another list of Scribes
-    patientsMod();
+    patientsMod(); logisticsMod();
     settling = {};   // the tracker's latest answer now shows every action sent before it
     const last = (data.dutyDays || []).filter(d => !d.test).map(d => d.ymd).sort().pop();
     data.lastDutyDay = last || '';
@@ -4576,8 +4578,18 @@ function patientsMod() {
   modLoad.onload = () => patientsMod(); modLoad.onerror = () => { modLoad.remove(); modLoad = null; };
   document.head.append(modLoad);
 }
+/** The Logistics module lives in its own files, loaded only while the maintainer page says it is ON, and only for an officer. */
+let logiLoad = false;
+function logisticsMod() {
+  const on = !!(data && data.logistics) && !isPass() && !TV;
+  if (window.SLSCILogi) { window.SLSCILogi.show(on); return; }
+  if (!on || logiLoad) return;
+  logiLoad = true;
+  import('../logistics/logistics.js?v=' + encodeURIComponent(APP_VERSION)).then((m) => { window.SLSCILogi = m.connect({ $, esc, toast, call, online, places, people: () => Object.values(byId), state: () => (data && data.people) || [], openSheet, closeSheet, repSay, renderRep, repDraft, me: () => (who && who.email) || data.officer || '' }); logisticsMod(); }).catch(() => { logiLoad = false; });
+}
 function showGate(title, text, noButton) {
   if (window.SLSCIDash) window.SLSCIDash.show(false);
+  if (window.SLSCILogi) window.SLSCILogi.show(false);
   $('app').classList.add('hidden'); $('gate').classList.remove('hidden');
   $('gate-title').textContent = title; $('gate-text').textContent = text;
   if (noButton) $('gbtn').innerHTML = '';
