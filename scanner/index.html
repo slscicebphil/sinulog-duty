@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <title>SLSCI Sinulog ToD</title>
 <!--
-  Sinulog Duty scanner v0.4.4. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty scanner v0.4.5. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -238,7 +238,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these two lines at handover) ----------------
-const APP_VERSION = 'Duty 0.4.4';
+const APP_VERSION = 'Duty 0.4.5';
 const TEST = false;
 const PREFIX = 'duty.scan.';
 let bridgeP = null, bridgeN = 0;
@@ -436,6 +436,8 @@ function handleScan(id, t) {
 /** Who it is, in the question before a time in or a time out. */
 const who = (c) => `<p class="big" style="margin:0">${esc(c.name)}</p><p class="hint" style="margin:2px 0 8px">${esc(c.id || '')}${c.category ? ' · ' + esc(c.category) : ''}</p>
   <div>${c.minor ? '<span class="badge minor">Minor</span>' : ''}${(c.warnings || []).map(x => '<span class="badge warn">' + esc(x) + '</span>').join('')}</div>`;
+/** True when this phone may not know what the others did: no signal, or nothing heard for 4 minutes. Then every question offers both directions. */
+const noNews = () => hasBack() && (!navigator.onLine || !!lastError || Date.now() - syncedAt() > 4 * 60000);
 /** One tap counts once, and a question left open past midnight is not saved on the wrong day. */
 const sure = (t, fn) => { let done = false; return () => { if (done) return; done = true; closeSheet(); if (ymd(t) !== ymd(Date.now())) { toast('That scan was from another day. Scan the card again.'); resumeScan(); return; } fn(); }; };
 /** Applies the scan rules for one person. Asks first, then records. */
@@ -451,7 +453,7 @@ function decide(scanned, holder, t, link) {
   }
   if (!st.tin) {
     // an old copy may not know they are already on duty, so the officer can say they are leaving
-    const old = hasBack() && (!navigator.onLine || !!lastError || Date.now() - syncedAt() > 4 * 60000);
+    const old = noNews();
     feedback(card.warnings.length ? 'warn' : 'ok');
     openSheet(`<h2>Time in?</h2>${who(card)}
       <div class="actions"><button id="ti-yes">Time in now</button>${old ? '<button class="ghost" id="ti-leave">They are leaving: time out</button>' : ''}<button class="ghost" id="ti-no">Cancel (don't record)</button></div>
@@ -467,7 +469,8 @@ function decide(scanned, holder, t, link) {
   }
   feedback('ok');
   openSheet(`<h2>Time out?</h2>${who(card)}<p class="hint">Timed in at ${hhmm(st.tin)}.</p>
-    <div class="actions"><button id="to-yes">Time out now</button><button class="ghost" id="to-no">Cancel (don't record)</button></div>`);
+    <div class="actions"><button id="to-yes">Time out now</button>${noNews() ? '<button class="ghost" id="to-back">They are arriving: back on duty</button>' : ''}<button class="ghost" id="to-no">Cancel (don't record)</button></div>`);
+  if ($('to-back')) $('to-back').onclick = sure(t, () => { record(scanned, holder, t, 'In', saveLink(link), 'Came back; this phone had no time out for them'); showResult(card, 'Back on duty · ' + hhmm(t) + ' (counts once their time out reaches the tracker)', false, true); });
   $('to-yes').onclick = sure(t, () => { record(scanned, holder, t, 'Out', saveLink(link)); showResult(card, 'Time out · ' + hhmm(t), false, true); });
   $('to-no').onclick = () => { closeSheet(); showResult(card, 'Time out cancelled: not recorded', true, true); };
 }
