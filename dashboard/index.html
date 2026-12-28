@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.5.1. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.6. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -81,6 +81,7 @@
   .row .nm { overflow-wrap:anywhere; }
   .row small { color:var(--muted); text-align:right; }
   .tag { font-size:10px; padding:1px 6px; border-radius:4px; margin-left:4px; white-space:nowrap; }
+  .practice { display:inline-block; font-size:11px; font-weight:700; padding:1px 7px; border-radius:4px; margin-left:6px; background:#f78c1e; color:#1b1b1b; white-space:nowrap; }
   .tag.minor, .tag.warn { background:var(--amber); color:var(--amberText); }
   .tag.walkin { background:#e0f2f1; color:var(--doctor); }
   .tag.doc { background:#e0f2f1; color:var(--doctor); }
@@ -469,7 +470,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.5.1';
+const APP_VERSION = 'Duty 0.6';
 const TEST = false;
 const TV = /[?&]tv\b/.test(location.search);
 const PREFIX = 'duty.dash.';
@@ -769,7 +770,7 @@ function dutyDayLabel() {
   const i = days.findIndex(d => d.ymd === data.date);
   const d = (data.dutyDays || []).find(x => x.ymd === data.date);
   const date = new Date(data.date + 'T12:00:00+08:00').toLocaleDateString('en-PH', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short' });
-  return (i !== -1 ? 'Day ' + (i + 1) + ' · ' : d && d.test ? 'TEST day · ' : 'Not a duty day · ') + date + (d && d.name ? ' · ' + d.name : '');
+  return (i !== -1 ? 'Day ' + (i + 1) + ' · ' : 'Practice day · ') + date + (d && d.name ? ' · ' + d.name : '');
 }
 
 // ---------------- Map ----------------
@@ -1379,7 +1380,7 @@ function personCard(id) {
   const state = !q ? 'Not timed in today' : q.excused ? 'Excused until ' + hhmm(q.excused.until) : q.state === 'Timed Out' ? 'Timed out today' : q.state;
   openSheet(`<h2>${esc(p.name || id)}</h2>
     <table class="lineup"><tr><td>ID</td><td>${esc(id)}</td></tr><tr><td>Title</td><td>${esc(p.category || '—')}</td></tr>${hasSex() ? `<tr><td>Sex</td><td>${esc(p.sex || 'N/A')}</td></tr>` : ''}
-    <tr><td>Clearance</td><td>${esc(p.clearance || '—')}</td></tr><tr><td>Status</td><td>${esc(state)}${q && q.stints && q.stints.length > 1 ? ' · on duty today: ' + esc(stintText(q)) : q && q.timeIn ? ' · in at ' + hhmm(q.timeIn) + (q.timeOut ? ', out at ' + hhmm(q.timeOut) : '') : ''}${q && q.pending ? '<span class="pend">waiting to upload</span>' : ''}</td></tr>
+    <tr><td>Clearance</td><td>${esc(p.clearance || '—')}</td></tr><tr><td>Status</td><td>${esc(state)}${q && q.stints && q.stints.length > 1 ? ' · on duty today: ' + esc(stintText(q)) : q && q.timeIn ? ' · in at ' + hhmm(q.timeIn) + (q.timeOut ? ', out at ' + hhmm(q.timeOut) : '') : ''}${q && q.timeIn ? practiceTag(q.timeIn) : ''}${q && q.pending ? '<span class="pend">waiting to upload</span>' : ''}</td></tr>
     <tr><td>Place</td><td>${esc(pl ? pl.name + (q.role ? ' · ' + q.role : '') : q && q.state === 'On Standby' ? (teamsNow().find(t => t.id === q.team) || {}).label || 'Standby' : '—')}</td></tr></table>
     <div>${p.minor === 'Yes' ? '<span class="tag minor">Minor</span>' : ''}</div>
     <div id="pc-sens"></div>
@@ -2336,7 +2337,7 @@ function decide(scanned, holder, linkId) {
   if (!q) {
     // v0.11: a note only; the person is timed in as usual
     const miss = p.missing || [], note = !miss.length ? '' : `<div id="missing" style="margin-top:6px"><b>Missing: ${esc(miss.join(', '))}.</b> ${miss.includes('email') ? 'We need the email to send the certificate. ' : ''}Add it: ${isWalkin(p) ? 'open their card > Update details' : 'Menu > Maintainer page > Corrections'}.</div>`;
-    const go = () => { record(scanned, holder, 'In', linkId); tioMsg('<b>Time in</b> · ' + esc(p.name) + ' · ' + hhmm(t) + tag + note, warns.length > 0 || !!note); };
+    const go = () => { record(scanned, holder, 'In', linkId); tioMsg('<b>Time in</b> · ' + esc(p.name) + ' · ' + hhmm(t) + tag + practiceTag() + note, warns.length > 0 || !!note); };
     if (known) { go(); return; }
     openSheet(`<h2>Unknown ID</h2><p><b>${esc(holder)}</b> is not on this laptop's copy of the roster.</p>
       <p class="muted">If the ID card is new, refresh first (Menu > Refresh now). A walk-in without a card: use + Walk-in (Spare ID).</p>
@@ -2357,7 +2358,7 @@ function decide(scanned, holder, linkId) {
     ${tin && t - tin < MID_MS ? '<div class="alert">Only ' + mins + ' min since time in. The phones ignore a second scan this soon.</div>' : ''}
     ${heldBy(q) ? '<div class="alert">' + esc(roleWarning(q)) + '</div>' : where ? '<div class="alert">Still listed at ' + esc(where) + '.</div>' : ''}
     <div class="actions"><button class="dark" id="to-yes">Time out now</button><button id="to-no">Cancel (don't record)</button></div>`);
-  $('to-yes').onclick = () => { closeSheet(); record(scanned, holder, 'Out', linkId); tioMsg('<b>Time out</b> · ' + esc(p.name) + ' · ' + hhmm(t), false); };
+  $('to-yes').onclick = () => { closeSheet(); record(scanned, holder, 'Out', linkId); tioMsg('<b>Time out</b> · ' + esc(p.name) + ' · ' + hhmm(t) + practiceTag(), false); };
   $('to-no').onclick = () => { closeSheet(); tioMsg('Time out cancelled: not recorded.', true); };
 }
 /** Gives Excused, after the person talked to the Incident Commander. */
@@ -3222,7 +3223,8 @@ function renderHeader() {
   $('job').textContent = data && data.lastJob ? 'Background job ' + hhmm(data.lastJob) : 'Background job: no run yet';
   $('tv-clock').textContent = hhmm(Date.now());
   const b = [];
-  if (stage === 'test') b.push('<div class="test">Test stage: these records will be cleared before real duty.</div>');
+  if (TV) duty = store.get('duty', null);
+  if (isPractice()) b.push('<div class="test" id="practice-bar" style="background:#f78c1e;color:#1b1b1b;font-weight:700">Practice: today is not a duty day, so nothing counts.' + (duty.warn && !TV ? ' ' + esc(duty.warn) : '') + '</div>');
   if (updateWorker && !TV) note('update-' + APP_VERSION, 'A new version of the dashboard is ready. Press Update now (takes a few seconds).', 'update');
   if (data && !isToday()) b.push('<div>This is the copy from ' + esc(data.date) + '. Connect to the internet to load today.</div>');
   else if (data && data.fetchedAt && Date.now() - data.fetchedAt > STALE_MS) b.push('<div>Last updated ' + ago(data.fetchedAt) + '. ' + (navigator.onLine ? 'Trying again…' : 'No internet: showing the last copy.') + '</div>');
@@ -3398,7 +3400,7 @@ function renderVols() {
   $('v-count').textContent = list.length + ' shown';
   const cell = { name: x => esc(x.name) + (isDoctor(x.p) ? '<span class="tag doc">Doctor</span>' : '') + (isWalkin(x.p) ? '<span class="tag walkin">Walk-in</span>' : '') +
       (notCleared(x.p) ? '<span class="tag warn">Not cleared</span>' : '') + (x.p.minor === 'Yes' ? '<span class="tag minor">Minor</span>' : '') + (x.back ? '<span class="tag" style="background:#e2e8f0;color:#334155">Returned' + (x.back > 1 ? ' ×' + x.back : '') + '</span>' : '') + (x.pending ? '<span class="pend">waiting</span>' : ''),
-    status: x => `<span class="vst ${x.st}">${esc(x.status)}</span>`, timeIn: x => x.timeIn ? hhmm(x.timeIn) : '', timeOut: x => x.timeOut ? hhmm(x.timeOut) : '' };
+    status: x => `<span class="vst ${x.st}">${esc(x.status)}</span>`, timeIn: x => x.timeIn ? hhmm(x.timeIn) + practiceTag(x.timeIn) : '', timeOut: x => x.timeOut ? hhmm(x.timeOut) : '' };
   $('v-body').innerHTML = list.map(x => `<tr class="${x.st}" data-v="${esc(x.id)}">` + cols.map(([c]) =>
     `<td${/^time|^id$/.test(c) ? ' class="t"' : ''}>${cell[c] ? cell[c](x) : esc(x[c])}</td>`).join('') + '</tr>').join('')
     || `<tr><td colspan="${cols.length}">${q ? 'No match in this filter.' : 'Nobody in this filter.'}</td></tr>`;
@@ -4330,6 +4332,7 @@ function repMe() { return (rep.data && rep.data.me) || (who && who.email) || (da
 const repDay = (d) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(d + 'T00:00:00Z')).replace(/^(\w+) /, '$1, ');
 const repN = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
 
+const repDays = () => ((data && data.dutyDays) || []).filter(x => !x.test && x.ymd <= todayYmd());
 function showRep(open) {
   if (!open && !rep.open) return;
   if (open && noPass()) return;
@@ -4337,7 +4340,7 @@ function showRep(open) {
   if (open && !repReady()) { toast('The daily report needs the newer tracker version (0.26).'); return; }
   if (open) { if (vols.open) showVols(false); showSum(false); }
   rep.open = open; $('rep').classList.toggle('hidden', !open);
-  if (open) { if (!rep.date) rep.date = todayYmd(); renderRep(); repLoad(); }
+  if (open) { if (!rep.date) rep.date = todayYmd(); if (!repDays().some(x => x.ymd === rep.date)) rep.date = (repDays().pop() || {}).ymd || ''; if (!rep.date) { rep.data = null; rep.error = 'There is no report yet: practice days have none. The first report is on the first duty day.'; renderRep(); return; } rep.error = ''; renderRep(); repLoad(); }
 }
 async function repLoad() {
   if (!online()) { rep.error = navigator.onLine ? 'Sign in again to get the numbers.' : 'No internet. The report needs the tracker\'s numbers.'; renderRep(); return; }
@@ -4351,8 +4354,8 @@ async function repLoad() {
 }
 function renderRep() {
   if (!rep.open) return;
-  const d = rep.data, dr = repDraft(), days = (d && d.days) || ((data && data.dutyDays) || []).filter(x => x.ymd <= todayYmd());
-  const list = days.some(x => x.ymd === rep.date) ? days : days.concat([{ ymd: rep.date, title: repDay(rep.date) }]);
+  const d = rep.data, dr = repDraft(), days = (d && d.days) || repDays();
+  const list = !rep.date || days.some(x => x.ymd === rep.date) ? days : days.concat([{ ymd: rep.date, title: repDay(rep.date) }]);
   const box = ([k, l, hint, max]) => `<label for="rp-${k}">${esc(l)}</label>${max > 60 ? `<textarea id="rp-${k}" data-rk="${k}" rows="2" maxlength="${max}" placeholder="${esc(hint)}">${esc(dr.v[k] || '')}</textarea>` : `<input id="rp-${k}" data-rk="${k}" maxlength="${max}" ${max < 10 ? 'inputmode="numeric"' : ''} placeholder="${esc(hint)}" value="${esc(dr.v[k] || '')}" autocomplete="off">`}`;
   $('rep-side').innerHTML = `<label for="rp-day">Which day?</label><select id="rp-day">${list.map(x => `<option value="${x.ymd}"${x.ymd === rep.date ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select>
     ${rep.busy ? '<p class="muted">Getting the numbers…</p>' : ''}${rep.error ? `<p class="err">${esc(rep.error)}</p>` : ''}
@@ -4455,11 +4458,16 @@ function askSignIn() {
 async function call(action, payload, waitMs, as) {
   const hand = hands, b = await bridge(), d = Object.assign({ device: devName() }, payload || {}), r = as ? await b.secondary(action, d) : await b.handle(action, d);
   if (hand !== hands) throw Object.assign(new Error('The laptop has changed hands'), { code: 'HANDS' });      // an answer for the last person is thrown away
-  if (!as) { setStage(b); if (r && r.session) delete r.session; }
+  if (!as) { setDuty(b); if (r && r.session) delete r.session; }
   return r;
 }
-let stage = store.get('stage', '');
-function setStage(b) { const s = b.stage(); if (s && s !== stage) { stage = s; store.set('stage', s); render(); } }
+/** The duty days, from the people list (lib/practice.js). Any other day is practice: it never counts for hours, certificates or reports. */
+let duty = store.get('duty', null);
+function forgetSent() { const w = new Set(queue.links.map(l => l.linkId)); links = links.filter(l => w.has(l.linkId)); store.set('links', links); }
+function setDuty(b) { const s = b.dutyInfo(); if (s && JSON.stringify(s) !== JSON.stringify(duty)) { if (duty && duty.epoch !== s.epoch) forgetSent(); duty = s; store.set('duty', s); if (data) { data.bootAt = 0; soon(300); } render(); } }
+const isPractice = (d) => !!duty && !duty.days.includes(d ? ymd(d) : ymd(Date.now()));
+const practiceTag = (d) => isPractice(d) ? '<span class="practice">Practice</span>' : '';
+
 /** Firebase says something changed somewhere: show it at once. */
 function liveChange() { if (data && !TV) soon(120); }
 let soonTimer = 0;
