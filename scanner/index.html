@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <title>SLSCI Sinulog ToD</title>
 <!--
-  Sinulog Duty scanner v0.4.5. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty scanner v0.5. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -238,7 +238,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these two lines at handover) ----------------
-const APP_VERSION = 'Duty 0.4.5';
+const APP_VERSION = 'Duty 0.5';
 const TEST = false;
 const PREFIX = 'duty.scan.';
 let bridgeP = null, bridgeN = 0;
@@ -338,7 +338,9 @@ const cap = (s) => { s = String(s || '').trim().replace(/\s+/g, ' ');   // "dela
 /** v1.4: the tracker can store Sex from back end v0.15 on; until then the field stays hidden, so nothing typed is lost. */
 const hasSex = () => { const v = String((data && data.version) || '0').split('.').map(Number); return v[0] > 0 || (v[1] || 0) >= 15; };
 /** Back on duty needs back end v0.16. */
-const hasBack = () => { const v = String((data && data.version) || '0').split('.').map(Number); return v[0] > 0 || (v[1] || 0) >= 16; };
+/** One time in and one time out a day (the maintainer page can switch it off). Then nobody comes back by a scan; Excused is for that, on the Base laptop. */
+const oneOut = () => !!(data && data.rules && data.rules.oneOut);
+const hasBack = () => !oneOut() && (() => { const v = String((data && data.version) || '0').split('.').map(Number); return v[0] > 0 || (v[1] || 0) >= 16; })();
 const sexOptions = (sel) => '<option value="">Not given</option>' + ['Male', 'Female'].map(x => `<option${x === sel ? ' selected' : ''}>${x}</option>`).join('');
 const isWalkin = (p) => p && /^Walk-in/.test(p.type || '');
 const isDoctor = (p) => p && (p.category === 'Doctor' || p.type === 'Walk-in Doctor' || p.type === 'Doctor');
@@ -356,16 +358,18 @@ function holderOf(card) {
 /** Today's status for a person: the tracker's copy plus scans on this phone it hasn't counted yet. */
 function statusOf(id, now) {
   const today = ymd(now || Date.now());
-  let tin = null, out = false, outAt = null, last = null, from = null, stints = [];
+  let tin = null, out = false, outAt = null, last = null, from = null, stints = [], exc = null;
   if (data && data.date === today) {
     const p = (data.people || []).find(x => x.id === id);
     if (p && p.timeIn) { tin = new Date(p.timeIn).getTime(); last = tin; out = p.state === 'Timed Out'; if (out && p.timeOut) outAt = new Date(p.timeOut).getTime();
       from = p.from ? new Date(p.from).getTime() : tin;
-      stints = (p.stints || [{ tin: p.timeIn, tout: p.timeOut }]).map(x => ({ tin: new Date(x.tin).getTime(), tout: x.tout ? new Date(x.tout).getTime() : null })); }
+      stints = (p.stints || [{ tin: p.timeIn, tout: p.timeOut }]).map(x => ({ tin: new Date(x.tin).getTime(), tout: x.tout ? new Date(x.tout).getTime() : null }));
+      if (p.excused) { const x = { at: new Date(p.excused.at).getTime(), until: new Date(p.excused.until).getTime() }; if ((now || Date.now()) < x.until || noNews()) exc = x; else { out = true; outAt = x.at; } }
+      else if (p.late && noNews()) { exc = { at: new Date(p.late.at).getTime(), until: new Date(p.late.until).getTime() }; out = false; outAt = null; } }
   }
   hist.filter(h => h.holder === id && ymd(h.time) === today && (!h.sent || new Date(h.time).getTime() > syncedAt()))
     .sort((a, b) => new Date(a.time) - new Date(b.time)).forEach(h => {
-      const t = new Date(h.time).getTime();
+      const t = new Date(h.time).getTime(); if (exc) return;           // Base excused them: a phone changes nothing
       // The same rules as the tracker (timeLine_ in Scans.gs)
       const a = h.action, cur = stints[stints.length - 1];
       if (!tin) { if (a !== 'Out') { tin = from = t; stints.push({ tin: t, tout: null }); } }
@@ -374,11 +378,12 @@ function statusOf(id, now) {
         if (a === 'Out' || (!a && t - from >= MID_MS)) { out = true; outAt = t; cur.tout = t; }
         else if (a === 'In' && t < tin && stints.length === 1) { tin = from = t; cur.tin = t; }
       } else if (outAt && t <= outAt) { /* older than the time out: the tracker already counted it */ }
+      else if (oneOut()) { /* a time out is final */ }
       else if (a === 'Back' || (a === 'In' && t - (outAt || 0) >= REPEAT_MS)) { tin = from = t; out = false; outAt = null; stints.push({ tin: t, tout: null }); }
       else if (a === 'Undo Out') { out = false; outAt = null; from = t; cur.tout = null; }
       last = Math.max(last || 0, t);
     });
-  return { tin, out, outAt, last, from, stints };
+  return { tin, out, outAt, last, from, stints, exc };
 }
 
 // ---------------- Recording ----------------
@@ -437,7 +442,7 @@ function handleScan(id, t) {
 const who = (c) => `<p class="big" style="margin:0">${esc(c.name)}</p><p class="hint" style="margin:2px 0 8px">${esc(c.id || '')}${c.category ? ' · ' + esc(c.category) : ''}</p>
   <div>${c.minor ? '<span class="badge minor">Minor</span>' : ''}${(c.warnings || []).map(x => '<span class="badge warn">' + esc(x) + '</span>').join('')}</div>`;
 /** True when this phone may not know what the others did: no signal, or nothing heard for 4 minutes. Then every question offers both directions. */
-const noNews = () => hasBack() && (!navigator.onLine || !!lastError || Date.now() - syncedAt() > 4 * 60000);
+const noNews = () => (!navigator.onLine || !!lastError || Date.now() - syncedAt() > 4 * 60000);
 /** One tap counts once, and a question left open past midnight is not saved on the wrong day. */
 const sure = (t, fn) => { let done = false; return () => { if (done) return; done = true; closeSheet(); if (ymd(t) !== ymd(Date.now())) { toast('That scan was from another day. Scan the card again.'); resumeScan(); return; } fn(); }; };
 /** Applies the scan rules for one person. Asks first, then records. */
@@ -446,6 +451,11 @@ function decide(scanned, holder, t, link) {
   const card = cardOf(p);
   const st = statusOf(holder, t);
   const lastMine = hist.filter(h => h.holder === holder).map(h => new Date(h.time).getTime()).sort().pop();
+  if (st.exc) {
+    feedback('warn'); openSheet(`<h2>Excused until ${hhmm(st.exc.until)}</h2>${who(card)}<p>Send them to Base. The Base laptop puts them back on duty. Nothing was recorded here.</p>${noNews() ? '<p class="hint"><b>This phone may not have the newest records</b> (last update ' + ago(syncedAt()) + '). Time them out here only if they already went back on duty at Base and are now going home.</p>' : ''}<div class="actions"><button id="ex-ok">OK</button>${noNews() ? '<button class="ghost" id="ex-leave">They are back and leaving: time out</button>' : ''}</div>`);
+    if ($('ex-leave')) $('ex-leave').onclick = sure(t, () => { record(scanned, holder, t, 'Out', saveLink(link), 'Leaving; this phone still had them as Excused'); showResult(card, 'Time out · ' + hhmm(t) + ' (counts only if Base put them back on duty)', false, true); });
+    $('ex-ok').onclick = () => { closeSheet(); showResult(card, 'Excused: send them to Base', true, true); }; return;
+  }
   if (st.out && hasBack()) { feedback('warn'); backSheet(scanned, holder, t, link, true); return; }
   if (lastMine && st.tin && t - lastMine < REPEAT_MS) {      // a time out by mistake, with no time in, can be put right at once
     if (link) record(scanned, holder, t, '', saveLink(link));
@@ -463,13 +473,18 @@ function decide(scanned, holder, t, link) {
     $('ti-no').onclick = () => { closeSheet(); showResult(card, 'Cancelled: time in not recorded', true, true); };
     return;
   }
-  if (st.out) { feedback('warn'); showResult(card, 'Already timed out today' + (st.outAt ? ' at ' + hhmm(st.outAt) : '') + ': scan not recorded', true); return; }
+  if (st.out && oneOut() && noNews() && !(st.outAt && Math.abs(t - st.outAt) < 5 * 60000)) {
+    feedback('warn'); openSheet(`<h2>Already timed out${st.outAt ? ' at ' + hhmm(st.outAt) : ''}</h2>${who(card)}<p>A time out is final. If it was a mistake, send them to the Base laptop.</p><p class="hint"><b>This phone may not have the newest records</b> (last update ${ago(syncedAt())}). Time them out here only if Base already put them back on duty and they are now going home.</p><div class="actions"><button id="ex-ok">OK</button><button class="ghost" id="ex-leave">Base put them back and they are leaving: time out</button></div>`);
+    $('ex-leave').onclick = sure(t, () => { record(scanned, holder, t, 'Out', saveLink(link), 'Leaving; this phone still had them as timed out'); showResult(card, 'Time out · ' + hhmm(t) + ' (counts only if Base put them back on duty)', false, true); });
+    $('ex-ok').onclick = () => { closeSheet(); showResult(card, 'Already timed out. Nothing was recorded', true, true); }; return;
+  }
+  if (st.out) { feedback('warn'); showResult(card, 'Already timed out today' + (st.outAt ? ' at ' + hhmm(st.outAt) : '') + (oneOut() ? '. A time out is final. If it was a mistake, send them to the Base laptop.' : ': scan not recorded'), true); return; }
   if (t - st.from < MID_MS) {
     feedback('warn'); showResult(card, 'Scanned ' + Math.round((t - st.from) / 60000) + ' min after ' + (st.from === st.tin && st.stints.length < 2 ? 'time in' : 'coming back on duty') + ' (' + hhmm(st.from) + '): not recorded', true); return;
   }
   feedback('ok');
-  openSheet(`<h2>Time out?</h2>${who(card)}<p class="hint">Timed in at ${hhmm(st.tin)}.</p>
-    <div class="actions"><button id="to-yes">Time out now</button>${noNews() ? '<button class="ghost" id="to-back">They are arriving: back on duty</button>' : ''}<button class="ghost" id="to-no">Cancel (don't record)</button></div>`);
+  openSheet(`<h2>Time out?</h2>${who(card)}<p class="hint">Timed in at ${hhmm(st.tin)}.${oneOut() ? ' <b>A time out is final for today.</b>' : ''}</p>
+    <div class="actions"><button id="to-yes">Time out now</button>${noNews() && hasBack() ? '<button class="ghost" id="to-back">They are arriving: back on duty</button>' : ''}<button class="ghost" id="to-no">Cancel (don't record)</button></div>`);
   if ($('to-back')) $('to-back').onclick = sure(t, () => { record(scanned, holder, t, 'In', saveLink(link), 'Came back; this phone had no time out for them'); showResult(card, 'Back on duty · ' + hhmm(t) + ' (counts once their time out reaches the tracker)', false, true); });
   $('to-yes').onclick = sure(t, () => { record(scanned, holder, t, 'Out', saveLink(link)); showResult(card, 'Time out · ' + hhmm(t), false, true); });
   $('to-no').onclick = () => { closeSheet(); showResult(card, 'Time out cancelled: not recorded', true, true); };
@@ -480,7 +495,7 @@ function already() {
   if (!data || data.date !== today) return [];
   hist.filter(h => h.action === 'In' && h.sent && ymd(h.time) === today && !seen.includes(h.scanId)).forEach(h => {
     const p = (data.people || []).find(x => x.id === h.holder), at = new Date(h.time).getTime();
-    if (!p || !p.timeIn || p.state === 'Timed Out' || statusOf(h.holder).out || at - new Date(p.from || p.timeIn).getTime() < MID_MS) return;
+    if (!p || !p.timeIn || p.state === 'Timed Out' || p.excused || statusOf(h.holder).out || at - new Date(p.from || p.timeIn).getTime() < MID_MS) return;
     if (!out[h.holder] || new Date(out[h.holder].h.time).getTime() < at) out[h.holder] = { h, at, since: new Date(p.from || p.timeIn).getTime() };
   });
   return Object.values(out).sort((a, b) => a.at - b.at);
@@ -810,14 +825,14 @@ function openPerson(id) {
     $('pp-x').onclick = closeSheet; return;
   }
   const st = statusOf(id);
-  const status = st.out ? 'Timed out today' + (st.outAt ? ' at ' + hhmm(st.outAt) : '') + (st.stints.length > 1 ? '. On duty today: ' + stintText(st) : st.tin ? ' (in at ' + hhmm(st.tin) + ')' : '') : st.stints.length > 1 ? 'Back on duty since ' + hhmm(st.tin) + '. On duty today: ' + stintText(st) : st.tin ? 'Timed in since ' + hhmm(st.tin) : 'Not timed in today';
+  const status = st.exc ? 'Excused since ' + hhmm(st.exc.at) + ', until ' + hhmm(st.exc.until) + '. Send them to Base' : st.out ? 'Timed out today' + (st.outAt ? ' at ' + hhmm(st.outAt) : '') + (st.stints.length > 1 ? '. On duty today: ' + stintText(st) : st.tin ? ' (in at ' + hhmm(st.tin) + ')' : '') : st.stints.length > 1 ? 'Back on duty since ' + hhmm(st.tin) + '. On duty today: ' + stintText(st) : st.tin ? 'Timed in since ' + hhmm(st.tin) : 'Not timed in today';
   openSheet(`<div class="big">${esc(p.name)}</div>
     <div class="hint">${esc(p.id)}${p.category ? ' · ' + esc(p.category) : ''}${isWalkin(p) ? ' · Walk-in' : ''}</div>
     <p>${esc(p.clearance || '')}${p.reason ? ' (' + esc(p.reason) + ')' : ''}<br>${hasSex() ? 'Sex: ' + esc(p.sex || 'N/A') + '<br>' : ''}<b>${esc(status)}</b></p>
     <div>${p.minor === 'Yes' ? '<span class="badge minor">Minor</span>' : ''}</div>
     <div id="pp-sens"></div>
     <div class="actions">
-      ${st.out && hasBack() ? '<button id="pp-back">Back on duty…</button>' : '<button id="pp-in">Manual Time In</button><button id="pp-out">Manual Time Out</button>'}
+      ${st.out && hasBack() ? '<button id="pp-back">Back on duty…</button>' : st.exc || (st.out && oneOut()) ? '<p class="hint">Only the Base laptop can change this.</p>' : '<button id="pp-in">Manual Time In</button><button id="pp-out">Manual Time Out</button>'}
       <button class="ghost" id="pp-show">Show sensitive details</button>
       ${isWalkin(p) ? '<button class="ghost" id="pp-upd">Update details</button>' : ''}
       <button class="ghost" id="pp-x">Close</button></div>`);
@@ -1045,7 +1060,7 @@ function guide() {
   openSheet(`<h2>How the scanner works</h2>
     <p><b>Scan</b>: tap Start scanning and point at the QR code. First scan of the day = Time In. A scan 30 minutes or more later asks before Time Out.
     Scans 5 to 30 minutes after Time In are not recorded.</p>
-    <p><b>Back on duty</b>: scan someone who already timed out (or use Lookup) and choose: they came back, the time out was a mistake, or they are leaving now. They can return any number of times a day.</p>
+    ${oneOut() ? '<p><b>One time out a day</b>: a time out is final. Someone who leaves for a while must be <b>Excused</b> at the Base laptop first, and goes back on duty there too. If you scan someone who is Excused, send them to Base.</p>' : `<p><b>Back on duty</b>: scan someone who already timed out (or use Lookup) and choose: they came back, the time out was a mistake, or they are leaving now. They can return any number of times a day.</p>`}
     <p><b>Spare IDs</b>: scanning one asks who is using it (a volunteer, a doctor or a new walk-in). New walk-ins need a mobile number and both consent ticks.</p>
     <p><b>Lookup</b>: find anyone, see their details, record a manual Time In or Time Out, and update a walk-in's details.</p>
     ${sumReady() ? '<p><b>Summary</b>: how many people are registered, cleared for duty and trained, and how many have a uniform.</p>' : ''}
