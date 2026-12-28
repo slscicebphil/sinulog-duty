@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <title>SLSCI Sinulog ToD</title>
 <!--
-  Sinulog Duty scanner v0.5.1. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty scanner v0.6. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -54,6 +54,7 @@
   .big { font-size:20px; font-weight:700; word-break:break-word; overflow-wrap:anywhere; }
   .name { font-weight:700; word-break:break-word; overflow-wrap:anywhere; }
   .badge { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:20px; background:var(--band); color:var(--slate); margin:2px 4px 2px 0; }
+  .practice { display:inline-block; font-size:11px; font-weight:700; padding:1px 7px; border-radius:4px; margin-left:6px; background:#f78c1e; color:#1b1b1b; white-space:nowrap; }
   .badge.minor { background:var(--amber); color:var(--amberText); }
   .note { margin-top:10px; padding:10px 12px; border-radius:10px; background:var(--amber); color:var(--amberText); font-size:14px; line-height:1.45; }
   .badge.warn { background:var(--amber); color:var(--amberText); }
@@ -238,7 +239,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these two lines at handover) ----------------
-const APP_VERSION = 'Duty 0.5.1';
+const APP_VERSION = 'Duty 0.6';
 const TEST = false;
 const PREFIX = 'duty.scan.';
 let bridgeP = null, bridgeN = 0;
@@ -570,7 +571,7 @@ function showResult(c, line, warn, answered) {
   r.innerHTML = `<div class="big">${esc(c.name)}</div>
     <div class="hint">${esc(c.id || '')}${c.category ? ' · ' + esc(c.category) : ''}</div>
     <div>${c.minor ? '<span class="badge minor">Minor</span>' : ''}${(c.warnings || []).map(x => '<span class="badge warn">' + esc(x) + '</span>').join('')}</div>
-    <p style="margin:10px 0 0;font-weight:700">${esc(line)}</p>${missingNote(c, line)}
+    <p style="margin:10px 0 0;font-weight:700">${esc(line)}${practiceTag()}</p>${missingNote(c, line)}
     <div class="row" style="margin-top:10px">${answered ? (stream ? '<span class="hint" id="ready">Ready for the next card.</span>' : '') : '<button id="btn-next">Scan next</button>'}${byId[c.id] ? '<button class="ghost" id="btn-open">Details</button>' : ''}</div>`;
   if ($('btn-next')) $('btn-next').onclick = resumeScan;
   if ($('btn-open')) $('btn-open').onclick = () => openPerson(c.id);
@@ -889,9 +890,14 @@ async function askSignIn() {
 }
 
 // ---------------- Talking to the tracker ----------------
-async function call(action, payload) { const b = await bridge(), r = await b.handle(action, payload || {}); setStage(b); return r; }
-let stage = store.get('stage', '');
-function setStage(b) { const s = b.stage(); if (s && s !== stage) { stage = s; store.set('stage', s); render(); } }
+async function call(action, payload) { const b = await bridge(), r = await b.handle(action, payload || {}); setDuty(b); return r; }
+/** The duty days, from the people list (lib/practice.js). Any other day is practice: it never counts for hours, certificates or reports. */
+let duty = store.get('duty', null);
+function forgetSent() { const w = new Set(queue.links.map(l => l.linkId)); links = links.filter(l => w.has(l.linkId)); store.set('links', links); hist = hist.filter(h => !h.sent); store.set('hist', hist); }
+function setDuty(b) { const s = b.dutyInfo(); if (s && JSON.stringify(s) !== JSON.stringify(duty)) { if (duty && duty.epoch !== s.epoch) forgetSent(); duty = s; store.set('duty', s); render(); } }
+const isPractice = (d) => !!duty && !duty.days.includes(d ? ymd(d) : ymd(Date.now()));
+const practiceTag = (d) => isPractice(d) ? '<span class="practice">Practice</span>' : '';
+
 /** Firebase says something changed somewhere: show it at once. */
 let liveTimer = 0;
 function liveChange() { clearTimeout(liveTimer); liveTimer = setTimeout(() => { if (syncing) liveChange(); else if (data && !document.hidden) syncNow(false); }, 250); }
@@ -998,7 +1004,7 @@ function render() {
   $('nav-sum').classList.toggle('hidden', !sumReady());
   $('who').textContent = auth && auth.email ? auth.email.split('@')[0] : '';
   const b = [];
-  if (stage === 'test') b.push('<div class="info" style="font-weight:700">Test stage: these records will be cleared before real duty.</div>');
+  if (isPractice()) b.push('<div class="info" id="practice-bar" style="background:#f78c1e;color:#1b1b1b;font-weight:700">Practice: today is not a duty day, so nothing counts.' + (duty.warn ? ' ' + esc(duty.warn) : '') + '</div>');
   if (updateWorker) b.push('<div class="update">A new version of the scanner is ready.<button class="ghost" id="bn-upd">Tap to update</button></div>');
   if (data && data.syncedAt && Date.now() - data.syncedAt > STALE_MS) b.push('<div class="stale">Roster last updated ' + ago(data.syncedAt) + '. Get signal and sync before duty.</div>');
   if (data && !tokenOk() && pending() && navigator.onLine) b.push('<div class="info">' + pending() + ' waiting: sign in to send them.<button class="ghost" id="bn-si">Sign in</button></div>');
