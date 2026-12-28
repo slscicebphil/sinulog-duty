@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.9.2. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.9.3. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -470,7 +470,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.9.2';
+const APP_VERSION = 'Duty 0.9.3';
 const TEST = false;
 const TV = /[?&]tv\b/.test(location.search);
 const PREFIX = 'duty.dash.';
@@ -1391,7 +1391,8 @@ function personCard(id) {
   $('pc-x').onclick = closeSheet;
   const acts = [];
   const st = q ? q.state : '';
-  if (!q) acts.push(['Time in', () => { closeSheet(); decide(id, id, ''); }], ['Time in and deploy…', () => {   // v0.7: a phone may not have sent its scan yet
+  if (!q && !/^Spare/.test(p.type || '')) acts.push(['Time out…', () => ask('Time out ' + p.name + '?', 'This laptop has no time in for them today. The time out counts when their time in arrives from a phone.' + (oneOut() ? ' A time out is final.' : ''), 'Time out now', () => leaveIn(id))]);
+  if (!q) acts.unshift(['Time in', () => { closeSheet(); decide(id, id, ''); }], ['Time in and deploy…', () => {   // v0.7: a phone may not have sent its scan yet
     closeSheet(); decide(id, id, '');
     const now = peopleNow().find(x => x.id === id);
     if (now && now.state === BASE_STATE) sendPerson(id); else if (now) personCard(id);   // the main Incident Commander already has a role
@@ -2309,12 +2310,24 @@ function askIn(id) {
   const p = person(id);
   if (peopleNow().some(x => x.id === id) || (isWalkin(p) && !spareState().all.some(c => holderOf(c) === id))) { handleId(id); return; }
   const no = p.clearance && !/^Cleared/.test(p.clearance);
-  openSheet(`<h2>Time in?</h2><p style="font-size:18px"><b>${esc(p.name)}</b>${no ? ' <span class="tag warn">Not cleared' + (p.reason ? ': ' + esc(p.reason) : '') + '</span>' : ''}${p.minor === 'Yes' ? ' <span class="tag warn">Minor</span>' : ''}</p>
-    <p class="muted">${esc(id)}. Not timed in today.</p>
-    <div class="actions"><button class="dark" id="ti-yes">Time in now</button><button id="ti-card">Open their card</button><button id="ti-no">Cancel (don't record)</button></div>`);
+  openSheet(`<h2>Time in or time out?</h2><p style="font-size:18px"><b>${esc(p.name)}</b>${no ? ' <span class="tag warn">Not cleared' + (p.reason ? ': ' + esc(p.reason) : '') + '</span>' : ''}${p.minor === 'Yes' ? ' <span class="tag warn">Minor</span>' : ''}</p>
+    <p class="muted">${esc(id)}. This laptop has no time in for them today. A phone with no signal may still have it.</p>
+    <div class="actions"><button class="dark" id="ti-yes">Time in now</button><button id="ti-leave">Time out: they are leaving</button><button id="ti-card">Open their card</button><button id="ti-no">Cancel (don't record)</button></div>`);
   $('ti-yes').onclick = () => { closeSheet(); handleId(id); };
+  $('ti-leave').onclick = () => { closeSheet(); leaveIn(id); };
   $('ti-card').onclick = () => personCard(id);
   $('ti-no').onclick = () => { closeSheet(); tioMsg('Cancelled: not recorded.', true); };
+}
+/** A time out with no time in here: kept, and it counts as soon as the time in arrives from another device. If none comes, the bell says so. */
+function leaveIn(id) {
+  if (peopleNow().some(x => x.id === id)) { handleId(id); return; }
+  record(id, id, 'Out', '', 'Leaving; this laptop had no time in for them'); delete recent[id];
+  const l = (store.get('strays', null) || []).filter(s => ymd(s.at) === ymd(Date.now()) && s.id !== id); l.push({ id, at: Date.now() }); store.set('strays', l);
+  tioMsg('<b>Time out saved</b> · ' + esc(person(id).name) + ' · ' + hhmm(Date.now()) + practiceTag() + '<div style="margin-top:6px">It counts when their time in arrives from a phone. Pressed by mistake? Choose their name again, then Time in now.</div>', true);
+}
+/** Ten minutes later there is still no time in: somebody has to look at it. */
+function strayNotes() {
+  (store.get('strays', null) || []).forEach(s => { if (ymd(s.at) === ymd(Date.now()) && Date.now() - s.at > 600000 && !peopleNow().some(x => x.id === s.id)) note('stray-' + s.id + '-' + s.at, person(s.id).name + ' was timed out here at ' + hhmm(s.at) + ', but no time in has arrived. Is a phone still without signal? If nobody scanned them when they came, give a maintainer their name and arrival time.'); });
 }
 function handleId(id) {
   if (!/^@/.test(id)) { tioMsg('Not a Tour of Duty ID: ' + esc(id), true); return; }
@@ -3006,10 +3019,27 @@ function takeOff(id) {
   if (!heldBy(q)) return;
   ask('Take ' + person(id).name + ' off the role?', roleWarning(q) + ' They go back to At Base (deployable).', 'Take off', () => queueOp('callBack', { id }, person(id).name + ' off ' + q.role));
 }
+/** Registered volunteers and doctors only: no walk-ins, no Spare IDs. */
+const icMay = (id) => /^@\d{4}-SLVD?\d{3,}$/.test(id) && !!byId[id] && !isWalkin(byId[id]);
+/** A stand-in for the main Incident Commander: two questions, so that one wrong press is never enough. */
+function standIn(id, say, go) {
+  const p = person(id), main = data.mainIc && data.mainIc !== id ? person(data.mainIc) : null, here = main && peopleNow().find(x => x.id === data.mainIc), no = p.clearance && !/^Cleared/.test(p.clearance);
+  const until = !main ? 'No main Incident Commander is chosen, so they keep the role until an officer changes it.'
+    : !here ? 'They stand in only until ' + main.name + ', the main Incident Commander, times in. Then the role changes hands by itself.'
+    : here.state === 'Timed Out' ? main.name + ', the main Incident Commander, has timed out today, so they keep the role until an officer changes it.'
+    : main.name + ', the main Incident Commander, is already on duty. The role will not go back by itself: an officer must give it back.';
+  openSheet('<h2>Stand-in Incident Commander?</h2><p style="font-size:18px"><b>' + esc(p.name) + '</b>' + (no ? ' <span class="tag warn">Not cleared</span>' : '') + (p.minor === 'Yes' ? ' <span class="tag warn">Minor</span>' : '') + '</p><p>' + esc(until) + '</p>' + say.map(x => '<p class="muted">' + esc(x) + '</p>').join('') + '<div class="actions"><button class="dark" id="ic-next">Continue</button><button id="ic-x">Cancel</button></div>');
+  $('ic-x').onclick = closeSheet;
+  $('ic-next').onclick = () => {
+    openSheet('<h2>Last check</h2><p>From now on, everyone follows <b>' + esc(p.name) + '</b> as Incident Commander. Volunteers also ask them for permission to be excused.</p><p>Do they know, and did they agree?</p><div class="actions"><button id="ic-no">No, go back</button><button class="amber" id="ic-yes">Yes, they are the stand-in</button></div>');
+    $('ic-no').onclick = () => { closeSheet(); toast('Nothing changed.'); };
+    $('ic-yes').onclick = () => { closeSheet(); go(); };
+  };
+}
 /** Gives a role, asking first when someone leaves another role or is replaced. */
 function giveRole(role, ids, lead) {
-  const walk = role.code === 'IC' && ids.find(i => isWalkin(person(i)));
-  if (walk) { toast(person(walk).name + ' is a walk-in, so they can\'t be the Incident Commander.'); return; }
+  const notReg = role.code === 'IC' && ids.find(i => !icMay(i));
+  if (notReg) { toast(person(notReg).name + ' has no official ID, so they can\'t be the Incident Commander.'); return; }
   const L = live(), text = baseText(role, lead), names = ids.map(i => person(i).name).join(', ');
   const leaving = ids.map(i => L.find(q => q.id === i)).filter(q => heldBy(q) && heldBy(q).name !== role.name);
   const now = (role.kind === 'One Person' || lead) ? baseHolders(role.name, L).filter(q => ids.indexOf(q.id) === -1 && (!lead || heldBy(q).lead))[0] : null;
@@ -3019,15 +3049,15 @@ function giveRole(role, ids, lead) {
   if (now) d.replace = true;
   const go = () => queueOp('assignBase', d, names + ': ' + text);
   const say = leaving.map(q => person(q.id).name + ' leaves ' + q.role + ' (one person, one Base role).');
-  if (role.code === 'IC' && ids[0] !== data.mainIc) say.push(person(ids[0]).name + ' is not the main Incident Commander. The Incident Commander can also give the one-day laptop pass.');
   if (now) say.push(person(now.id).name + (lead ? ' becomes a member of ' + role.name + '.' : ' goes back to At Base (deployable).'));
+  if (role.code === 'IC' && ids[0] !== data.mainIc) { standIn(ids[0], say, go); return; }
   if (say.length) ask('Make ' + names + ' ' + text + '?', say.join(' '), 'Yes, change it', go); else go();
 }
 /** Pick people for a role from Base's card. People who already have another Base role are not listed. */
 function assignSheet(code, lead) {
   const role = baseRoles().find(r => r.code === code); if (!role) return;
   const single = role.kind === 'One Person' || lead;
-  const list = live().filter(q => q.state === BASE_STATE || (lead && heldBy(q) && heldBy(q).name === role.name && !heldBy(q).lead)).filter(q => role.code !== 'IC' || !isWalkin(person(q.id)))
+  const list = live().filter(q => q.state === BASE_STATE || (lead && heldBy(q) && heldBy(q).name === role.name && !heldBy(q).lead)).filter(q => role.code !== 'IC' || icMay(q.id))
     .sort((a, b) => (person(a.id).name || '').localeCompare(person(b.id).name || ''));
   if (!list.length) { toast('Nobody is free at Base. People with a Base role can\'t take a second one.'); return; }
   openSheet(`<h2>${esc(role.name)}${lead ? ' · Team Leader' : role.kind === 'Team' ? ' · Members' : ''}</h2>
@@ -3048,7 +3078,7 @@ function assignSheet(code, lead) {
 function chooseRole(id) {
   const q = live().find(x => x.id === id), opts = [];
   baseRoles().forEach(r => { if (r.kind === 'Team') opts.push([r, true]); opts.push([r, false]); });
-  const free = opts.filter(o => !(heldBy(q) && q.role === baseText(o[0], o[1])) && (o[0].code !== 'IC' || !isWalkin(person(id))));
+  const free = opts.filter(o => !(heldBy(q) && q.role === baseText(o[0], o[1])) && (o[0].code !== 'IC' || icMay(id)));
   openSheet(`<h2>${heldBy(q) ? 'Change' : 'Give'} Base role</h2><p><b>${esc(person(id).name)}</b>${heldBy(q) ? ' <span class="muted">now ' + esc(q.role) + '</span>' : ''}</p>
     <label>Role</label><select id="cr-r"><option value="">Choose a role</option>${free.map((o, i) => `<option value="${i}">${esc(baseText(o[0], o[1]))}</option>`).join('')}</select>
     <p class="muted" style="font-size:12px">One person can hold only one Base role.</p>
@@ -3249,6 +3279,7 @@ function renderHeader() {
     const pl = places();
     const any = Object.keys(pl).some(k => pl[k].active && pl[k].type !== 'Base' && statusOf(k) !== 'Inactive');
     // v0.4.3: these are notifications now (pop up once, then wait in the bell), not banners
+    strayNotes();
     if (!any && anyPins()) note('inactive-' + data.date, "All places are Inactive today. Set each place on its card (Active, Occupied or Inactive), or copy yesterday's statuses.", 'same');
     else if (!any) note('nopins-' + data.date, 'No pins on the map yet, so no place can be set Active. Place the pins in Edit Mode.', 'edit');
     carryPins();
