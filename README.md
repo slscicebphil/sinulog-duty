@@ -11,6 +11,8 @@ The Firebase version of the Sinulog Tour of Duty Tracker of Surf Life Saving Ceb
 
 **Practice or real (0.6).** Records on the duty days are real, records on any other day are practice. `lib/practice.js` has the rules, `tools/practice.js` the orange bar and tags, and `firestore.rules` refuses to delete anything of a duty day. After changing `firestore.rules`, publish the rules first and the pages after.
 
+**Patient records (0.7).** A module that starts OFF. `lib/patients.js` (Base laptop), `patients/` (the page of the Scribes and of the Base laptop), `lib/patients-store.js` (how a save becomes a record), `lib/patients-page.js` (maintainer page), `tools/patients.js` (the build). `patients/index.html` and `scribe-qr.svg` are made by the build. The first comment of `lib/patients.js` says how to turn it off and how to take it out.
+
 `lib/handback.js` makes the file that brings the hours back to the tracker (Tracker > Bring in records from Sinulog Duty).
 
 To change something: edit, raise the version in `tools/build.js` (PAGE), `lib/bridge.js` (VERSION) and `index.html`, build, run the checks, publish. Then every device must show the same version.

@@ -15,6 +15,7 @@
   The tracker spreadsheet is only ever read, and only when a maintainer presses "Load people from the tracker". Its link is kept in Firebase.
   Never put a password, a key, a spreadsheet link or anyone's name or email in this file.
 
+  v0.7   28 Dec 2026 Patient records: a module that starts OFF (lib/patients.js, lib/patients-page.js, patients/).
   v0.6   28 Dec 2026 Practice or real, by the duty days (lib/practice.js). Takes the place of Start real duty and the test stage.
   v0.5   28 Dec 2026 One time in and one time out a day, and the Base role Excused (tools/excused.js). Can be switched off: Time rule.
   v0.4.5 28 Dec 2026 Phones with no news: the Time out? question also offers back on duty.
@@ -184,6 +185,10 @@
     <div id="modlist"></div>
   </details>
 
+  <details class="card" id="cPat"><summary><h2>Patient records</h2><span class="muted" id="hPat"></span></summary>
+    <div id="patbox"></div>
+  </details>
+
   <details class="card" id="cStage"><summary><h2>Practice records</h2><span class="muted" id="hStage"></span></summary>
     <p>Records on a duty day are real. Records on any other day are practice: they never count for hours, certificates or the daily report. The duty days come from the tracker, with the people.</p>
     <details><summary>Duty days</summary><ul id="dlist"></ul></details>
@@ -262,7 +267,7 @@ function paint() {
   const on = officers.filter((o) => o.active); $('hOff').textContent = count(on.length, 'officer has access', 'officers have access');
   $('offs').replaceChildren(...officers.slice().sort((a, b) => b.active - a.active || (a.name < b.name ? -1 : 1)).map(officerRow));
   const ic = persons().find((p) => p.ID === settings.mainIc); $('hIc').textContent = ic ? ic.Name : settings.mainIc ? settings.mainIc + ' is not on the people list' : 'Nobody chosen'; $('hIc').classList.toggle('red', !!settings.mainIc && !ic); $('icno').hidden = !settings.mainIc;
-  paintFixes(); $('hRule').textContent = settings.timeRule === 'free' ? 'People can come and go' : 'One time out a day'; $('tr').value = settings.timeRule || ''; $('hCards').textContent = settings.usableSpares ? settings.usableSpares + ' cards' : 'All of them'; $('cn').value = settings.usableSpares || '';
+  $('hPat').textContent = settings.patients && settings.patients.on ? (settings.patients.real ? 'ON, real patients approved' : 'ON, made-up patients only') : 'OFF'; paintFixes(); $('hRule').textContent = settings.timeRule === 'free' ? 'People can come and go' : 'One time out a day'; $('tr').value = settings.timeRule || ''; $('hCards').textContent = settings.usableSpares ? settings.usableSpares + ' cards' : 'All of them'; $('cn').value = settings.usableSpares || '';
   // Backup: red when there was never one, or a day with scans came after it
   const b = millis(settings.lastBackup), today = B.ymd(Date.now()), scanDay = lastScan ? B.ymd(lastScan) : '';
   const old = !b ? 'No backup has been made yet.' : scanDay && (B.ymd(b) < scanDay || (scanDay < today && b < lastScan)) ? 'The last backup is older than the scans of ' + dayName(scanDay) + '.' : '';
@@ -388,7 +393,7 @@ async function preview(tabs, link) {
   yes.onclick = async () => {
     if (pending !== mine) return; yes.disabled = no.disabled = true; say('s2', 'Saving…');
     try {
-      await B.savePeople(r.people, undefined, { off: taken.off }); let text = count(rep.people, 'person', 'people') + ' saved. Phones and dashboards get the new list by themselves.';
+      const who = await B.savePeople(r.people, undefined, { off: taken.off, mails: r.mails }); let text = count(rep.people, 'person', 'people') + ' saved. Phones and dashboards get the new list by themselves.' + (who ? '\n' + count(who.ids.length, 'person', 'people') + ' can be a Scribe.' + (who.shared ? ' ' + count(who.shared, 'email is', 'emails are') + ' shared by two people, so those can’t.' : '') : '');
       if (link && link !== settings.sheet) await B.saveSettings({ sheet: link });
       if (use && use.checked) { await B.saveOfficers(off.writes); text += '\nOfficers updated: ' + off.writes.length + '.'; }
       dropPreview(); await fill().catch(() => {}); say('s2', text, 'ok');
@@ -555,6 +560,10 @@ $('pfile').onclick = () => save('Sinulog Duty performance ' + report.day + '.jso
 let modsOn = false;
 $('cMods').ontoggle = async () => { if (!$('cMods').open || modsOn) return; modsOn = true; try { (await import('./lib/modpanel.js')).panel($('modlist'), B, F); } catch (e) { modsOn = false; $('modlist').replaceChildren(el('div', B.why(e), 'st bad')); } };
 
+// ---------- Patient records: a module, OFF until it is turned on here ----------
+let patOn = false;
+$('cPat').ontoggle = async () => { if (!$('cPat').open || patOn) return; patOn = true; try { await (await import('./lib/patients-page.js?v=' + B.VERSION)).panel($('patbox'), { B, F, el, say, dayName, head: (t) => { $('hPat').textContent = t; }, changed: async () => { settings = await B.readSettings(); paint(); } }); } catch (e) { patOn = false; } };
+
 // ---------- Practice records ----------
 function closeAsks() { $('sure').hidden = true; $('layt').checked = false; }
 $('no').onclick = () => { closeAsks(); say('s10', 'Cancelled. Nothing was cleared.'); };
@@ -562,14 +571,14 @@ act('clr', 's10', async () => {
   closeAsks(); say('s10', 'Looking…'); const p = await B.practicePlan(), c = p.counts, box = $('suret'), ul = (l) => { const u = el('ul'); u.append(...l.map((x) => el('li', x))); return u; };
   const kept = c.keptWalkins + c.keptLinks;
   if (!c.records && !p.extra.length && !c.layout) return say('s10', 'There are no practice records to clear.' + (kept ? ' ' + kept + ' walk-ins or Spare ID links of practice days stay, because a duty day uses them.' : ''), 'ok');
-  box.replaceChildren(ul([...p.days.map((d) => dayName(d.day) + ': ' + count(d.scans, 'scan', 'scans') + ', ' + count(d.actions, 'other action', 'other actions')), ...(c.walkins ? [count(c.walkins, 'practice walk-in', 'practice walk-ins')] : []), ...(c.links ? [count(c.links, 'practice Spare ID link', 'practice Spare ID links')] : [])]),
+  box.replaceChildren(ul([...p.days.map((d) => dayName(d.day) + ': ' + count(d.scans, 'scan', 'scans') + ', ' + count(d.actions, 'other action', 'other actions')), ...(c.walkins ? [count(c.walkins, 'practice walk-in', 'practice walk-ins')] : []), ...(c.links ? [count(c.links, 'practice Spare ID link', 'practice Spare ID links')] : []), ...(c.patients ? [count(c.patients, 'made-up patient', 'made-up patients')] : [])]),
     el('p', 'Total: ' + count(c.records, 'record', 'records') + '. This can’t be undone.'), el('p', 'Everything of the duty days stays' + (kept ? ', and also ' + kept + ' walk-ins or Spare ID links that a duty day uses' : '') + '. People, officers, pins and places stay too.' + (p.note ? ' ' + p.note : ''), 'muted'));
   $('lay').hidden = !c.layout; $('layn').textContent = 'Also remove ' + count(c.layout, 'change', 'changes') + ' of pins, places and Base roles made while practising. Leave this off if you are preparing the map for duty.';
   $('sure').hidden = false; say('s10', '');
 });
 act('yes', 's10', async () => {
   const lay = $('layt').checked && !$('lay').hidden; $('no').disabled = true; say('s10', 'Clearing…');
-  try { const r = await B.clearPractice(lay, (a, b) => say('s10', 'Clearing: ' + a + ' of ' + b + '…')); closeAsks(); say('s10', count(r.removed, 'practice record', 'practice records') + ' cleared. The duty days are unchanged.', 'ok'); }
+  try { const r = await B.clearPractice(lay, (a, b) => say('s10', 'Clearing: ' + a + ' of ' + b + '…')); closeAsks(); say('s10', count(r.removed, 'practice record', 'practice records') + (r.plan.counts.patients ? ' and ' + count(r.plan.counts.patients, 'made-up patient', 'made-up patients') : '') + ' cleared. The duty days are unchanged.', 'ok'); }
   catch (e) { say('s10', 'It stopped. ' + B.why(e) + '\nThe duty days are unchanged. It is safe to press the button again.', 'bad'); }
   finally { $('no').disabled = false; }
 });

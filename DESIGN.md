@@ -1,4 +1,4 @@
-# Sinulog Duty: design contract (v0.6, 28 Dec 2026)
+# Sinulog Duty: design contract (v0.7, 28 Dec 2026)
 
 The Firebase version for real duty. A separate copy of Tester v1.8 with its own Firebase project, storage names and addresses. Plain English everywhere the user sees; every button and pop-up in English; NO browser-native dialogs (alert/confirm/prompt). Never put names, emails of people, spreadsheet IDs, passwords or keys in these files: the repository will be public. "Tester" must not appear in anything a user sees; call it "Sinulog Duty". Lists are one item per line, never separated by commas.
 
@@ -57,3 +57,19 @@ IDs accepted: `@2027-SLV001`, `@2027-SLVD001`, `@2027-SLV*001` (any 4-digit year
 - Walk-ins, updates, links and pins have `day: 'setup'`. Their day is when they were made (`on`) and when they arrived (`srv`): both must be practice before they can go.
 - Clearing keeps a practice walk-in or link when the person or the card has a record on a duty day, and compares the duty days with and without the rest before it deletes. Pins, places and Base roles go only with a tick, and only before the first duty day.
 - Practice never goes into the hours, the daily report or the file for the tracker.
+
+## Patient records: a module, OFF (0.7)
+The switch is `patients` in `settings/main`: `{ on, real, approvedBy, approvedOn, list, wipe, deletedAt, deletedBy, deleted }`. Missing = OFF. While OFF no page loads any of its files, and the rules refuse every reading and saving (a manager can still see and delete what is left).
+| Path | Holds | Read | Write |
+| --- | --- | --- | --- |
+| `patients/<id>` | one save: `{ pid, home (station), day, kind, role, vid, by, srv, n?, list }`. The first record of a patient has the patient's code as its name and the station's next number `n`; `list` is the app's own entries as text | officers; a Scribe: only their station, only today, and the setup | officers and Scribes add. Nothing is ever changed. Delete: managers, practice days only, or after the Tour of Duty (below) |
+| `patientcount/<station>` | the last number given, `{ n, pid }`: goes up by one, only together with that patient | officers, the Scribe of that station | the same |
+| `patientdays/<day>` | numbers for the daily report, and which stations were open. Never a name | officers | officers; the pass only the open stations. Never deleted for a duty day |
+| `scribemail/<fingerprint>` | `{ vid }`. The fingerprint is SHA-256 of an email in lower case; the email itself is never saved. Only people who gave consent, only emails that nobody shares | managers; everyone their own | managers, when the people are loaded |
+| `scribes/<ID>` | the permission of a Scribe: `{ on, day, station, stationName, name, dayName, real, closed, ends, at, by }` | officers, the pass, that Scribe | officers and the pass (not for themselves) |
+| `settings/scribes` | `{ ids }`: who can be chosen | officers, the pass | managers |
+- **The permission.** The Base laptop compares who is deployed as Scribe with `scribes/` after every refresh. A permission lasts 3 hours, never past 11:59 PM, and is renewed while the laptop is open. Moved, called back, excused, timed out, or the module OFF: taken back at once. The rules check it on every new question and every save; an open page closes because it follows its own permission.
+- **Practice and real.** Patients of a practice day are made-up. On a duty day the rules refuse every patient until `real` is true, which needs `approvedBy` and `approvedOn`.
+- **Clearing.** Practice patients go with Clear practice records. Delete ALL needs the typed words, writes `wipe` (good for one hour), and works only before the first or after the last duty day, or for the days of an earlier year.
+- **Never kept on a device, never in the backup file.** Saves are transactions: a save with no signal fails, and is never sent later by itself.
+- **The role.** An action made while the module is ON has the mark `pm`. It is always worked out with the role Scribe, also after the module is turned OFF, so places and hours never change.
