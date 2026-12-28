@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-year-title>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,6 +15,7 @@
   The tracker spreadsheet is only ever read, and only when a maintainer presses "Load people from the tracker". Its link is kept in Firebase.
   Never put a password, a key, a spreadsheet link or anyone's name or email in this file.
 
+  v0.4.1 28 Dec 2026 The year in every header (lib/year.js): from the loaded people list, else worked out from the date.
   v0.4 28 Dec 2026  Corrections; who approves waivers and who can give the one-day pass; Spare ID cards in hand; a file with the hours for the tracker.
   v0.1 25 Dec 2026  First version.
 -->
@@ -61,7 +62,7 @@
 </style>
 </head>
 <body>
-<header><div><h1>Sinulog Duty</h1><p>Surf Life Saving Cebu · Volunteer attendance and deployment</p></div></header>
+<header><div><h1>Sinulog Duty <span data-year></span></h1><p>Surf Life Saving Cebu · Volunteer attendance and deployment</p></div></header>
 <main>
   <section id="off" hidden><h2>Not connected to Firebase yet</h2><p>This app is almost ready. The maintainer still has to connect it to its Firebase project. After that, officers can sign in here.</p></section>
   <section id="door">
@@ -187,6 +188,7 @@
   </div>
   <p class="muted" id="ver"></p>
 </main>
+<script src="lib/year.js"></script>
 <script type="module">
 import * as B from './lib/bridge.js';
 import { summary, together, TASKS, COUNTS } from './lib/stats.js';
@@ -233,7 +235,7 @@ act('out', 's1', async () => { token = ''; dropPreview(); closeAsks(); await B.s
 // ---------- What the maintainer sees ----------
 let lastScan = 0;
 async function fill() {
-  [settings, people, officers, fixes] = await Promise.all([B.readSettings(), B.getPeople(), B.readOfficers(), B.readFixes()]); settings = settings || {};
+  [settings, people, officers, fixes] = await Promise.all([B.readSettings(), B.getPeople(), B.readOfficers(), B.readFixes()]); settings = settings || {}; if (window.dutySeason && people) dutySeason.set(people.dutyYear);
   lastScan = await newestScan().catch(() => 0);
   $('sheet').value = settings.sheet || ''; paint(); if (!people) $('cPeople').open = true;
 }
