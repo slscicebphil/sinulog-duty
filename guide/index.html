@@ -65,15 +65,20 @@ const GUIDE = [
     ['Allow the camera', 'Tap <b>Start scanning</b>, then <b>Allow</b>. You are ready.']]],
   ['Scan people', [
     ['Before you leave for duty', 'Open the scanner once with signal, so the newest list of people is on your phone.'],
-    ['Time in', 'Tap <b>Start scanning</b> and point at the QR code. The first scan of the day is the time in.'],
-    ['Time out', 'Scan the same card again. The phone asks before it records a time out. A scan soon after the time in is not counted.'],
+    ['Time in', 'Tap <b>Start scanning</b> and point at the QR code. The phone asks <b>Time in?</b> Nothing is saved before you tap. The earliest time in counts.'],
+    ['Time out', 'Scan the same card again. The phone asks before it records a time out. <b>One time out a day: it is final.</b> Ask first if they are really going home.'],
+    ['Someone leaves for a while', 'Don’t time them out. Send them to Base: the laptop marks them <b>Excused</b>, and puts them back on duty when they return. A phone can’t do either.'],
     ['No card, or a walk-in', 'Give them a Spare ID card and scan it. The phone asks who is using it.'],
-    ['No signal', 'Keep scanning. Everything stays on the phone with its real time, and goes out when the signal is back.'],
-    ['Before you go home', 'Open <b>Sync</b> and wait for <b>Everything is sent</b>.']]],
+    ['No signal', 'Keep scanning. Everything stays on the phone with its real time, and goes out when the signal is back. Keep the phone’s clock on automatic. The first sign-in needs internet.'],
+    ['Before you go home', 'Before midnight, connect to the internet, open <b>Sync</b> and wait for <b>Everything is sent</b>.']]],
   ['Run the Base laptop', [
     ['Open the dashboard', 'Open ' + link(DASH, 'the map dashboard') + ' in Chrome and sign in.'],
     ['Open a station', 'Click a place on the map and set it to <b>Active</b>. Every place starts each day Inactive.'],
     ['Send people', 'Choose people under <b>At Base</b>, then send them to a place with their roles.'],
+    ['Time people in when they arrive', 'Type or scan them when they come, not hours later. If a phone also scanned them, the earliest time counts.'],
+    ['Excused', 'Someone who must leave for a while first talks to the Incident Commander. Open their card and press <b>Excused…</b>. They can be away for up to 1 hour 30 minutes, not past 10 PM, and can’t be deployed. The laptop warns 15 minutes before.'],
+    ['Back from Excused', 'Open their card and put them back on duty. Only this laptop can. If they don’t come back, their hours end when they were excused. The time away is not counted.'],
+    ['Timed out by mistake', 'Open their card and choose <b>Timed out by mistake</b>. No time is lost.'],
     ['Radio calls', 'Press <b>Field</b> for roll calls, requests and announcements. Stations report by radio, and you type it in.'],
     ['The TV', 'Press <b>Open TV view</b> and drag that window to the TV. It never shows health details.']]],
   ['One-day laptop pass', [
@@ -89,6 +94,7 @@ const GUIDE = [
   ['Maintainer: before a duty day', [
     ['Load the newest people', 'Open the ' + link(HOME, 'maintainer page') + ', then <b>People</b>, and press <b>Load people from the tracker</b>. Read the preview before you save.'],
     ['Correct a detail', 'Under <b>Corrections</b>, find the person and type the right value. It stays, also after the next load.'],
+    ['Spare ID cards', 'On the same page, set <b>Spare ID cards in hand</b> to the number of cards you really have.'],
     ['Check the officers', 'On the same page, under <b>Officers</b>, check that everyone on duty is ticked Active. Do this the day before.'],
     ['Same version everywhere', 'On every device, tap <b>Update</b> if a yellow bar offers it. The version is at the bottom of each app.'],
     ['One test scan', 'Scan one card and check that the name shows on the laptop.']]],
