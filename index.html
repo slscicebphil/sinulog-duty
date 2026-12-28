@@ -15,6 +15,7 @@
   The tracker spreadsheet is only ever read, and only when a maintainer presses "Load people from the tracker". Its link is kept in Firebase.
   Never put a password, a key, a spreadsheet link or anyone's name or email in this file.
 
+  v0.5   28 Dec 2026 One time in and one time out a day, and the Base role Excused (tools/excused.js). Can be switched off: Time rule.
   v0.4.5 28 Dec 2026 Phones with no news: the Time out? question also offers back on duty.
   v0.4.4 28 Dec 2026 Phones: a time out with no time in is asked about, and can be put right at once.
   v0.4.3 28 Dec 2026 Phones with no news: a time out is offered beside the time in, and the phone asks later if someone it timed in was leaving.
@@ -126,6 +127,13 @@
     <details><summary>Corrections made so far</summary><ul id="flist"></ul></details>
   </details>
 
+  <details class="card" id="cRule"><summary><h2>Time rule</h2><span class="muted" id="hRule"></span></summary>
+    <p><b>One time out a day (normal):</b> the earliest time in counts, and a time out is final. Someone who must leave for a while is Excused at the Base laptop: up to 1 hour 30 minutes, never past 10 PM. If they are not back, they are timed out at the moment they were excused.</p>
+    <p><b>People can come and go:</b> the rule before 28 December 2026. A scan after a time out puts them back on duty.</p>
+    <p class="muted">Choose before the first duty day. Changing it later also changes how past days are counted.</p>
+    <div class="row"><select id="tr" aria-label="Time rule"><option value="">One time out a day, with Excused</option><option value="free">People can come and go</option></select><button id="trok" class="main">Save</button></div>
+    <div id="s13" class="st" role="status"></div>
+  </details>
   <details class="card" id="cCards"><summary><h2>Spare ID cards in hand</h2><span class="muted" id="hCards"></span></summary>
     <p>How many printed Spare ID cards are really at Base. The dashboard offers only those, starting from 001. Leave it empty for all of them.</p>
     <div class="row"><input id="cn" type="number" min="0" max="999" inputmode="numeric" aria-label="Spare ID cards in hand"><button id="cok" class="main">Save</button></div>
@@ -256,7 +264,7 @@ function paint() {
   const on = officers.filter((o) => o.active); $('hOff').textContent = count(on.length, 'officer has access', 'officers have access');
   $('offs').replaceChildren(...officers.slice().sort((a, b) => b.active - a.active || (a.name < b.name ? -1 : 1)).map(officerRow));
   const ic = persons().find((p) => p.ID === settings.mainIc); $('hIc').textContent = ic ? ic.Name : settings.mainIc ? settings.mainIc + ' is not on the people list' : 'Nobody chosen'; $('hIc').classList.toggle('red', !!settings.mainIc && !ic); $('icno').hidden = !settings.mainIc;
-  paintFixes(); $('hCards').textContent = settings.usableSpares ? settings.usableSpares + ' cards' : 'All of them'; $('cn').value = settings.usableSpares || '';
+  paintFixes(); $('hRule').textContent = settings.timeRule === 'free' ? 'People can come and go' : 'One time out a day'; $('tr').value = settings.timeRule || ''; $('hCards').textContent = settings.usableSpares ? settings.usableSpares + ' cards' : 'All of them'; $('cn').value = settings.usableSpares || '';
   // Backup: red when there was never one, or a day with scans came after it
   const b = millis(settings.lastBackup), today = B.ymd(Date.now()), scanDay = lastScan ? B.ymd(lastScan) : '';
   const old = !b ? 'No backup has been made yet.' : scanDay && (B.ymd(b) < scanDay || (scanDay < today && b < lastScan)) ? 'The last backup is older than the scans of ' + dayName(scanDay) + '.' : '';
@@ -421,6 +429,9 @@ act('icno', 's4', async () => { await B.saveSettings({ mainIc: '' }); settings.m
 
 // ---------- Spare ID cards in hand ----------
 act('cok', 's12', async () => { const v = $('cn').value.trim(), n = v === '' ? '' : String(Math.max(0, Math.min(999, parseInt(v, 10) || 0))); await B.saveSettings({ usableSpares: n }); settings.usableSpares = n; paint(); say('s12', n ? 'Saved. The dashboard offers Spare IDs 001 to ' + n.padStart(3, '0') + '.' : 'Saved. The dashboard offers every Spare ID.', 'ok'); });
+
+// ---------- Time rule ----------
+act('trok', 's13', async () => { const v = $('tr').value; await B.saveSettings({ timeRule: v }); settings.timeRule = v; paint(); say('s13', v ? 'Saved. People can come and go.' : 'Saved. One time out a day, with Excused.', 'ok'); });
 
 // ---------- Corrections ----------
 const CHOICES = { Category: ['Doctor', 'Registered Nurse', 'Nursing Graduate (Unlicensed)', 'Student Nurse', 'Allied Health', 'Others'], Sex: ['Female', 'Male'], Minor: ['Yes', 'No'], Waiver: ['Cleared (Waiver)'] };
