@@ -97,3 +97,4 @@ The switch is `logistics` in `settings/main`: `{ on }`. Missing = OFF. While OFF
 - **Logistics:** nothing is sent to an Inactive place. Things that are there can come back.
 - Check: `python3 checks/care.py`.
 - **0.9.1 and 0.9.2, 29 December:** categories in Deploy here and Add people (`tools/care.js`); the Scribe's time as three lists, set to the present time (`tools/patients.js`).
+- **0.9.3, 29 December:** a time out can always be saved, also when this device has no time in (phone, laptop search and card); it counts when the time in arrives, and the bell says so after 10 minutes without one. Stand-in Incident Commander: registered IDs only, two questions. Patient age groups from 18: 18 to 24, 25 to 34, 35 to 44, 45 to 54, 55 to 64, 65 or older.
