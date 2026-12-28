@@ -15,7 +15,7 @@
   The tracker spreadsheet is only ever read, and only when a maintainer presses "Load people from the tracker". Its link is kept in Firebase.
   Never put a password, a key, a spreadsheet link or anyone's name or email in this file.
 
-  v0.8   28 Dec 2026 Logistics: a module that starts OFF and blank (lib/logistics.js, lib/logistics-page.js, logistics/). People whose IDs were made again.
+  v0.9   28 Dec 2026 Logistics: a module that starts OFF and blank (lib/logistics.js, lib/logistics-page.js, logistics/). People whose IDs were made again.
   v0.7   28 Dec 2026 Patient records: a module that starts OFF (lib/patients.js, lib/patients-page.js, patients/).
   v0.6   28 Dec 2026 Practice or real, by the duty days (lib/practice.js). Takes the place of Start real duty and the test stage.
   v0.5   28 Dec 2026 One time in and one time out a day, and the Base role Excused (tools/excused.js). Can be switched off: Time rule.
@@ -57,7 +57,7 @@
   ul { list-style:none; margin:0; padding:0; } li { padding:9px 0; border-top:1px solid #e2e8f0; overflow-wrap:anywhere; } li b { display:block; }
   .muted { color:var(--muted); font-size:14px; }
   .wrap { overflow-x:auto; } table { border-collapse:collapse; width:100%; font-size:14px; margin-top:8px; } th, td { text-align:left; padding:7px 8px; border-bottom:1px solid #e2e8f0; white-space:pre-line; vertical-align:top; } th { background:#f1f5f9; }
-  details:not(.card) > summary { cursor:pointer; font-weight:600; padding:11px 0; min-height:46px; }
+  details:not(.card) > summary { cursor:pointer; font-weight:600; padding:11px 14px; min-height:46px; border:1px solid #94a3b8; border-radius:8px; background:#fff; margin:8px 0; width:fit-content; max-width:100%; }
   .open a { flex:1 1 220px; min-height:60px; font-size:18px; } .links a { flex:1 1 220px; }
   .box { border:2px solid var(--navy); border-radius:12px; padding:14px; margin-top:12px; } .box.red { border-color:#b91c1c; }
   .facts { display:grid; grid-template-columns:repeat(auto-fill, minmax(132px, 1fr)); gap:8px; margin:8px 0; } .facts div { background:#f1f5f9; border-radius:8px; padding:8px 10px; font-size:14px; } .facts b { display:block; font-size:20px; }
@@ -407,9 +407,11 @@ async function preview(tabs, link) {
       const who = await B.savePeople(r.people, undefined, { off: taken.off, mails: r.mails }); let text = count(rep.people, 'person', 'people') + ' saved. Phones and dashboards get the new list by themselves.' + (who ? '\n' + count(who.ids.length, 'person', 'people') + ' can be a Scribe.' + (who.shared ? ' ' + count(who.shared, 'email is', 'emails are') + ' shared by two people, so those can’t.' : '') : '');
       if (link && link !== settings.sheet) await B.saveSettings({ sheet: link });
       if (use && use.checked) { await B.saveOfficers(off.writes); text += '\nOfficers updated: ' + off.writes.length + '.'; }
-      dropPreview(); await fill().catch(() => {}); say('s2', text, 'ok');
+      dropPreview(); await fill().catch(() => {}); say('s2', text, 'ok'); patAgain();
     } catch (e) { yes.disabled = no.disabled = false; say('s2', 'Not everything was saved. ' + B.why(e) + '\nIt is safe to press Save again.', 'bad'); }
   };
+  const forScribes = !!(settings.patients && settings.patients.on);
+  if (forScribes) wrap.unshift(el('div', 'Patients is ON. Press Save these people below, also when nothing changes: only then the app knows who can be a Scribe.', 'st warn'));
   pv.replaceChildren(...wrap); pv.hidden = false; say('s2', ''); pv.scrollIntoView({ block: 'start' });
 }
 
@@ -572,8 +574,8 @@ let modsOn = false;
 $('cMods').ontoggle = async () => { if (!$('cMods').open || modsOn) return; modsOn = true; try { (await import('./lib/modpanel.js')).panel($('modlist'), B, F); } catch (e) { modsOn = false; $('modlist').replaceChildren(el('div', B.why(e), 'st bad')); } };
 
 // ---------- Patient records: a module, OFF until it is turned on here ----------
-let patOn = false;
-$('cPat').ontoggle = async () => { if (!$('cPat').open || patOn) return; patOn = true; try { await (await import('./lib/patients-page.js?v=' + B.VERSION)).panel($('patbox'), { B, F, el, say, dayName, head: (t) => { $('hPat').textContent = t; }, changed: async () => { settings = await B.readSettings(); paint(); } }); } catch (e) { patOn = false; } };
+let patOn = false, patAgain = () => {};
+$('cPat').ontoggle = async () => { if (!$('cPat').open || patOn) return; patOn = true; try { await (await import('./lib/patients-page.js?v=' + B.VERSION)).panel($('patbox'), { B, F, el, say, dayName, head: (t) => { $('hPat').textContent = t; }, load: () => { $('cPeople').open = true; $('load').click(); $('cPeople').scrollIntoView({ block: 'start' }); }, again: (f) => { patAgain = f; }, changed: async () => { settings = await B.readSettings(); paint(); } }); } catch (e) { patOn = false; } };
 
 // ---------- Logistics: a module, OFF until it is turned on here ----------
 let logiOpen = false;

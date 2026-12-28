@@ -89,3 +89,10 @@ The switch is `logistics` in `settings/main`: `{ on }`. Missing = OFF. While OFF
 
 ## People whose IDs were made again (0.8)
 `moves()` in `lib/people.js` compares the names of the old and the new list. In `savePeople`: corrections, the main Incident Commander and officers' own IDs go with the person; a correction of someone who left is taken out. If a duty day already has a record, nothing is saved: hours are kept by ID number. Another Duty Year: nothing is moved.
+
+## After the maintainer's first test, 29 December (0.9)
+- **Who can be a Scribe:** `settings/scribes` is written only when the people are loaded with Patients ON. While it is missing, the maintainer page shows Load who can be a Scribe, and the laptop says so (`patients.none`).
+- **Walk-ins as Scribe:** an email typed on their card (`health/walkins`) and consent of this year are enough. The officer's laptop adds `scribemail/<fingerprint>` when it deploys them. The rules let an officer add or delete only fingerprints of walk-in IDs. A one-day pass can't deploy a walk-in as Scribe.
+- **Small safety steps** are in `tools/care.js`: Time in? after a name from the search; Incident Commander is never a walk-in, always asked, never the first choice.
+- **Logistics:** nothing is sent to an Inactive place. Things that are there can come back.
+- Check: `python3 checks/care.py`.
