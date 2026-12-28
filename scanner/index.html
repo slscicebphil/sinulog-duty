@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <title>SLSCI Sinulog ToD</title>
 <!--
-  Sinulog Duty scanner v0.9.2. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty scanner v0.9.3. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -239,7 +239,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these two lines at handover) ----------------
-const APP_VERSION = 'Duty 0.9.2';
+const APP_VERSION = 'Duty 0.9.3';
 const TEST = false;
 const PREFIX = 'duty.scan.';
 let bridgeP = null, bridgeN = 0;
@@ -463,14 +463,14 @@ function decide(scanned, holder, t, link) {
     feedback('repeat'); showResult(card, link ? 'Spare ID given. They are already recorded.' : 'Already recorded ' + Math.max(1, Math.round((t - lastMine) / 60000)) + ' min ago: nothing new was saved', false); return;
   }
   if (!st.tin) {
-    // an old copy may not know they are already on duty, so the officer can say they are leaving
+    // an old copy may not know they are already on duty, so the officer can always say they are leaving (asked for by the maintainer, 29 December)
     const old = noNews();
     feedback(card.warnings.length ? 'warn' : 'ok');
     openSheet(`<h2>Time in?</h2>${who(card)}
-      <div class="actions"><button id="ti-yes">Time in now</button>${old ? '<button class="ghost" id="ti-leave">They are leaving: time out</button>' : ''}<button class="ghost" id="ti-no">Cancel (don't record)</button></div>
-      ${old ? '<p class="hint"><b>This phone may not have the newest records</b> (last update ' + ago(syncedAt()) + '). If they are already on duty and are going home, choose the time out.</p>' : ''}`);
+      <div class="actions"><button id="ti-yes">Time in now</button><button class="ghost" id="ti-leave">Time out: they are leaving</button><button class="ghost" id="ti-no">Cancel (don't record)</button></div>
+      ${old ? '<p class="hint"><b>This phone may not have the newest records</b> (last update ' + ago(syncedAt()) + '). If they are already on duty and are going home, choose the time out.</p>' : '<p class="hint">This phone knows no time in for them today. Choose the time out only if they are going home.' + (oneOut() ? ' A time out is final.' : '') + '</p>'}`);
     $('ti-yes').onclick = sure(t, () => { record(scanned, holder, t, 'In', saveLink(link)); showResult(card, 'Time in · ' + hhmm(t), card.warnings.length > 0, true); });
-    if (old) $('ti-leave').onclick = sure(t, () => { record(scanned, holder, t, 'Out', saveLink(link), 'Leaving; this phone had no time in for them'); showResult(card, 'Time out · ' + hhmm(t) + ' (counts once their time in reaches the tracker)', false, true); });
+    $('ti-leave').onclick = sure(t, () => { record(scanned, holder, t, 'Out', saveLink(link), 'Leaving; this phone had no time in for them'); showResult(card, 'Time out · ' + hhmm(t) + ' (counts once their time in reaches the tracker)', false, true); });
     $('ti-no').onclick = () => { closeSheet(); showResult(card, 'Cancelled: time in not recorded', true, true); };
     return;
   }
