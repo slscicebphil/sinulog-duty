@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.4.4. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.4.5. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -469,7 +469,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.4.4';
+const APP_VERSION = 'Duty 0.4.5';
 const TEST = false;
 const TV = /[?&]tv\b/.test(location.search);
 const PREFIX = 'duty.dash.';
@@ -3098,7 +3098,10 @@ async function sendOps() {
     if (!answered.length) break;
   }
   if (refused.length > 1) refused.forEach(r => addProblem(r[0].label, r[1]));
-  if (refused.length) {
+  if (refused.length > 3) {
+    openSheet('<h2>' + refused.length + ' actions were not used</h2><p>While this laptop had no internet, things changed on other devices. Time ins and hours are not affected. Check these people on the map.</p><div class="pick plist" style="max-height:46vh;overflow:auto">' + refused.map(([o, m]) => '<div class="row"><span class="nm"><b>' + esc(o.label) + '</b><br><small>' + esc(m) + '</small></span></div>').join('') + '</div><div class="actions"><button class="dark" id="rf-ok">OK</button></div>');
+    $('rf-ok').onclick = closeSheet;
+  } else if (refused.length) {
     refusals = refused.map(([o, msg]) => {
       let lineup = null;
       if (/anyway/i.test(msg) && o.action === 'deploy') lineup = { action: 'deploy', data: o.data, to: o.data.to, ids: o.data.ids || [o.data.id], roles: o.data.roles || [] };
