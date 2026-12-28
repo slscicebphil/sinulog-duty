@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <title>SLSCI Sinulog ToD</title>
 <!--
-  Sinulog Duty scanner v0.4.1. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty scanner v0.4.2. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -238,7 +238,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these two lines at handover) ----------------
-const APP_VERSION = 'Duty 0.4.1';
+const APP_VERSION = 'Duty 0.4.2';
 const TEST = false;
 const PREFIX = 'duty.scan.';
 let bridgeP = null, bridgeN = 0;
@@ -301,8 +301,8 @@ function feedback(kind) {
   } catch (e) { /* no sound on this phone */ }
 }
 const LEGEND = `<table class="legend">
-  <tr><td><b>1 short</b></td><td>OK: recorded</td></tr>
-  <tr><td><b>2 short</b></td><td>Repeat scan within 5 minutes (counted once)</td></tr>
+  <tr><td><b>1 short</b></td><td>OK: read the question and confirm</td></tr>
+  <tr><td><b>2 short</b></td><td>Already recorded in the last 5 minutes: nothing new is saved</td></tr>
   <tr><td><b>1 long</b></td><td>Warning: read the screen (not cleared, unknown ID, minor, ignored scan)</td></tr>
   <tr><td><b>3 short</b></td><td>Spare ID: link it to a person</td></tr></table>
   <p class="hint">iPhones don't vibrate from web pages; they beep instead. Turn beeps and vibration on or off in Sync.</p>`;
@@ -397,30 +397,22 @@ function record(scanned, holder, t, action, linkId, note) {
   soonSync();
   return s.scanId;
 }
-function undo(scanId) {
-  const h = hist.find(x => x.scanId === scanId);
-  const i = queue.scans.findIndex(x => x.scanId === scanId);
-  if (i === -1) { toast('Already sent to the tracker: it can no longer be undone here.'); return; }
-  queue.scans.splice(i, 1);
-  if (h && h.linkId) {
-    queue.links = queue.links.filter(l => l.linkId !== h.linkId);
-    links = links.filter(l => l.linkId !== h.linkId); store.set('links', links);
-  }
-  hist = hist.filter(x => x.scanId !== scanId); store.set('hist', hist);
-  saveQueue();
-  $('result').classList.add('hidden');
-  toast('Scan undone.');
+/** Saves the link of a Spare ID to its person, only when the scan is confirmed. */
+function saveLink(l) {
+  if (!l) return '';
+  queue.links.push(l); links.push(l); store.set('links', links); saveQueue();
+  return l.linkId;
 }
 
 // ---------------- Scanning ----------------
 let busy = false, paused = false, lastText = '', lastAt = 0;
-/** After each scan the camera pauses until the officer taps "Scan next" (decided by the maintainer, 13 Dec 2026). */
+/** The camera stops while a question is open. After a confirmed scan it goes on by itself; after a warning it waits for "Scan next". */
 function pauseScan() { paused = true; $('paused').classList.remove('hidden'); }
 function resumeScan() { paused = false; lastText = ''; $('paused').classList.add('hidden'); $('result').classList.add('hidden'); }
 function onCode(text) {
   const id = String(text || '').trim().toUpperCase();
   if (!id || busy || paused || !$('modal').classList.contains('hidden')) return;
-  if (id === lastText && Date.now() - lastAt < 4000) return;
+  if (id === lastText && Date.now() - lastAt < 4000) { lastAt = Date.now(); return; }      // the same card is still in view
   lastText = id; lastAt = Date.now();
   handleScan(id, Date.now());
 }
@@ -441,31 +433,32 @@ function handleScan(id, t) {
   decide(id, id, t, '');
 }
 
-/** Applies the scan rules for one person and records (or asks first for a time out). */
-function decide(scanned, holder, t, linkId) {
+/** Who it is, in the question before a time in or a time out. */
+const who = (c) => `<p class="big" style="margin:0">${esc(c.name)}</p><p class="hint" style="margin:2px 0 8px">${esc(c.id || '')}${c.category ? ' · ' + esc(c.category) : ''}</p>
+  <div>${c.minor ? '<span class="badge minor">Minor</span>' : ''}${(c.warnings || []).map(x => '<span class="badge warn">' + esc(x) + '</span>').join('')}</div>`;
+/** One tap counts once, and a question left open past midnight is not saved on the wrong day. */
+const sure = (t, fn) => { let done = false; return () => { if (done) return; done = true; closeSheet(); if (ymd(t) !== ymd(Date.now())) { toast('That scan was from another day. Scan the card again.'); resumeScan(); return; } fn(); }; };
+/** Applies the scan rules for one person. Asks first, then records. */
+function decide(scanned, holder, t, link) {
   const p = byId[holder] || { id: holder, name: nameOf(holder), warnings: ['Unknown ID: not in this phone\'s copy (sync, then check)'] };
   const card = cardOf(p);
   const st = statusOf(holder, t);
   const lastMine = hist.filter(h => h.holder === holder).map(h => new Date(h.time).getTime()).sort().pop();
-  if (st.out && hasBack()) { feedback('warn'); backSheet(scanned, holder, t, linkId, true); return; }
+  if (st.out && hasBack()) { feedback('warn'); backSheet(scanned, holder, t, link, true); return; }
   if (lastMine && t - lastMine < REPEAT_MS) {
-    const sid = record(scanned, holder, t, '', linkId);
-    feedback('repeat'); showResult(card, 'Repeat scan within 5 minutes (counted once)', false, sid); return;
+    if (link) record(scanned, holder, t, '', saveLink(link));
+    feedback('repeat'); showResult(card, link ? 'Spare ID given. They are already recorded.' : 'Already recorded ' + Math.max(1, Math.round((t - lastMine) / 60000)) + ' min ago: nothing new was saved', false); return;
   }
   if (!st.tin) {
-    const sid = record(scanned, holder, t, 'In', linkId);
-    feedback(card.warnings.length ? 'warn' : 'ok'); showResult(card, 'Time in · ' + hhmm(t), card.warnings.length > 0, sid);
-    // v1.6: an old copy may not know they are already on duty, so the officer can say they are leaving
-    if (hasBack() && Date.now() - syncedAt() > 10 * 60000) {
-      $('result').insertAdjacentHTML('beforeend', '<p class="hint" style="margin:10px 0 4px">This phone last heard from the tracker ' + ago(syncedAt()) + '. If they are leaving, not arriving:</p><button class="ghost" id="btn-leave">Leaving instead: record a time out</button>');
-      $('btn-leave').onclick = () => {
-        const i = queue.scans.findIndex(x => x.scanId === sid);
-        if (i === -1) { toast('Already sent as a Time in. Use Lookup > Manual Time Out.'); return; }
-        queue.scans.splice(i, 1); hist = hist.filter(x => x.scanId !== sid);
-        const oid = record(scanned, holder, t, 'Out', linkId, 'Leaving; this phone had no time in for them');
-        showResult(card, 'Time out · ' + hhmm(t) + ' (counts once their time in reaches the tracker)', false, oid);
-      };
-    }
+    // an old copy may not know they are already on duty, so the officer can say they are leaving
+    const old = hasBack() && Date.now() - syncedAt() > 10 * 60000;
+    feedback(card.warnings.length ? 'warn' : 'ok');
+    openSheet(`<h2>Time in?</h2>${who(card)}
+      <div class="actions"><button id="ti-yes">Time in now</button>${old ? '<button class="ghost" id="ti-leave">They are leaving: time out</button>' : ''}<button class="ghost" id="ti-no">Cancel (don't record)</button></div>
+      ${old ? '<p class="hint">This phone last heard from the tracker ' + ago(syncedAt()) + ', so it may not know that they are already on duty.</p>' : ''}`);
+    $('ti-yes').onclick = sure(t, () => { record(scanned, holder, t, 'In', saveLink(link)); showResult(card, 'Time in · ' + hhmm(t), card.warnings.length > 0, true); });
+    if (old) $('ti-leave').onclick = sure(t, () => { record(scanned, holder, t, 'Out', saveLink(link), 'Leaving; this phone had no time in for them'); showResult(card, 'Time out · ' + hhmm(t) + ' (counts once their time in reaches the tracker)', false, true); });
+    $('ti-no').onclick = () => { closeSheet(); showResult(card, 'Cancelled: time in not recorded', true, true); };
     return;
   }
   if (st.out) { feedback('warn'); showResult(card, 'Already timed out today' + (st.outAt ? ' at ' + hhmm(st.outAt) : '') + ': scan not recorded', true); return; }
@@ -473,13 +466,13 @@ function decide(scanned, holder, t, linkId) {
     feedback('warn'); showResult(card, 'Scanned ' + Math.round((t - st.from) / 60000) + ' min after ' + (st.from === st.tin && st.stints.length < 2 ? 'time in' : 'coming back on duty') + ' (' + hhmm(st.from) + '): not recorded', true); return;
   }
   feedback('ok');
-  openSheet(`<h2>Time out?</h2><p class="big">${esc(card.name)}</p><p class="hint">Timed in at ${hhmm(st.tin)}.</p>
+  openSheet(`<h2>Time out?</h2>${who(card)}<p class="hint">Timed in at ${hhmm(st.tin)}.</p>
     <div class="actions"><button id="to-yes">Time out now</button><button class="ghost" id="to-no">Cancel (don't record)</button></div>`);
-  $('to-yes').onclick = () => { closeSheet(); const sid = record(scanned, holder, t, 'Out', linkId); showResult(card, 'Time out · ' + hhmm(t), false, sid); };
-  $('to-no').onclick = () => { closeSheet(); showResult(card, 'Time out cancelled: not recorded', true); };
+  $('to-yes').onclick = sure(t, () => { record(scanned, holder, t, 'Out', saveLink(link)); showResult(card, 'Time out · ' + hhmm(t), false, true); });
+  $('to-no').onclick = () => { closeSheet(); showResult(card, 'Time out cancelled: not recorded', true, true); };
 }
 /** v1.6: someone who already timed out today. scanned = their card was just scanned, so they may also be leaving. */
-function backSheet(scanned, holder, t, linkId, atScan) {
+function backSheet(scanned, holder, t, link, atScan) {
   const p = byId[holder] || { id: holder, name: nameOf(holder) }, card = cardOf(p), st = statusOf(holder);
   openSheet(`<h2>Already timed out today</h2><p class="big" style="margin:0">${esc(card.name)}</p>
     <p class="hint">Timed out${st.outAt ? ' at ' + hhmm(st.outAt) : ''}.${st.stints.length > 1 ? ' On duty today: ' + esc(stintText(st)) + '.' : ''}</p>
@@ -490,15 +483,16 @@ function backSheet(scanned, holder, t, linkId, atScan) {
     <button class="ghost" id="bk-x">Cancel (don't record)</button></div>`);
   const go = (action, why, line) => () => {
     const extra = $('bk-note').value.trim(), at = atScan ? t : Date.now();
+    if (ymd(at) !== ymd(Date.now())) { closeSheet(); toast('That scan was from another day. Scan the card again.'); return; }
     closeSheet();
-    const sid = record(scanned, holder, at, action, linkId, why + (extra ? ' · ' + extra : ''));
+    record(scanned, holder, at, action, saveLink(link), why + (extra ? ' · ' + extra : ''));
     feedback('ok');
-    if (atScan) showResult(card, line + ' · ' + hhmm(at), false, sid); else { toast(line + ': ' + card.name); openPerson(holder); drawList(); }
+    if (atScan) showResult(card, line + ' · ' + hhmm(at), false, true); else { toast(line + ': ' + card.name); openPerson(holder); drawList(); }
   };
   $('bk-back').onclick = go('Back', 'Came back', 'Back on duty');
   $('bk-undo').onclick = go('Undo Out', 'Timed out by mistake', 'Time out undone');
   if ($('bk-out')) $('bk-out').onclick = go('Out', 'Leaving; this phone had not heard of the return', 'Time out noted (counts once the return reaches the tracker)');
-  $('bk-x').onclick = () => { closeSheet(); if (atScan) showResult(card, 'Not recorded', true); };
+  $('bk-x').onclick = () => { closeSheet(); if (atScan) showResult(card, 'Not recorded', true, true); };
 }
 function cardOf(p) {
   const w = (p.warnings || []).slice();
@@ -510,22 +504,19 @@ function missingNote(c, line) {
   if (!/^Time in/.test(line) || !(c.missing || []).length) return '';
   return `<div class="note" id="missing"><b>Missing: ${esc(c.missing.join(', '))}.</b> ${c.missing.includes('email') ? 'We need the email to send the certificate. ' : ''}Please ask for it, then ${c.walkin ? 'press Details > Update details' : 'give it to Base'}.</div>`;
 }
-function showResult(c, line, warn, scanId) {
-  pauseScan();
+/** answered = the officer just answered a question, so the camera goes on at once. The same card counts again only after it was out of view for 4 seconds. */
+function showResult(c, line, warn, answered) {
+  if (answered) { paused = false; $('paused').classList.add('hidden'); lastAt = Date.now(); } else pauseScan();
   const r = $('result');
   r.className = 'card' + (warn ? ' warn' : '');
   r.innerHTML = `<div class="big">${esc(c.name)}</div>
     <div class="hint">${esc(c.id || '')}${c.category ? ' · ' + esc(c.category) : ''}</div>
     <div>${c.minor ? '<span class="badge minor">Minor</span>' : ''}${(c.warnings || []).map(x => '<span class="badge warn">' + esc(x) + '</span>').join('')}</div>
     <p style="margin:10px 0 0;font-weight:700">${esc(line)}</p>${missingNote(c, line)}
-    <div class="row" style="margin-top:10px"><button id="btn-next">Scan next</button></div>
-    ${scanId ? '<div class="row" style="margin-top:8px"><button class="ghost" id="btn-undo">Undo this scan</button>' + (byId[c.id] ? '<button class="ghost" id="btn-open">Details</button>' : '') + '</div>' : ''}`;
-  $('btn-next').onclick = resumeScan;
+    <div class="row" style="margin-top:10px">${answered ? (stream ? '<span class="hint" id="ready">Ready for the next card.</span>' : '') : '<button id="btn-next">Scan next</button>'}${byId[c.id] ? '<button class="ghost" id="btn-open">Details</button>' : ''}</div>`;
+  if ($('btn-next')) $('btn-next').onclick = resumeScan;
+  if ($('btn-open')) $('btn-open').onclick = () => openPerson(c.id);
   r.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  if (scanId) {
-    $('btn-undo').onclick = () => undo(scanId);
-    if ($('btn-open')) $('btn-open').onclick = () => openPerson(c.id);
-  }
 }
 
 // ---------------- Camera ----------------
@@ -580,7 +571,7 @@ function feedbackUnlock() { try { audio = audio || new (window.AudioContext || w
 
 // ---------------- Sheets (pop-ups) ----------------
 function openSheet(html) { $('sheet').innerHTML = html; $('modal').classList.remove('hidden'); busy = true; }
-function closeSheet() { $('modal').classList.add('hidden'); $('sheet').innerHTML = ''; busy = false; }
+function closeSheet() { $('modal').classList.add('hidden'); $('sheet').innerHTML = ''; busy = false; lastAt = Date.now(); }      // the card just answered may still be in view
 /** The scanner's own yes/no pop-up, always in English (golden rule: no browser pop-ups). */
 function ask(title, text, okLabel, fn) {
   openSheet(`<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="actions"><button id="ak-ok">${esc(okLabel)}</button><button class="ghost" id="ak-x">Cancel</button></div>`);
@@ -622,8 +613,7 @@ function pickPerson(card, t, doctors) {
 }
 function makeLink(card, holder, t) {
   const l = { linkId: 'L-' + dev.code + '-' + uid(), card, holder, start: new Date(t).toISOString() };
-  queue.links.push(l); links.push(l); store.set('links', links); saveQueue();
-  decide(card, holder, t, l.linkId);
+  decide(card, holder, t, l);                                      // saved when the time in is confirmed
 }
 
 // ---------------- Walk-ins ----------------
