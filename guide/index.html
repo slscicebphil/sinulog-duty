@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-year-title>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -31,7 +31,7 @@
 </style>
 </head>
 <body>
-<header><h1>Sinulog Duty guide</h1><p>For officers and maintainers of Surf Life Saving Cebu</p></header>
+<header><h1>Sinulog Duty <span data-year></span> guide</h1><p>For officers and maintainers of Surf Life Saving Cebu</p></header>
 <main>
   <section>
     <h2>Open the apps</h2>
@@ -46,6 +46,7 @@
   </section>
   <section><p class="muted" style="margin:0">Volunteers’ details: <a href="../privacy.html">Privacy Notice</a></p></section>
 </main>
+<script src="../lib/year.js"></script>
 <script src="../lib/qrcode.js"></script>
 <script>
 const SCAN = new URL('../scanner/', location.href).href, DASH = new URL('../dashboard/', location.href).href, HOME = new URL('../', location.href).href;
