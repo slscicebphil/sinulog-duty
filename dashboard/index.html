@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.8. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.9. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -470,7 +470,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.8';
+const APP_VERSION = 'Duty 0.9';
 const TEST = false;
 const TV = /[?&]tv\b/.test(location.search);
 const PREFIX = 'duty.dash.';
@@ -733,6 +733,8 @@ const placeRoles = (p) => leadRoles(p).concat(hasScribe(p) ? [SCRIBE] : [], ['Me
 function noScribe(id, pl, others) {
   if (others.filter(q => q.id !== id && q.role === SCRIBE).length >= scribeMax()) return pl.name + ' already has ' + scribeMax() + ' Scribes.';
   const m = data && data.patients && data.patients.mail;
+  if (m && m.indexOf(id) === -1 && isWalkin(person(id))) return isPass() ? 'Only an officer can deploy a walk-in as Scribe.' : person(id).name + ' is a walk-in without an email that can be used. Open their card > Update details, type their own email (nobody else may have the same one), and wait a few seconds.';
+  if (m && data.patients.none && !/^@TEST-/.test(id)) return 'The app does not know yet who can be a Scribe. It is not about ' + person(id).name + '. A maintainer opens the Maintainer page > Patient records and presses Load who can be a Scribe.';
   return m && m.indexOf(id) === -1 && !/^@TEST-/.test(id) ? person(id).name + ' has no email of their own on file, or gave no consent, so the patient app can\'t open for them. A maintainer can add it (Maintainer page > Corrections > Email), or choose someone else.' : '';
 }
 const roleAt = (p, r) => { if (r === SCRIBE) return hasScribe(p) ? r : 'Member'; const k = leadKind(r); return (k && leadRoles(p).find(x => leadKind(x) === k)) || r; };
@@ -2282,7 +2284,7 @@ function tioInput() {
   const list = searchPeople(v.toLowerCase()).slice(0, 8);
   $('tio-res').innerHTML = list.map(p => `<div class="row" data-id="${esc(p.id)}"><span class="nm">${esc(p.name)}</span><small>${esc(p.id)}</small></div>`).join('')
     || '<div class="muted" style="margin-top:6px">No match. Press Enter on a full ID, or add a new walk-in.</div>';
-  $('tio-res').querySelectorAll('[data-id]').forEach(r => r.onclick = () => { $('tio').value = ''; $('tio-res').innerHTML = ''; handleId(r.dataset.id); });
+  $('tio-res').querySelectorAll('[data-id]').forEach(r => r.onclick = () => { $('tio').value = ''; $('tio-res').innerHTML = ''; askIn(r.dataset.id); });
 }
 function searchPeople(q) {
   const all = Object.values(byId).concat(peopleNow().filter(x => !byId[x.id]).map(x => ({ id: x.id, name: x.name || person(x.id).name || x.id })));
@@ -2294,13 +2296,25 @@ function tioEnter() {
   if (!v) return;
   if (/^@/.test(v)) { $('tio').value = ''; $('tio-res').innerHTML = ''; handleId(v.toUpperCase()); return; }
   const list = searchPeople(v.toLowerCase());
-  if (list.length === 1) { $('tio').value = ''; $('tio-res').innerHTML = ''; handleId(list[0].id); }
+  if (list.length === 1) { $('tio').value = ''; $('tio-res').innerHTML = ''; askIn(list[0].id); }
   else toast(list.length ? 'Pick the person from the list.' : 'No match.');
 }
 function holderOf(card) {
   const mine = links.filter(l => l.card === card && new Date(l.start).getTime() > ((data && data.bootAt) || 0) - 60000)
     .sort((a, b) => new Date(a.start) - new Date(b.start)).pop();
   return mine ? mine.holder : ((byId[card] && byId[card].holder) || '');
+}
+/** Chosen by name, not scanned: a wrong press must never time someone in. Everyone who is timed in already gets the question Time out? */
+function askIn(id) {
+  const p = person(id);
+  if (peopleNow().some(x => x.id === id) || (isWalkin(p) && !spareState().all.some(c => holderOf(c) === id))) { handleId(id); return; }
+  const no = p.clearance && !/^Cleared/.test(p.clearance);
+  openSheet(`<h2>Time in?</h2><p style="font-size:18px"><b>${esc(p.name)}</b>${no ? ' <span class="tag warn">Not cleared' + (p.reason ? ': ' + esc(p.reason) : '') + '</span>' : ''}${p.minor === 'Yes' ? ' <span class="tag warn">Minor</span>' : ''}</p>
+    <p class="muted">${esc(id)}. Not timed in today.</p>
+    <div class="actions"><button class="dark" id="ti-yes">Time in now</button><button id="ti-card">Open their card</button><button id="ti-no">Cancel (don't record)</button></div>`);
+  $('ti-yes').onclick = () => { closeSheet(); handleId(id); };
+  $('ti-card').onclick = () => personCard(id);
+  $('ti-no').onclick = () => { closeSheet(); tioMsg('Cancelled: not recorded.', true); };
 }
 function handleId(id) {
   if (!/^@/.test(id)) { tioMsg('Not a Tour of Duty ID: ' + esc(id), true); return; }
@@ -2994,6 +3008,8 @@ function takeOff(id) {
 }
 /** Gives a role, asking first when someone leaves another role or is replaced. */
 function giveRole(role, ids, lead) {
+  const walk = role.code === 'IC' && ids.find(i => isWalkin(person(i)));
+  if (walk) { toast(person(walk).name + ' is a walk-in, so they can\'t be the Incident Commander.'); return; }
   const L = live(), text = baseText(role, lead), names = ids.map(i => person(i).name).join(', ');
   const leaving = ids.map(i => L.find(q => q.id === i)).filter(q => heldBy(q) && heldBy(q).name !== role.name);
   const now = (role.kind === 'One Person' || lead) ? baseHolders(role.name, L).filter(q => ids.indexOf(q.id) === -1 && (!lead || heldBy(q).lead))[0] : null;
@@ -3003,6 +3019,7 @@ function giveRole(role, ids, lead) {
   if (now) d.replace = true;
   const go = () => queueOp('assignBase', d, names + ': ' + text);
   const say = leaving.map(q => person(q.id).name + ' leaves ' + q.role + ' (one person, one Base role).');
+  if (role.code === 'IC' && ids[0] !== data.mainIc) say.push(person(ids[0]).name + ' is not the main Incident Commander. The Incident Commander can also give the one-day laptop pass.');
   if (now) say.push(person(now.id).name + (lead ? ' becomes a member of ' + role.name + '.' : ' goes back to At Base (deployable).'));
   if (say.length) ask('Make ' + names + ' ' + text + '?', say.join(' '), 'Yes, change it', go); else go();
 }
@@ -3010,7 +3027,7 @@ function giveRole(role, ids, lead) {
 function assignSheet(code, lead) {
   const role = baseRoles().find(r => r.code === code); if (!role) return;
   const single = role.kind === 'One Person' || lead;
-  const list = live().filter(q => q.state === BASE_STATE || (lead && heldBy(q) && heldBy(q).name === role.name && !heldBy(q).lead))
+  const list = live().filter(q => q.state === BASE_STATE || (lead && heldBy(q) && heldBy(q).name === role.name && !heldBy(q).lead)).filter(q => role.code !== 'IC' || !isWalkin(person(q.id)))
     .sort((a, b) => (person(a.id).name || '').localeCompare(person(b.id).name || ''));
   if (!list.length) { toast('Nobody is free at Base. People with a Base role can\'t take a second one.'); return; }
   openSheet(`<h2>${esc(role.name)}${lead ? ' · Team Leader' : role.kind === 'Team' ? ' · Members' : ''}</h2>
@@ -3031,13 +3048,13 @@ function assignSheet(code, lead) {
 function chooseRole(id) {
   const q = live().find(x => x.id === id), opts = [];
   baseRoles().forEach(r => { if (r.kind === 'Team') opts.push([r, true]); opts.push([r, false]); });
-  const free = opts.filter(o => !(heldBy(q) && q.role === baseText(o[0], o[1])));
+  const free = opts.filter(o => !(heldBy(q) && q.role === baseText(o[0], o[1])) && (o[0].code !== 'IC' || !isWalkin(person(id))));
   openSheet(`<h2>${heldBy(q) ? 'Change' : 'Give'} Base role</h2><p><b>${esc(person(id).name)}</b>${heldBy(q) ? ' <span class="muted">now ' + esc(q.role) + '</span>' : ''}</p>
-    <label>Role</label><select id="cr-r">${free.map((o, i) => `<option value="${i}">${esc(baseText(o[0], o[1]))}</option>`).join('')}</select>
+    <label>Role</label><select id="cr-r"><option value="">Choose a role</option>${free.map((o, i) => `<option value="${i}">${esc(baseText(o[0], o[1]))}</option>`).join('')}</select>
     <p class="muted" style="font-size:12px">One person can hold only one Base role.</p>
     <div class="actions"><button class="dark" id="cr-go">Save</button><button id="cr-x">Cancel</button></div>`);
   $('cr-x').onclick = closeSheet;
-  $('cr-go').onclick = () => { const o = free[+$('cr-r').value]; giveRole(o[0], [id], o[1]); };
+  $('cr-go').onclick = () => { if (!$('cr-r').value) { toast('Choose a role first.'); return; } const o = free[+$('cr-r').value]; giveRole(o[0], [id], o[1]); };
 }
 /** The roles on Base's card. */
 function baseRolesHtml() {
@@ -4585,7 +4602,7 @@ function logisticsMod() {
   if (window.SLSCILogi) { window.SLSCILogi.show(on); return; }
   if (!on || logiLoad) return;
   logiLoad = true;
-  import('../logistics/logistics.js?v=' + encodeURIComponent(APP_VERSION)).then((m) => { window.SLSCILogi = m.connect({ $, esc, toast, call, online, places, people: () => Object.values(byId), state: () => (data && data.people) || [], openSheet, closeSheet, repSay, renderRep, repDraft, me: () => (who && who.email) || data.officer || '' }); logisticsMod(); }).catch(() => { logiLoad = false; });
+  import('../logistics/logistics.js?v=' + encodeURIComponent(APP_VERSION)).then((m) => { window.SLSCILogi = m.connect({ $, esc, toast, call, online, places, status: statusOf, people: () => Object.values(byId), state: () => (data && data.people) || [], openSheet, closeSheet, repSay, renderRep, repDraft, me: () => (who && who.email) || data.officer || '' }); logisticsMod(); }).catch(() => { logiLoad = false; });
 }
 function showGate(title, text, noButton) {
   if (window.SLSCIDash) window.SLSCIDash.show(false);
