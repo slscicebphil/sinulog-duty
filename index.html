@@ -15,6 +15,7 @@
   The tracker spreadsheet is only ever read, and only when a maintainer presses "Load people from the tracker". Its link is kept in Firebase.
   Never put a password, a key, a spreadsheet link or anyone's name or email in this file.
 
+  v0.8   28 Dec 2026 Logistics: a module that starts OFF and blank (lib/logistics.js, lib/logistics-page.js, logistics/). People whose IDs were made again.
   v0.7   28 Dec 2026 Patient records: a module that starts OFF (lib/patients.js, lib/patients-page.js, patients/).
   v0.6   28 Dec 2026 Practice or real, by the duty days (lib/practice.js). Takes the place of Start real duty and the test stage.
   v0.5   28 Dec 2026 One time in and one time out a day, and the Base role Excused (tools/excused.js). Can be switched off: Time rule.
@@ -189,6 +190,10 @@
     <div id="patbox"></div>
   </details>
 
+  <details class="card" id="cLogi"><summary><h2>Logistics</h2><span class="muted" id="hLogi"></span></summary>
+    <div id="logibox"></div>
+  </details>
+
   <details class="card" id="cStage"><summary><h2>Practice records</h2><span class="muted" id="hStage"></span></summary>
     <p>Records on a duty day are real. Records on any other day are practice: they never count for hours, certificates or the daily report. The duty days come from the tracker, with the people.</p>
     <details><summary>Duty days</summary><ul id="dlist"></ul></details>
@@ -206,7 +211,7 @@
 <script type="module">
 import * as B from './lib/bridge.js';
 import { summary, together, TASKS, COUNTS } from './lib/stats.js';
-import { readTabs, parseCsv, whichTab, compare, TAB_NAMES } from './lib/people.js';
+import { readTabs, parseCsv, whichTab, compare, moves, TAB_NAMES } from './lib/people.js';
 import { makeFile } from './lib/handback.js';
 import { listDays, realDays, listWarning, daysGone } from './lib/practice.js';
 import { makeBackup, checkBackup, restoreBackup } from './lib/backup.js';
@@ -267,6 +272,7 @@ function paint() {
   const on = officers.filter((o) => o.active); $('hOff').textContent = count(on.length, 'officer has access', 'officers have access');
   $('offs').replaceChildren(...officers.slice().sort((a, b) => b.active - a.active || (a.name < b.name ? -1 : 1)).map(officerRow));
   const ic = persons().find((p) => p.ID === settings.mainIc); $('hIc').textContent = ic ? ic.Name : settings.mainIc ? settings.mainIc + ' is not on the people list' : 'Nobody chosen'; $('hIc').classList.toggle('red', !!settings.mainIc && !ic); $('icno').hidden = !settings.mainIc;
+  $('hLogi').textContent = settings.logistics && settings.logistics.on ? 'ON' : 'OFF';
   $('hPat').textContent = settings.patients && settings.patients.on ? (settings.patients.real ? 'ON, real patients approved' : 'ON, made-up patients only') : 'OFF'; paintFixes(); $('hRule').textContent = settings.timeRule === 'free' ? 'People can come and go' : 'One time out a day'; $('tr').value = settings.timeRule || ''; $('hCards').textContent = settings.usableSpares ? settings.usableSpares + ' cards' : 'All of them'; $('cn').value = settings.usableSpares || '';
   // Backup: red when there was never one, or a day with scans came after it
   const b = millis(settings.lastBackup), today = B.ymd(Date.now()), scanDay = lastScan ? B.ymd(lastScan) : '';
@@ -323,11 +329,11 @@ function dropPreview() { pending = null; $('pv').hidden = true; $('pv').replaceC
 const more = (title, items) => { const d = el('details'), ul = el('ul'); d.append(el('summary', title), ul); ul.append(...items.map((x) => el('li', x))); return d; };
 const person = (p) => p.name + ' (' + p.id + ')';
 /** Who gets access and who loses it if the Officers tab is used. The person pressing the button never changes. */
-function officerChanges(list) {
+function officerChanges(list, goes = (x) => x) {
   const now = {}, tab = {}, out = { writes: [], gain: [], lose: [], up: [], down: [] }; officers.forEach((o) => { now[o.email] = o; }); (list || []).forEach((o) => { tab[o.email] = o; });
   Object.values(tab).forEach((o) => {
-    if (o.email === me.email) return; const was = now[o.email], pickOf = (k) => (o[k] === null || o[k] === undefined ? !!(was && was[k]) : o[k]), manage = pickOf('manage'), approve = pickOf('approve'), give = pickOf('give'), vid = o.vid || (was && was.vid) || '', line = o.name + ' (' + o.email + ')';
-    if (!was && !o.active) return; if (was && was.active === o.active && was.manage === manage && was.approve === approve && was.give === give && was.vid === vid && was.name === o.name) return;
+    if (o.email === me.email) return; const was = now[o.email], pickOf = (k) => (o[k] === null || o[k] === undefined ? !!(was && was[k]) : o[k]), manage = pickOf('manage'), approve = pickOf('approve'), give = pickOf('give'), vid = o.vid || (was && was.vid && goes(was.vid)) || '', line = o.name + ' (' + o.email + ')';
+    if (!was && !o.active) return; if (was && was.active === o.active && was.manage === manage && was.approve === approve && was.give === give && (was.vid ? goes(was.vid) : '') === vid && was.name === o.name) return;
     out.writes.push({ email: o.email, name: o.name, active: o.active, manage, approve, give, vid });
     if (o.active && give && !(was && was.give)) out.up.push(line + ': can give the one-day pass'); if (was && was.give && !give) out.down.push(line + ': can no longer give the one-day pass');
     if (o.active && !(was && was.active)) out.gain.push(line + (manage ? ', as maintainer' : '')); if (!o.active && was && was.active) out.lose.push(line);
@@ -338,7 +344,7 @@ function officerChanges(list) {
 }
 async function preview(tabs, link) {
   say('s2', 'Checking…');
-  const r = readTabs(tabs), rep = r.report, fixed = B.withFixes(r.people, fixes), c = compare(people, fixed), taken = daysGone(people, r.people); let scans = null, held = null;
+  const r = readTabs(tabs), rep = r.report, mv = people && String(people.dutyYear || '') === String(r.people.dutyYear || '') ? moves(people, r.people, fixes) : { to: {}, lost: [] }, goes = (id) => mv.to[id] || (mv.lost.includes(id) ? '' : id), again = Object.keys(mv.to), kept = Object.fromEntries(Object.keys(fixes).filter(goes).map((id) => [goes(id), fixes[id]])), fixed = B.withFixes(r.people, kept), c = compare(people, fixed), taken = daysGone(people, r.people); let scans = null, held = null;
   if (taken.off.length) held = await B.countDays(taken.off).catch(() => null);
   if (!r.people.noticeVersion && people) r.people.noticeVersion = people.noticeVersion || '';
   if (!r.people.usableSpares && people) r.people.usableSpares = people.usableSpares || '';
@@ -355,6 +361,11 @@ async function preview(tabs, link) {
   rep.warnings.forEach((w) => wrap.push(el('div', w, 'st warn')));
 
   wrap.push(el('h3', 'What changes'));
+  if (again.length) {                                                              // the IDs were made again in the tracker
+    const now = {}; fixed.ids.forEach((p) => { now[p.ID] = p.Name; }); const at = new Set(Object.values(mv.to)); const fresh = c.renamed.filter((p) => (mv.lost.includes(p.id) || mv.to[p.id]) && !at.has(p.id)); c.renamed = c.renamed.filter((p) => !at.has(p.id) && !fresh.includes(p)); if (fresh.length) wrap.push(more('New person on a number that was used before (' + fresh.length + ')', fresh.map(person)));
+    wrap.push(more('Another ID number (' + again.length + ')', again.sort((a, b) => (mv.to[a] < mv.to[b] ? -1 : 1)).map((id) => now[mv.to[id]] + ': ' + id + ' → ' + mv.to[id])), el('p', 'Corrections, the main Incident Commander and the officers’ own IDs go with the person. Old QR labels show the wrong name: throw them away.', 'muted'));
+    const off = mv.lost.filter((id) => fixes[id]); if (off.length) wrap.push(el('div', 'These corrections are taken out, because the person is no longer on the list:\n' + off.map((id) => '• ' + id).join('\n'), 'st warn'));
+  }
   if (!people) wrap.push(el('p', 'This is the first list. ' + count(c.added.length, 'ID is', 'IDs are') + ' added.'));
   else if (!c.any) wrap.push(el('p', 'Nothing. The list is the same as the one in the app.'));
   else [['New', c.added, person], ['Removed', c.removed, person], ['Clearance changed', c.clearance, (p) => person(p) + ': ' + p.from + ' → ' + p.to], ['Name changed', c.renamed, (p) => p.id + ': ' + p.from + ' → ' + p.name], ['Other details changed', c.details, person], ['Duty days added', c.daysAdded, dayName], ['Duty days removed', c.daysRemoved.filter((d) => taken.off.includes(d)), dayName], ['Duty days of an earlier year, their records stay real', c.daysRemoved.filter((d) => taken.old.includes(d)), dayName]]
@@ -363,14 +374,14 @@ async function preview(tabs, link) {
   if (lost.length) stops.push(count(lost.length, 'person who was', 'people who were') + ' scanned today will be removed:\n' + lost.map((p) => '• ' + person(p)).join('\n') + '\nTheir scans stay, but the app will no longer know who they are.');
   else if (gone && !scans) stops.push('Could not check today’s scans. Someone who is on duty now may be among those removed.');
   if (total && gone > total / 5) stops.push('This removes ' + gone + ' IDs. Is this the right spreadsheet?');
-  if (settings.mainIc && c.removed.some((p) => p.id === settings.mainIc)) stops.push('The main Incident Commander is removed. Choose another one after saving.');
+  if (settings.mainIc && !fixed.ids.some((p) => p.ID === goes(settings.mainIc)) && (c.removed.some((p) => p.id === settings.mainIc) || mv.lost.includes(settings.mainIc))) stops.push('The main Incident Commander is removed. Choose another one after saving.');
 
   const risky = taken.off.filter((d) => !held || held[d]);                        // duty days with records, or not known
   if (risky.length) stops.push('These dates would stop being duty days, and their records would become practice, which can be cleared:\n' + risky.map((d) => '• ' + dayName(d) + (held ? ': ' + count(held[d], 'record', 'records') : ': could not check for records')).join('\n') + '\nIf this is a mistake, press Cancel, put the dates back in the Duty Days tab, and load again.');
   const listNote = listWarning(r.people, Date.now()); if (listNote) wrap.push(el('div', listNote, 'st warn'));
 
   // Officers
-  const off = r.officers ? officerChanges(r.officers) : null; let use = null;
+  const off = r.officers ? officerChanges(r.officers, goes) : null; let use = null;
   if (off) {
     wrap.push(el('h3', 'Officers'));
     if (!off.writes.length) wrap.push(el('p', 'The Officers tab matches the app. Nothing changes.'));
@@ -563,6 +574,10 @@ $('cMods').ontoggle = async () => { if (!$('cMods').open || modsOn) return; mods
 // ---------- Patient records: a module, OFF until it is turned on here ----------
 let patOn = false;
 $('cPat').ontoggle = async () => { if (!$('cPat').open || patOn) return; patOn = true; try { await (await import('./lib/patients-page.js?v=' + B.VERSION)).panel($('patbox'), { B, F, el, say, dayName, head: (t) => { $('hPat').textContent = t; }, changed: async () => { settings = await B.readSettings(); paint(); } }); } catch (e) { patOn = false; } };
+
+// ---------- Logistics: a module, OFF until it is turned on here ----------
+let logiOpen = false;
+$('cLogi').ontoggle = async () => { if (!$('cLogi').open || logiOpen) return; logiOpen = true; try { await (await import('./lib/logistics-page.js?v=' + B.VERSION)).panel($('logibox'), { B, el, say, changed: async () => { settings = await B.readSettings(); paint(); } }); } catch (e) { logiOpen = false; } };
 
 // ---------- Practice records ----------
 function closeAsks() { $('sure').hidden = true; $('layt').checked = false; }

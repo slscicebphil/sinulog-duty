@@ -1,4 +1,4 @@
-# Sinulog Duty: design contract (v0.7, 28 Dec 2026)
+# Sinulog Duty: design contract (v0.8, 28 Dec 2026)
 
 The Firebase version for real duty. A separate copy of Tester v1.8 with its own Firebase project, storage names and addresses. Plain English everywhere the user sees; every button and pop-up in English; NO browser-native dialogs (alert/confirm/prompt). Never put names, emails of people, spreadsheet IDs, passwords or keys in these files: the repository will be public. "Tester" must not appear in anything a user sees; call it "Sinulog Duty". Lists are one item per line, never separated by commas.
 
@@ -73,3 +73,19 @@ The switch is `patients` in `settings/main`: `{ on, real, approvedBy, approvedOn
 - **Clearing.** Practice patients go with Clear practice records. Delete ALL needs the typed words, writes `wipe` (good for one hour), and works only before the first or after the last duty day, or for the days of an earlier year.
 - **Never kept on a device, never in the backup file.** Saves are transactions: a save with no signal fails, and is never sent later by itself.
 - **The role.** An action made while the module is ON has the mark `pm`. It is always worked out with the role Scribe, also after the module is turned OFF, so places and hours never change.
+
+## Logistics: a module, OFF and blank (0.8)
+The switch is `logistics` in `settings/main`: `{ on }`. Missing = OFF. While OFF no page loads any of its files, and the rules refuse every reading and saving (a manager can still see it, for the backup). Base laptop only, officers only: the one-day pass opens nothing, phones never load it.
+| Path | Holds | Read | Write |
+| --- | --- | --- | --- |
+| `logi/<id>` | one action: `{ kind, d (text), by, srv }`. What `d` holds for each kind is in the first comment of `logistics/book.js` | officers | officers add, with their own email and Google's time; managers also from a backup. Never changed. Delete: managers, only before the first duty day or after the last one |
+| `logipics/<id>` | `{ pic, by, srv }`: a small JPG as text, 90 KB at most. Firebase's photo storage needs the paid plan | officers, one at a time | the same |
+- **Nothing is a constant.** Ways of leaving, items, kits and pieces are records of the kind `set`, made by the officers. The four usual ways are only offered with a button.
+- **Worked out, never stored:** `logistics/book.js` plays all records in the order of Google's time and gives what is where, what was used and what is missing. A count that finds less: `gone` and `slow` things were used, `back` and `swap` things are missing.
+- **Saved together or not at all**, in one transaction. No signal: not saved, said so, never sent later by itself. The same form sent twice is saved once.
+- **Practice:** Clear practice records does not touch it, because the stockpile is prepared before the first duty day. The Logistics card has its own Empty: only the movements, or everything.
+- **Cost:** the first opening on a laptop reads every record once (about 1,100 for 20 kits on 12 days); after that only new ones.
+- **Backup:** the records and photos are in the backup file, also when only some days are chosen.
+
+## People whose IDs were made again (0.8)
+`moves()` in `lib/people.js` compares the names of the old and the new list. In `savePeople`: corrections, the main Incident Commander and officers' own IDs go with the person; a correction of someone who left is taken out. If a duty day already has a record, nothing is saved: hours are kept by ID number. Another Duty Year: nothing is moved.

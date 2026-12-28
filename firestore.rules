@@ -181,6 +181,26 @@ service cloud.firestore {
       && (today() > list().dutyDates[list().dutyDates.size() - 1] || today() < list().dutyDates[0] || day in list().get('oldDays', [])); }
     // ---------- End of Patients ----------
 
+    // ---------- Logistics: a module of its own, OFF until a maintainer turns it on (settings/main, logistics.on). To take it out, delete from here ----------
+    // Officers only: a one-day pass opens none of it. One record for each action; nothing is ever changed. A maintainer can also put back a backup.
+    function lOn() { return get(/databases/$(database)/documents/settings/main).data.get('logistics', {}).get('on', false) == true; }
+    function lName(id) { return id.matches('^[A-Za-z0-9_-]{6,60}$'); }
+    // Emptying: only before the first duty day, or after the last one.
+    function lEmpty() { return list().dutyDates.size() > 0 && (dayOf(request.time) < list().dutyDates[0] || dayOf(request.time) > list().dutyDates[list().dutyDates.size() - 1]); }
+    match /logi/{id} {
+      allow read: if manager() || (officer() && lOn());
+      allow create: if lName(id) && new().keys().hasOnly(['kind', 'd', 'by', 'srv']) && new().kind in ['set', 'move', 'count', 'go', 'state', 'undo'] && new().d is string && new().d.size() <= 20000 && new().by is string && new().srv is timestamp
+        && ((officer() && lOn() && honest()) || manager());
+      allow delete: if manager() && lEmpty();
+    }
+    match /logipics/{id} {
+      allow get: if manager() || (officer() && lOn());
+      allow list: if manager();
+      allow create: if lName(id) && new().keys().hasOnly(['pic', 'by', 'srv']) && new().pic is string && new().pic.size() <= 90000 && new().pic[0:23] == 'data:image/jpeg;base64,' && ((officer() && lOn() && honest()) || manager());
+      allow delete: if manager() && lEmpty();
+    }
+    // ---------- End of Logistics ----------
+
     // Anything not named above is refused.
   }
 }
