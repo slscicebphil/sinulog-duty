@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.4.5. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.5. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -469,7 +469,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.4.5';
+const APP_VERSION = 'Duty 0.5';
 const TEST = false;
 const TV = /[?&]tv\b/.test(location.search);
 const PREFIX = 'duty.dash.';
@@ -578,7 +578,11 @@ const isSpareId = (id) => /SLV\*\d+$/.test(String(id || '').toUpperCase()) || /^
 /** The tracker can store Sex from back end v0.15 on; until then the field is hidden, so nothing typed is lost. */
 const hasSex = () => { const v = String((data && data.version) || '0').split('.').map(Number); return v[0] > 0 || (v[1] || 0) >= 15; };
 /** Back on duty needs back end v0.16. */
-const hasBack = () => { const v = String((data && data.version) || '0').split('.').map(Number); return v[0] > 0 || (v[1] || 0) >= 16; };
+/** One time in and one time out a day (the maintainer page can switch it off). Then nobody comes back by a scan; Excused is for that, on the Base laptop. */
+const oneOut = () => !!(data && data.rules && data.rules.oneOut);
+const hasBack = () => !oneOut() && (() => { const v = String((data && data.version) || '0').split('.').map(Number); return v[0] > 0 || (v[1] || 0) >= 16; })();
+/** When an Excused given at this moment ends: 1 hour 30 minutes later, or at 10 PM if that comes first. */
+const excuseEnds = (at) => { const t = new Date(at).getTime(); return Math.max(t, Math.min(t + ((data.rules && data.rules.excuseMinutes) || 90) * 60000, Date.parse(ymd(t) + 'T22:00:00+08:00'))); };
 const isWalkin = (p) => p && /^Walk-in/.test(p.type || '');
 const isDoctor = (p) => p && (p.category === 'Doctor' || p.type === 'Walk-in Doctor' || p.type === 'Doctor');
 function nameFor(id) {
@@ -607,6 +611,16 @@ function peopleNow() {
     if (s.action === 'Return') return;                // a card handed back, not a person
     const who = s.holder || s.id;
     const p = find(who);
+    if (oneOut() && p) {                              // Excused, and a time out that is final (the same rules as dayLine_ in lib/rules.js)
+      const at = new Date(s.time).getTime(), lapse = (q) => { if (q.excused && at >= new Date(q.excused.until).getTime()) set(who, { state: 'Timed Out', timeOut: q.excused.at, late: q.excused, excused: null }); };
+      lapse(p);
+      const again = () => set(who, Object.assign({}, atBase, { excused: null, late: null, timeOut: '', timeIn: s.time, from: s.time, since: s.time, stints: (p.stints || [{ tin: p.timeIn, tout: '' }]).map((x, i, a) => i === a.length - 1 ? { tin: x.tin, tout: x.tout || (p.excused || p.late || {}).at || '' } : x).concat([{ tin: s.time, tout: '' }]) }));
+      if (s.action === 'Excused' && !p.late) { set(who, { state: 'Deployed', place: 'BASE', role: 'Excused', team: '', teamRole: '', since: s.time, timeOut: '', excused: { at: p.excused ? p.excused.at : s.time, until: new Date(excuseEnds(s.time)).toISOString() } }); return; }
+      if (s.action === 'Returned') { if (p.excused) again(); return; }
+      if (p.excused || s.action === 'Excused') return;
+      if (p.state === 'Timed Out' && s.action !== 'Undo Out') return;
+      if (p.state === 'Timed Out' && p.late) { again(); return; }
+    }
     if (s.action === 'Out') {
       if (!p || p.state === 'Timed Out') return;
       const was = { state: p.state, place: p.place, role: p.role, team: p.team, teamRole: p.teamRole };
@@ -623,7 +637,7 @@ function peopleNow() {
   let opAt = '';
   const setAny = set;
   const setOp = (id, f) => { const p = find(id);     // never someone timed out, nor from before a return the tracker knows
-    if (p && p.state !== 'Timed Out' && !(p.stints && p.stints.length > 1 && opAt && new Date(opAt) < new Date(p.timeIn))) setAny(id, f); };
+    if (p && p.state !== 'Timed Out' && !p.excused && !(p.stints && p.stints.length > 1 && opAt && new Date(opAt) < new Date(p.timeIn))) setAny(id, f); };
   const doOp = (o) => {
     const d = o.data; opAt = o.at || '';
     if (o.action === 'deploy') {
@@ -663,6 +677,7 @@ function peopleNow() {
     list.filter(x => heldBy(x) && heldBy(x).name === ic.name).forEach(x => set(x.id, atBase));
     set(me.id, { state: 'Deployed', role: ic.name });
   }
+  list.forEach(p => { if (p.excused && Date.now() >= new Date(p.excused.until).getTime()) Object.assign(p, { state: 'Timed Out', timeOut: p.excused.at, late: p.excused, excused: null }); });
   return list;
 }
 const live = () => peopleNow().filter(p => p.state !== 'Timed Out');
@@ -1061,7 +1076,8 @@ function renderCounts() {
     [L.filter(f).length, 'On duty', 'Everyone timed in now'],
     [L.filter(q => q.state === 'Deployed' && !heldBy(q) && f(q)).length, 'Deployed', 'At a station or position now'],
     [L.filter(q => q.state === 'At Base (Deployable)' && f(q)).length, 'Deployable', 'At Base and free to be deployed'],
-    ...(baseRoles().length ? [[L.filter(q => heldBy(q) && f(q)).length, 'Base role', 'At Base with a Base role, such as Logistics or Runner']] : []),
+    ...(L.some(q => q.excused) ? [[L.filter(q => q.excused && f(q)).length, 'Excused', 'Away for a while, with permission']] : []),
+    ...(baseRoles().length ? [[L.filter(q => heldBy(q) && !q.excused && f(q)).length, 'Base role', 'At Base with a Base role, such as Logistics or Runner']] : []),
     [L.filter(q => q.state === 'On Standby' && f(q)).length, 'On standby', 'At Base, waiting in a Standby Team'],
     [L.filter(q => person(q.id).category === 'Doctor').length, 'Doctors', 'Doctors on duty now'],
     [activeN + ' / ' + nonBase.length, 'Places active', 'Stations and positions that are Active or Occupied']
@@ -1360,7 +1376,7 @@ function personCard(id) {
   const p = person(id);
   const q = peopleNow().find(x => x.id === id);
   const pl = q && q.place ? places()[q.place] : null;
-  const state = !q ? 'Not timed in today' : q.state === 'Timed Out' ? 'Timed out today' : q.state;
+  const state = !q ? 'Not timed in today' : q.excused ? 'Excused until ' + hhmm(q.excused.until) : q.state === 'Timed Out' ? 'Timed out today' : q.state;
   openSheet(`<h2>${esc(p.name || id)}</h2>
     <table class="lineup"><tr><td>ID</td><td>${esc(id)}</td></tr><tr><td>Title</td><td>${esc(p.category || '—')}</td></tr>${hasSex() ? `<tr><td>Sex</td><td>${esc(p.sex || 'N/A')}</td></tr>` : ''}
     <tr><td>Clearance</td><td>${esc(p.clearance || '—')}</td></tr><tr><td>Status</td><td>${esc(state)}${q && q.stints && q.stints.length > 1 ? ' · on duty today: ' + esc(stintText(q)) : q && q.timeIn ? ' · in at ' + hhmm(q.timeIn) + (q.timeOut ? ', out at ' + hhmm(q.timeOut) : '') : ''}${q && q.pending ? '<span class="pend">waiting to upload</span>' : ''}</td></tr>
@@ -1377,15 +1393,20 @@ function personCard(id) {
     const now = peopleNow().find(x => x.id === id);
     if (now && now.state === BASE_STATE) sendPerson(id); else if (now) personCard(id);   // the main Incident Commander already has a role
   }]);
+  if (oneOut() && q && (q.excused || st === 'Timed Out')) {
+    $('pc-acts').innerHTML = '<button class="dark" id="pc-exc">' + (q.excused ? 'Back at Base, or more time…' : q.late ? 'They came back late…' : 'Timed out by mistake…') + '</button>' + (p.walkin ? ' <button id="pc-upd">Update details</button>' : '');
+    $('pc-exc').onclick = () => (q.excused ? excusedSheet : finalSheet)(id); if ($('pc-upd')) $('pc-upd').onclick = () => updateForm(id);
+  }
   if (st === 'Timed Out' && hasBack()) acts.push(['Back on duty…', () => backSheet(id, id, '', false, () => personCard(id))]);
   if (st === BASE_STATE) acts.push(['Deploy…', () => sendPerson(id)]);
   if (baseRoles().length && (st === BASE_STATE || heldBy(q))) acts.push([heldBy(q) ? 'Change Base role…' : 'Give a Base role…', () => chooseRole(id)]);
   if (heldBy(q)) acts.push(['Deploy to a place…', () => sendPerson(id)], ['Take off the role', () => takeOff(id)]);
   else if (st === 'Deployed') acts.push(['Move…', () => sendPerson(id)], ['Call back to Base', () => queueOp('callBack', { id }, 'Call back ' + (p.name || id))]);
   if (st === 'On Standby') acts.push(['Back to Base (leave the team)', () => queueOp('callBack', { id }, 'Call back ' + (p.name || id))]);
+  if (oneOut() && q && st !== 'Timed Out') acts.push(['Excuse for a while…', () => excuseSheet(id)]);
   if (q && st !== 'Timed Out') acts.push(['Time out…', () => { closeSheet(); decide(id, id, ''); }]);
   if (p.walkin) acts.push(['Update details', () => updateForm(id)]);
-  $('pc-acts').innerHTML = acts.map((a, i) => `<button data-i="${i}"${i === 0 && !/Time out|Update/.test(a[0]) ? ' class="dark"' : ''}>${esc(a[0])}</button>`).join('');
+  if (!$('pc-exc')) $('pc-acts').innerHTML = acts.map((a, i) => `<button data-i="${i}"${i === 0 && !/Time out|Update/.test(a[0]) ? ' class="dark"' : ''}>${esc(a[0])}</button>`).join('');
   $('pc-acts').querySelectorAll('[data-i]').forEach(b => b.onclick = acts[+b.dataset.i][1]);
   if ($('pc-show')) $('pc-show').onclick = () => {
     $('pc-sens').innerHTML = `<div class="note warn">Sensitive details (health and emergency contact) will be shown, and this view is recorded in the tracker. Make sure this screen is not on the TV or seen by others.
@@ -2296,6 +2317,9 @@ function handleId(id) {
 }
 /** The same rules as the phones: first entry is Time in; later, a Time out after a confirmation. */
 function decide(scanned, holder, linkId) {
+  const ex = peopleNow().find(x => x.id === holder);
+  if (ex && ex.excused) { excusedSheet(holder); return; }
+  if (ex && ex.state === 'Timed Out' && oneOut()) { finalSheet(holder); return; }
   const t = Date.now();
   const p = person(holder);
   const known = !!byId[holder] || /^@TEST-/.test(holder) || peopleNow().some(x => x.id === holder);
@@ -2329,12 +2353,71 @@ function decide(scanned, holder, linkId) {
   const mins = tin ? Math.round((t - tin) / 60000) : 0;
   const where = q.state === 'Deployed' && places()[q.place] ? places()[q.place].name : q.state === 'On Standby' ? 'a Standby Team' : '';
   openSheet(`<h2>Time out?</h2><p style="font-size:18px"><b>${esc(p.name)}</b>${tag}</p>
-    <p class="muted">${tin ? 'Timed in at ' + hhmm(tin) + ' (' + mins + ' min ago).' : ''}</p>
+    <p class="muted">${tin ? 'Timed in at ' + hhmm(tin) + ' (' + mins + ' min ago).' : ''}${oneOut() ? ' <b>A time out is final for today.</b> Coming back later? Cancel, then use Excuse for a while.' : ''}</p>
     ${tin && t - tin < MID_MS ? '<div class="alert">Only ' + mins + ' min since time in. The phones ignore a second scan this soon.</div>' : ''}
     ${heldBy(q) ? '<div class="alert">' + esc(roleWarning(q)) + '</div>' : where ? '<div class="alert">Still listed at ' + esc(where) + '.</div>' : ''}
     <div class="actions"><button class="dark" id="to-yes">Time out now</button><button id="to-no">Cancel (don't record)</button></div>`);
   $('to-yes').onclick = () => { closeSheet(); record(scanned, holder, 'Out', linkId); tioMsg('<b>Time out</b> · ' + esc(p.name) + ' · ' + hhmm(t), false); };
   $('to-no').onclick = () => { closeSheet(); tioMsg('Time out cancelled: not recorded.', true); };
+}
+/** Gives Excused, after the person talked to the Incident Commander. */
+function excuseSheet(id) {
+  const q = live().find(x => x.id === id); if (!q) return;
+  const now = Date.now(), ends = excuseEnds(now), pl = places()[q.place];
+  if (ends - now < 60000) { openSheet('<h2>Too late to excuse</h2><p>It is 10 PM or later. If they are leaving, time them out.</p><div class="actions"><button class="dark" id="ex-x">OK</button></div>'); $('ex-x').onclick = closeSheet; return; }
+  openSheet(`<h2>Excuse for a while?</h2><p style="font-size:18px;margin:0"><b>${esc(person(id).name)}</b></p><p>They must be back at this laptop <b>by ${hhmm(ends)}</b>. If not, they are timed out, and their duty ends now, at ${hhmm(now)}.</p>
+    ${heldBy(q) ? '<div class="alert">' + esc(roleWarning(q)) + '</div>' : q.state !== BASE_STATE ? '<div class="alert">They leave their post' + (pl ? ' at ' + esc(pl.name) : '') + '.</div>' : ''}
+    <p class="muted">Only with the Incident Commander's permission. Time away is not counted. Until they are back, nobody can deploy them, and a phone can't time them out.</p>
+    <label>Reason (optional, no health details)</label><input id="ex-why" maxlength="80" autocomplete="off">
+    <div class="actions"><button class="dark" id="ex-go">Excuse until ${hhmm(ends)}</button><button id="ex-x">Cancel</button></div>`);
+  $('ex-x').onclick = closeSheet;
+  $('ex-go').onclick = () => { const why = $('ex-why').value.trim(); closeSheet(); record(id, id, 'Excused', '', why); tioMsg('<b>Excused until ' + hhmm(excuseEnds(Date.now())) + '</b> · ' + esc(person(id).name), false); };
+}
+/** Someone who is Excused now: back, or more time. */
+function excusedSheet(id) {
+  const q = peopleNow().find(x => x.id === id); if (!q || !q.excused) return;
+  const more = excuseEnds(Date.now());
+  openSheet(`<h2>Excused until ${hhmm(q.excused.until)}</h2><p style="font-size:18px;margin:0"><b>${esc(person(id).name)}</b></p><p class="muted">Excused since ${hhmm(q.excused.at)}. Not back by ${hhmm(q.excused.until)}: timed out at ${hhmm(q.excused.at)}.</p>
+    ${q.excused.phone ? '<div class="note">A phone timed them out at ' + hhmm(q.excused.phone) + '. It is not used, because Base excused them.</div>' : ''}
+    <div class="lvl"><button class="dark" id="ex-back"><b>Back at Base now</b><br>They are here. On duty again, and deployable.</button>
+    ${more - new Date(q.excused.until).getTime() > 60000 ? '<button id="ex-more"><b>Give more time</b><br>New end: ' + hhmm(more) + '. Ask the Incident Commander first.</button>' : ''}</div>
+    <p class="muted">They won't come back? Do nothing: they are timed out by themselves.</p><div class="actions"><button id="ex-x">Close</button></div>`);
+  $('ex-x').onclick = closeSheet;
+  $('ex-back').onclick = () => { closeSheet(); record(id, id, 'Returned', ''); tioMsg('<b>Back at Base</b> · ' + esc(person(id).name) + ' · ' + hhmm(Date.now()), false); };
+  if ($('ex-more')) $('ex-more').onclick = () => { closeSheet(); record(id, id, 'Excused', '', 'More time'); tioMsg('<b>Excused until ' + hhmm(more) + '</b> · ' + esc(person(id).name), false); };
+}
+/** Someone who is timed out. Final, but this laptop can put a mistake right. */
+function finalSheet(id) {
+  const q = peopleNow().find(x => x.id === id); if (!q || q.state !== 'Timed Out') return;
+  const late = q.late;
+  openSheet(`<h2>${late ? 'Not back in time' : 'Already timed out today'}</h2><p style="font-size:18px;margin:0"><b>${esc(person(id).name)}</b></p>
+    <p class="muted">${late ? 'Excused at ' + hhmm(late.at) + ', until ' + hhmm(late.until) + '. Timed out at ' + hhmm(late.at) + '.' : 'Timed out' + (q.timeOut ? ' at ' + hhmm(q.timeOut) : '') + '. A time out is final for the day.'}</p>
+    <div class="lvl"><button id="fn-undo"><b>${late ? 'They are here now: back on duty' : 'Timed out by mistake'}</b><br>${late ? 'Only if the Incident Commander agrees. The time away is not counted.' : 'They never left. No time is lost. Ask the Incident Commander first.'}</button></div>
+    <label>Note (optional)</label><input id="fn-why" maxlength="80" autocomplete="off"><div class="actions"><button class="dark" id="fn-x">Close (change nothing)</button></div>`);
+  $('fn-x').onclick = closeSheet;
+  $('fn-undo').onclick = () => { const why = $('fn-why').value.trim(); closeSheet(); record(id, id, 'Undo Out', '', (late ? 'Came back late' : 'Timed out by mistake') + (why ? ' · ' + why : '')); tioMsg('<b>' + (late ? 'Back on duty' : 'Time out undone') + '</b> · ' + esc(person(id).name) + ' · ' + hhmm(Date.now()), false); };
+}
+const excusedNow = () => live().filter(q => q.excused).sort((a, b) => new Date(a.excused.until) - new Date(b.excused.until));
+let excCount = -1;
+/** Warns 15 minutes before an Excused ends, and says who did not come back. Runs every 20 seconds, also with no internet. */
+function excusedTick() {
+  if (TV || !data || !oneOut()) return;
+  const L = peopleNow(), now = Date.now();
+  L.forEach(q => {
+    if (q.excused) {
+      const u = new Date(q.excused.until).getTime(), n = person(q.id).name;
+      if (u - now <= 15 * 60000) note('excsoon-' + q.id + '-' + u, n + ' is Excused until ' + hhmm(u) + '. Call them, or open their card to give more time.');
+      if (q.excused.phone) note('excphone-' + q.id + '-' + new Date(q.excused.phone).getTime(), 'A phone timed out ' + n + ' at ' + hhmm(q.excused.phone) + ', but Base excused them at ' + hhmm(q.excused.at) + '. Excused counts.');
+    } else if (q.late && q.state === 'Timed Out') note('exclate-' + q.id + '-' + new Date(q.late.until).getTime(), person(q.id).name + ' did not come back by ' + hhmm(q.late.until) + ', so they were timed out at ' + hhmm(q.late.at) + '. If they are here, open their card.');
+  });
+  const c = L.filter(q => q.excused).length; if (excCount !== -1 && c !== excCount) render(); excCount = c;
+}
+setInterval(excusedTick, 20000);
+/** The Excused list on Base's card. */
+function excusedHtml() {
+  if (!oneOut()) return '';
+  const L = excusedNow();
+  return `<div style="margin-top:8px;padding:8px;background:var(--band);border-radius:8px;font-size:13px"><b>Excused</b>${L.length ? '<table class="lineup">' + L.map(q => '<tr><td>until ' + hhmm(q.excused.until) + '</td><td><a href="#" data-exc="' + esc(q.id) + '">' + esc(person(q.id).name) + '</a>' + (q.pending ? '<span class="pend">waiting</span>' : '') + ' <button data-exc="' + esc(q.id) + '">Back / more time…</button></td></tr>').join('') + '</table>' : ' <span class="muted">nobody</span>'}<div class="muted" style="margin-top:4px">To excuse someone, open their card and press Excuse for a while.</div></div>`;
 }
 /** v0.7: someone who already timed out today. scanned = their card is here now, so they may also be leaving. */
 function backSheet(scanned, holder, linkId, atDesk, then) {
@@ -2899,10 +2982,12 @@ function roleWarning(q) {
 /** Asks first when someone holds a Base role. */
 function guardRole(id, verb, fn) {
   const q = live().find(x => x.id === id);
+  if (q && q.excused) { excusedSheet(id); return; }
   if (heldBy(q)) ask(verb + ' ' + person(id).name + '?', roleWarning(q), verb, fn); else fn();
 }
 function takeOff(id) {
   const q = live().find(x => x.id === id);
+  if (q && q.excused) { excusedSheet(id); return; }
   if (!heldBy(q)) return;
   ask('Take ' + person(id).name + ' off the role?', roleWarning(q) + ' They go back to At Base (deployable).', 'Take off', () => queueOp('callBack', { id }, person(id).name + ' off ' + q.role));
 }
@@ -2981,12 +3066,13 @@ function baseRolesHtml() {
     return `<div style="margin-top:8px;padding:8px;background:var(--band);border-radius:8px;font-size:13px"><b>${esc(r.name)}</b>${tag}${rows ? '<table class="lineup">' + rows + '</table>' : ' <span class="muted">empty</span>'}<div class="btns">${b.join('')}</div></div>`;
   };
   return `${baseRoles().map(block).join('')}${isPass() ? '' : '<div class="btns" style="margin-bottom:12px"><button data-act="manage">Manage roles…</button></div>'}
-    <b style="font-size:13px">Deployable</b>`;
+    ${excusedHtml()}<b style="font-size:13px">Deployable</b>`;
 }
 function wireBaseRoles(box) {
   const on = (sel, fn) => box.querySelectorAll(sel).forEach(x => x.onclick = (e) => { e.preventDefault(); fn(x.dataset); });
   on('[data-as]', d => assignSheet(d.as, !!d.lead));
   on('[data-off]', d => takeOff(d.off));
+  on('[data-exc]', d => excusedSheet(d.exc));
   on('[data-run]', d => runSheet(d.run));
   on('[data-back]', d => { const r = baseRoles().find(x => x.code === d.back); queueOp('endRun', { role: d.back }, r.name + ' is back at Base'); });
   on('[data-act="manage"]', manageRoles);
@@ -4384,7 +4470,7 @@ function lateOuts(before, after) {
   const now = {}; after.forEach(p => { now[p.id] = p; });
   before.forEach(b => {
     const p = now[b.id];
-    if (!p || b.state === 'Timed Out' || p.state !== 'Timed Out' || (b.state !== 'Deployed' && b.state !== 'On Standby') || !p.timeOut) return;
+    if (!p || p.late || b.state === 'Timed Out' || p.state !== 'Timed Out' || (b.state !== 'Deployed' && b.state !== 'On Standby') || !p.timeOut) return;
     if (recent[b.id] && Math.abs(new Date(p.timeOut) - recent[b.id]) < 120000) return;       // timed out on this laptop
     const pl = places()[b.place];
     note('lateout-' + b.id + '-' + p.timeOut, person(b.id).name + ' was timed out on another device at ' + hhmm(p.timeOut) + ', so they are no longer at ' + (pl ? pl.name : 'their post') + '. If that is wrong, open their card and press Back on duty.');
@@ -4511,10 +4597,10 @@ function guide() {
     <p><b>Time in / out</b>: scan a card with the USB QR scanner (it works even when the box isn't clicked) or type an ID or name.
     The first entry of the day is a Time in; the next asks before a Time out. Spare IDs ask who is using them. <b>+ Walk-in (Spare ID)</b>: walk-ins always get a Spare ID card; pick the card, then the person or a new walk-in, who
     signs up someone without a card (with the consent ticks) and times them in.</p>
-    <p><b>Back on duty</b>: someone who already timed out can return, as often as needed. Scan their card, or open their card on screen and press
+    ${oneOut() ? '<p><b>One time in and one time out a day.</b> The earliest arrival is the time in, and a time out is final. Someone who must leave for a while first talks to the Incident Commander: open their card and press <b>Excused…</b>. They can be away for up to 1 hour 30 minutes, not past 10 PM, and can’t be deployed. Only this laptop puts them back on duty. If they don’t come back, their hours end when they were excused. A time out made by mistake: open their card and press the button to put it right.</p>' : `<p><b>Back on duty</b>: someone who already timed out can return, as often as needed. Scan their card, or open their card on screen and press
     <b>Back on duty…</b>, then choose: <b>Back on duty</b> (they left and came back; the time away is not counted) or <b>Timed out by mistake</b>
     (no time is lost). They return At Base; after a mistake they go back to their post unless someone took their role. <b>A phone has not sent its scan yet?</b> Don't wait: open the person's card and press
-    <b>Time in and deploy…</b>. When the phone's scan arrives, the tracker puts everything in order by the time it was made and counts it once.</p>
+    <b>Time in and deploy…</b>. When the phone's scan arrives, the tracker puts everything in order by the time it was made and counts it once.</p>`}
     <p><b>Places</b>: click a pin or a row in Places to open its card over the map (× closes it). Up to 3 cards can be open at once:
     drag a card by its title bar, click it to bring it to the front; opening a 4th takes the oldest card's spot; <b>Close all</b> in a card's title bar closes them all.
     A place needs its pin on the map before it can be set Active or Occupied.</p>
