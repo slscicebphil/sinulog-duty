@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.6. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.7. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -470,7 +470,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.6';
+const APP_VERSION = 'Duty 0.7';
 const TEST = false;
 const TV = /[?&]tv\b/.test(location.search);
 const PREFIX = 'duty.dash.';
@@ -733,7 +733,7 @@ const placeRoles = (p) => leadRoles(p).concat(hasScribe(p) ? [SCRIBE] : [], ['Me
 function noScribe(id, pl, others) {
   if (others.filter(q => q.id !== id && q.role === SCRIBE).length >= scribeMax()) return pl.name + ' already has ' + scribeMax() + ' Scribes.';
   const m = data && data.patients && data.patients.mail;
-  return m && m.indexOf(id) === -1 && !/^@TEST-/.test(id) ? person(id).name + ' has no email on file, so the patient app can\'t open for them. Add the email first, or choose someone else.' : '';
+  return m && m.indexOf(id) === -1 && !/^@TEST-/.test(id) ? person(id).name + ' has no email of their own on file, or gave no consent, so the patient app can\'t open for them. A maintainer can add it (Maintainer page > Corrections > Email), or choose someone else.' : '';
 }
 const roleAt = (p, r) => { if (r === SCRIBE) return hasScribe(p) ? r : 'Member'; const k = leadKind(r); return (k && leadRoles(p).find(x => leadKind(x) === k)) || r; };
 const newNames = () => !Object.values(places()).some(p => p.type === 'Station' && leadRoles(p).some(x => x === TL_NAMES[0] || x === ATL_NAMES[0]));
@@ -4506,6 +4506,7 @@ async function refresh(manual, first) {
     data = Object.assign(data || {}, res, { fetchedAt: Date.now() }, needBoot ? { bootAt: Date.now(), officer: res.officer || (auth && auth.email) || '' } : {});
     keepWho(res, needBoot);
     if (needBoot && !res.patients) delete data.patients;
+    if (needBoot) data.modTag = res.mod || ''; else if ((res.mod || '') !== (data.modTag || '')) { data.bootAt = 0; soon(200); }      // turned ON or OFF, or another list of Scribes
     patientsMod();
     settling = {};   // the tracker's latest answer now shows every action sent before it
     const last = (data.dutyDays || []).filter(d => !d.test).map(d => d.ymd).sort().pop();
@@ -4571,7 +4572,7 @@ function patientsMod() {
   const on = !!(data && data.patients) && !isPass() && !TV;
   if (window.SLSCIDash) { window.SLSCIDash.show(on); return; }
   if (!on || modLoad) return;
-  modLoad = document.createElement('script'); modLoad.src = '../patients/patients-dashboard.js';
+  modLoad = document.createElement('script'); modLoad.src = '../patients/patients-dashboard.js?v=' + encodeURIComponent(APP_VERSION);
   modLoad.onload = () => patientsMod(); modLoad.onerror = () => { modLoad.remove(); modLoad = null; };
   document.head.append(modLoad);
 }
