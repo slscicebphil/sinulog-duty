@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <title>SLSCI Sinulog ToD</title>
 <!--
-  Sinulog Duty scanner v0.5. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty scanner v0.5.1. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -238,7 +238,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these two lines at handover) ----------------
-const APP_VERSION = 'Duty 0.5';
+const APP_VERSION = 'Duty 0.5.1';
 const TEST = false;
 const PREFIX = 'duty.scan.';
 let bridgeP = null, bridgeN = 0;
@@ -339,7 +339,7 @@ const cap = (s) => { s = String(s || '').trim().replace(/\s+/g, ' ');   // "dela
 const hasSex = () => { const v = String((data && data.version) || '0').split('.').map(Number); return v[0] > 0 || (v[1] || 0) >= 15; };
 /** Back on duty needs back end v0.16. */
 /** One time in and one time out a day (the maintainer page can switch it off). Then nobody comes back by a scan; Excused is for that, on the Base laptop. */
-const oneOut = () => !!(data && data.rules && data.rules.oneOut);
+const oneOut = () => !!(data && (data.oneOut !== undefined ? data.oneOut : data.rules && data.rules.oneOut));
 const hasBack = () => !oneOut() && (() => { const v = String((data && data.version) || '0').split('.').map(Number); return v[0] > 0 || (v[1] || 0) >= 16; })();
 const sexOptions = (sel) => '<option value="">Not given</option>' + ['Male', 'Female'].map(x => `<option${x === sel ? ' selected' : ''}>${x}</option>`).join('');
 const isWalkin = (p) => p && /^Walk-in/.test(p.type || '');
