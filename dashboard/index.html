@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.5. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.5.1. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -469,7 +469,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.5';
+const APP_VERSION = 'Duty 0.5.1';
 const TEST = false;
 const TV = /[?&]tv\b/.test(location.search);
 const PREFIX = 'duty.dash.';
@@ -579,7 +579,7 @@ const isSpareId = (id) => /SLV\*\d+$/.test(String(id || '').toUpperCase()) || /^
 const hasSex = () => { const v = String((data && data.version) || '0').split('.').map(Number); return v[0] > 0 || (v[1] || 0) >= 15; };
 /** Back on duty needs back end v0.16. */
 /** One time in and one time out a day (the maintainer page can switch it off). Then nobody comes back by a scan; Excused is for that, on the Base laptop. */
-const oneOut = () => !!(data && data.rules && data.rules.oneOut);
+const oneOut = () => !!(data && (data.oneOut !== undefined ? data.oneOut : data.rules && data.rules.oneOut));
 const hasBack = () => !oneOut() && (() => { const v = String((data && data.version) || '0').split('.').map(Number); return v[0] > 0 || (v[1] || 0) >= 16; })();
 /** When an Excused given at this moment ends: 1 hour 30 minutes later, or at 10 PM if that comes first. */
 const excuseEnds = (at) => { const t = new Date(at).getTime(); return Math.max(t, Math.min(t + ((data.rules && data.rules.excuseMinutes) || 90) * 60000, Date.parse(ymd(t) + 'T22:00:00+08:00'))); };
@@ -4597,7 +4597,7 @@ function guide() {
     <p><b>Time in / out</b>: scan a card with the USB QR scanner (it works even when the box isn't clicked) or type an ID or name.
     The first entry of the day is a Time in; the next asks before a Time out. Spare IDs ask who is using them. <b>+ Walk-in (Spare ID)</b>: walk-ins always get a Spare ID card; pick the card, then the person or a new walk-in, who
     signs up someone without a card (with the consent ticks) and times them in.</p>
-    ${oneOut() ? '<p><b>One time in and one time out a day.</b> The earliest arrival is the time in, and a time out is final. Someone who must leave for a while first talks to the Incident Commander: open their card and press <b>Excused…</b>. They can be away for up to 1 hour 30 minutes, not past 10 PM, and can’t be deployed. Only this laptop puts them back on duty. If they don’t come back, their hours end when they were excused. A time out made by mistake: open their card and press the button to put it right.</p>' : `<p><b>Back on duty</b>: someone who already timed out can return, as often as needed. Scan their card, or open their card on screen and press
+    ${oneOut() ? '<p><b>One time in and one time out a day.</b> The earliest arrival is the time in, and a time out is final. Someone who must leave for a while first talks to the Incident Commander: open their card and press <b>Excuse for a while…</b>. They can be away for up to 1 hour 30 minutes, not past 10 PM, and can’t be deployed. Only this laptop puts them back on duty. If they don’t come back, their hours end when they were excused. A time out made by mistake: open their card and press <b>Timed out by mistake…</b>.</p>' : `<p><b>Back on duty</b>: someone who already timed out can return, as often as needed. Scan their card, or open their card on screen and press
     <b>Back on duty…</b>, then choose: <b>Back on duty</b> (they left and came back; the time away is not counted) or <b>Timed out by mistake</b>
     (no time is lost). They return At Base; after a mistake they go back to their post unless someone took their role. <b>A phone has not sent its scan yet?</b> Don't wait: open the person's card and press
     <b>Time in and deploy…</b>. When the phone's scan arrives, the tracker puts everything in order by the time it was made and counts it once.</p>`}
