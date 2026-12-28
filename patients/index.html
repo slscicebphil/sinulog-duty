@@ -13,7 +13,7 @@
 </script>
 <link rel="icon" href="../scanner/icon-192.png">
 <!--
-  Patient records, a module of Sinulog Duty v0.9.2. Made by tools/build.js from patient app 0.6. Change tools/patients.js, not this file.
+  Patient records, a module of Sinulog Duty v0.9.3. Made by tools/build.js from patient app 0.6. Change tools/patients.js, not this file.
   Nothing about a patient is kept on the device: it is on the screen only while the page is open.
 -->
 <style>
@@ -241,7 +241,7 @@ function starter() {
       { id: 'glu', label: 'Blood sugar', unit: 'mg/dL', type: 'number', odd: [20, 600] }, { id: 'pain', label: 'Pain', unit: 'out of 10', type: 'number', odd: [0, 10] },
       { id: 'avpu', label: 'Alertness', unit: '', type: 'choice', hint: 'alert, or responds only to', options: AVPU_() }],
     marks: MARKS_(),
-    ages: [['Under 1 year', 0, 1], ['1 to 4 years', 1, 5], ['5 to 11 years', 5, 12], ['12 to 17 years', 12, 18], ['18 to 59 years', 18, 60], ['60 years or older', 60, 121]].map(a => o_(a[0], { from: a[1], to: a[2] })),
+    ages: [['Under 1 year', 0, 1], ['1 to 4 years', 1, 5], ['5 to 11 years', 5, 12], ['12 to 17 years', 12, 18], ['18 to 24 years', 18, 25], ['25 to 34 years', 25, 35], ['35 to 44 years', 35, 45], ['45 to 54 years', 45, 55], ['55 to 64 years', 55, 65], ['65 years or older', 65, 121]].map(a => o_(a[0], { from: a[1], to: a[2] })),
     endings: os_(['Returned to the event', { kind: 'event' }], ['Went home', { kind: 'home' }], ['Taken to hospital', { kind: 'hospital' }], ['Refused care', { kind: 'refused' }], ['Left before care was finished', { kind: 'left' }], ['Died', { kind: 'died' }]),
     // A person chooses the recheck time; never the app. Common emergency medical technician training rule.
     recheck: os_(['Stable', { min: 15 }], ['Unstable', { min: 5 }]), recheckStart: 15,
@@ -1111,6 +1111,7 @@ function openSheet(o) {
   if (back) o.dirty = true;
   if (back) Object.keys(d.v).forEach(n => { const els = $('modal').querySelectorAll('[name="' + CSS.escape(n) + '"]'); els.forEach(e => { if (e.type === 'radio' || e.type === 'checkbox') e.checked = String(d.v[n]).split('\n').includes(e.value); else if (e.type === 'hidden' && e.closest('[data-tm]')) { if (d.v[n]) e.closest('[data-tm]').innerHTML = timeInner(n, e.dataset.label, d.v[n] === 'bad' ? String(Date.now()) : d.v[n]); } else e.value = d.v[n]; }); });
   if (o.after) o.after();
+  ageShow();
   $('st').focus();
 }
 function closeSheet(keep) { if (!sheet) return; if (!keep && sheet.key) Storage_.set('draft', null); const l = sheet.last; sheet = null; $('modal').classList.add('hidden'); $('modal').innerHTML = ''; document.body.style.overflow = ''; if (l && l.isConnected) l.focus(); }
@@ -1231,7 +1232,9 @@ function drawTrend(p) {
 }
 
 // ---------- New patient ----------
-const ageFields = (v) => { const g = optOf(SET.ages, v) ? v : '', m = g ? null : /^(\d+) (year|month)/.exec(v || ''); return '<div class="g2">' + inp('ageN', esc(fld('age').label), m && !g ? m[1] : '', { num: true }) + '<div>' + lab('ageU', 'Counted in') + seg('ageU', [['years', 'Years'], ['months', 'Months']], m && m[2] === 'month' ? 'months' : 'years') + '</div><div class="all">' + sel('ageG', 'Age not known? Choose what it looks like', [['', 'Age is known']].concat(live(SET.ages, g).map(x => [x.id, x.label])), g) + '</div></div>'; };
+const ageFields = (v) => { const g = optOf(SET.ages, v) ? v : '', m = g ? null : /^(\d+) (year|month)/.exec(v || ''); return '<div class="g2"><div class="all">' + sel('ageG', esc(fld('age').label), [['', 'Age is known: type it below']].concat(live(SET.ages, g).map(x => [x.id, 'Not known, looks like: ' + x.label])), g) + '</div><div data-known>' + inp('ageN', 'Type the age', m && !g ? m[1] : '', { num: true }) + '</div><div data-known>' + lab('ageU', 'Counted in') + seg('ageU', [['years', 'Years'], ['months', 'Months']], m && m[2] === 'month' ? 'months' : 'years') + '</div></div>'; };
+/** The box for the age shows only while the age is known. */
+function ageShow() { const g = $('modal').querySelector('[name=ageG]'); if (g) $('modal').querySelectorAll('[data-known]').forEach(e => e.classList.toggle('hidden', !!g.value)); }
 /** Age from the form, '' when empty, null when it can't be right. */
 function readAge(v) { if (v.ageG) return v.ageG; if (!v.ageN) return ''; const n = +v.ageN; if (!Number.isInteger(n) || n < 0 || n > (v.ageU === 'months' ? 36 : 120)) return null; return n + (v.ageU === 'months' ? ' month' : ' year') + (n === 1 ? '' : 's'); }
 let skip = {};                                                   // look-alikes already answered in this form
@@ -1682,7 +1685,7 @@ document.addEventListener('change', (e) => { const t = e.target; if (t.id === 'p
 const Scribe_ = (() => {
   const CHECK = 20000, STALE = 10 * MIN; let okAt = 0, asking = null, stale = false, said = '', C = null, cN = 0, timer = 0;
   /** The connection (scribe.js). A failed start is tried again under another name, because a browser remembers a failed file. */
-  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.9.2' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
+  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.9.3' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
   /** Takes the tracker's answer: who, which station now, and today's patients there. */
   async function take(d) {
     const was = me && me.station; setReal(d.real); useContext({ places: d.places, days: [[d.day, d.dayName || 'Duty day']], volunteers: [[d.who.id, d.who.name, 'Scribe']] });
@@ -1815,7 +1818,7 @@ const ACT = Object.assign({}, REPORT_ACT, SETUP_ACT, PAPER_ACT, PAPERS_ACT, Scri
 const FORMS = { tally: () => { tab = 'totals'; draw(); tallyForm(); }, new: newForm, vitals: vitalsForm, care: careForm, end: endForm, sec: secForm, back: () => ACT.cameBack() };
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && ACT[b.dataset.act] && !busy) { e.preventDefault(); const r = ACT[b.dataset.act](b); if (r && r.then) { busy = true; r.finally(() => { busy = false; }); } } });
 document.addEventListener('submit', (e) => { e.preventDefault(); submit(false); });
-document.addEventListener('input', (e) => { const x = e.target; if (x.id === 'q') { filt.q = x.value; return drawList(); } if (x.dataset.tp) tmRead(x.closest('[data-tm]')); if (x.dataset.ck) Scribe_.ckRead(x.closest('.lt')); if (sheet) { sheet.dirty = true; if (x.name === 'type') ftype(); if (x.name === 'group') sheet.groupSet = true; if (x.name === 'complaint') suggest(); if (sheet.pid || sheet.key === 'new') showIfs(sheet.pid ? db.out[db.find(sheet.pid)] : null); keepDraft(); if (sheet.key === 'new') { clearTimeout(lookAlike.t); lookAlike.t = setTimeout(lookAlike, 250); } endHosp(); } });
+document.addEventListener('input', (e) => { const x = e.target; if (x.id === 'q') { filt.q = x.value; return drawList(); } if (x.dataset.tp) tmRead(x.closest('[data-tm]')); if (x.dataset.ck) Scribe_.ckRead(x.closest('.lt')); if (x.name === 'ageG') ageShow(); if (sheet) { sheet.dirty = true; if (x.name === 'type') ftype(); if (x.name === 'group') sheet.groupSet = true; if (x.name === 'complaint') suggest(); if (sheet.pid || sheet.key === 'new') showIfs(sheet.pid ? db.out[db.find(sheet.pid)] : null); keepDraft(); if (sheet.key === 'new') { clearTimeout(lookAlike.t); lookAlike.t = setTimeout(lookAlike, 250); } endHosp(); } });
 document.addEventListener('change', (e) => { const x = e.target; if (x.dataset.clk || x.name === 'carr' || x.name === 'cendt') { const t = readClock(x.value, '2027-01-07'); if (t) { x.value = clock(t); keepDraft(); } } if (x.id === 'fs') { filt.station = x.value; drawList(); } if (x.id === 'fo') { filt.status = x.value; drawList(); } if (x.id === 'td') { tday = x.value; drawTotals(); } if (x.dataset.ch && CHANGE[x.dataset.ch]) CHANGE[x.dataset.ch](x); });
 document.addEventListener('keydown', (e) => {
   if (!sheet) return; if (e.key === 'Escape' && me) { e.preventDefault(); ACT.close(); }
