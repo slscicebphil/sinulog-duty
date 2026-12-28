@@ -96,3 +96,4 @@ The switch is `logistics` in `settings/main`: `{ on }`. Missing = OFF. While OFF
 - **Small safety steps** are in `tools/care.js`: Time in? after a name from the search; Incident Commander is never a walk-in, always asked, never the first choice.
 - **Logistics:** nothing is sent to an Inactive place. Things that are there can come back.
 - Check: `python3 checks/care.py`.
+- **0.9.1 and 0.9.2, 29 December:** categories in Deploy here and Add people (`tools/care.js`); the Scribe's time as three lists, set to the present time (`tools/patients.js`).
