@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.9. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.9.1. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -78,7 +78,7 @@
   .chip.on { background:var(--slate); color:#fff; border-color:var(--slate); }
   .row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 4px; border-bottom:1px solid var(--line); cursor:pointer; }
   .row:hover { background:var(--band); }
-  .row .nm { overflow-wrap:anywhere; }
+  .row .nm { overflow-wrap:anywhere; } .pick .cat { display:block; font-size:13px; color:#475569; }
   .row small { color:var(--muted); text-align:right; }
   .tag { font-size:10px; padding:1px 6px; border-radius:4px; margin-left:4px; white-space:nowrap; }
   .practice { display:inline-block; font-size:11px; font-weight:700; padding:1px 7px; border-radius:4px; margin-left:6px; background:#f78c1e; color:#1b1b1b; white-space:nowrap; }
@@ -470,7 +470,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.9';
+const APP_VERSION = 'Duty 0.9.1';
 const TEST = false;
 const TV = /[?&]tv\b/.test(location.search);
 const PREFIX = 'duty.dash.';
@@ -2844,8 +2844,8 @@ function deployHere(code) {
   const base = live().filter(q => q.state === BASE_STATE).sort((a, b) => (person(a.id).name || '').localeCompare(person(b.id).name || ''));
   if (!base.length) { toast('Nobody is At Base and deployable.'); return; }
   openSheet(`<h2>Deploy to ${esc(pl.name)}</h2>
-    <input id="dh-q" placeholder="Filter by name or ID" autocomplete="off">
-    <div class="pick" id="dh-list">${base.map(q => { const p = person(q.id); return `<div class="row" data-id="${esc(q.id)}"><label style="display:flex;gap:8px;align-items:center;margin:0;flex:1;cursor:pointer"><input type="checkbox" style="width:auto"><span class="nm">${esc(p.name)} <small class="muted">${esc(p.category || '')}</small></span></label>${roleSelect(code, 'Member')}</div>`; }).join('')}</div>
+    <input id="dh-q" placeholder="Filter by name, ID or category" autocomplete="off">
+    <div class="pick" id="dh-list">${base.map(q => { const p = person(q.id); return `<div class="row" data-id="${esc(q.id)}"><label style="display:flex;gap:8px;align-items:center;margin:0;flex:1;cursor:pointer"><input type="checkbox" style="width:auto"><span class="nm">${esc(p.name)}<span class="cat">${esc(p.category || 'No category')}</span></span></label>${roleSelect(code, 'Member')}</div>`; }).join('')}</div>
     <p class="muted" style="font-size:12px" id="dh-n">0 ticked.</p>
     <div class="actions"><button class="dark" id="dh-go">Deploy</button><button id="dh-x">Cancel</button></div>`);
   const rows = () => [...$('dh-list').querySelectorAll('[data-id]')];
@@ -2970,11 +2970,11 @@ function addToTeam(team) {
     .sort((a, b) => (person(a.id).name || '').localeCompare(person(b.id).name || ''));
   if (!base.length) { toast('Nobody is At Base.'); return; }
   const roles = placeRoles(places()[t.place]);
-  openSheet(`<h2>Add to ${esc(t.label)}</h2><input id="at-q" placeholder="Filter by name or ID" autocomplete="off">
-    <div class="pick" id="at-list">${base.map(q => `<div class="row" data-id="${esc(q.id)}"><span class="nm">${esc(person(q.id).name)}${q.state === 'Deployed' ? ' <small class="muted">(Support there)</small>' : ''}</span><select>${roles.map(r => `<option${r === 'Member' ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select><button>Add</button></div>`).join('')}</div>
+  openSheet(`<h2>Add to ${esc(t.label)}</h2><input id="at-q" placeholder="Filter by name, ID or category" autocomplete="off">
+    <div class="pick" id="at-list">${base.map(q => `<div class="row" data-id="${esc(q.id)}"><span class="nm">${esc(person(q.id).name)}${q.state === 'Deployed' ? ' <small class="muted">(Support there)</small>' : ''}<span class="cat">${esc(person(q.id).category || 'No category')}</span></span><select>${roles.map(r => `<option${r === 'Member' ? ' selected' : ''}>${esc(r)}</option>`).join('')}</select><button>Add</button></div>`).join('')}</div>
     <div class="actions"><button class="dark" id="at-x">Done</button></div>`);
   $('at-x').onclick = closeSheet;
-  $('at-q').oninput = () => { const v = $('at-q').value.trim().toLowerCase(); $('at-list').querySelectorAll('[data-id]').forEach(r => r.classList.toggle('hidden', !!v && !r.textContent.toLowerCase().includes(v))); };
+  $('at-q').oninput = () => { const v = $('at-q').value.trim().toLowerCase(); $('at-list').querySelectorAll('[data-id]').forEach(r => r.classList.toggle('hidden', !!v && !(r.querySelector('.nm').textContent + ' ' + r.dataset.id).toLowerCase().includes(v))); };
   $('at-list').querySelectorAll('[data-id]').forEach(r => r.querySelector('button').onclick = () => {
     const role = r.querySelector('select').value, ti = teamInfo(t);
     const other = leadKind(role) && ti.mem.find(q => ti.roleIn(q) === role);
