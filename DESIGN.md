@@ -1,4 +1,4 @@
-# Sinulog Duty: design contract (v0.4, 28 Dec 2026)
+# Sinulog Duty: design contract (v0.6, 28 Dec 2026)
 
 The Firebase version for real duty. A separate copy of Tester v1.8 with its own Firebase project, storage names and addresses. Plain English everywhere the user sees; every button and pop-up in English; NO browser-native dialogs (alert/confirm/prompt). Never put names, emails of people, spreadsheet IDs, passwords or keys in these files: the repository will be public. "Tester" must not appear in anything a user sees; call it "Sinulog Duty". Lists are one item per line, never separated by commas.
 
@@ -8,12 +8,12 @@ Firebase settings live in `lib/config.js` (`export const FIREBASE = {...}`; empt
 | Path | Holds | Read | Write |
 | --- | --- | --- | --- |
 | `officers/<email, lower case>` | `{ name, active, manage, approve (waivers), give (the one-day pass), vid (their own ID), at, by }`. Nobody changes their own rights | active officers; anyone signed in may `get` their OWN doc, also when `active` is false or the doc is missing | managers |
-| `roster/main` | `{ ids:[], clean:[], days:[], dutyYear, noticeVersion, usableSpares, at, by }`, see People | officers | managers |
-| `settings/main` | `{ mainIc, epoch, collect, live, liveAt, sheet, lastBackup }` | officers | managers |
-| `events/<id>` | scans and actions, `{ kind, day, at, by, device, srv, seq, ... }` | officers | officers create (`by` = own email in lower case, `srv` = request.time). Same id sent again: allowed only when nothing but `srv`, `seq`, `sent`, `by` differs, with `by` = the sender's own email and `srv` = request.time (another officer may be signed in when the phone tries again). Managers may create with any `by`/`srv` (restore). Delete: managers, only while `settings/main.live` is not true |
+| `roster/main` | `{ ids:[], clean:[], days:[], dutyDates:[], oldDays:[], daysOff:[], dutyYear, noticeVersion, usableSpares, at, by }`, see People and Practice | officers | managers; never deleted; a duty day can only go when `daysOff` names it or `oldDays` keeps it |
+| `settings/main` | `{ mainIc, epoch, collect, sheet, lastBackup, timeRule, usableSpares }` (`live` and `liveAt` are from before 0.6 and not used) | officers | managers |
+| `events/<id>` | scans and actions, `{ kind, day, at, by, device, srv, seq, ... }` | officers | officers create (`by` = own email in lower case, `srv` = request.time). Same id sent again: allowed only when nothing but `srv`, `seq`, `sent`, `by` differs, with `by` = the sender's own email and `srv` = request.time (another officer may be signed in when the phone tries again). Managers may create with any `by`/`srv` (restore). Delete: managers, only practice records |
 | `days/<date>` | saved picture of a day, can be made again | officers | officers |
-| `field/<id>`, `notes/<id>`, `stats/<id>` | modules, notifications, speed numbers | officers | officers create and update; delete: managers while not live |
-| `views/<id>` | who looked at medical details `{ vid, at, by, device, srv }` | managers | officers create with own `by` and `srv` = request.time. Same id sent again: as events, but only `srv`, `by` may differ. Otherwise never edited. Managers may create with any `by`/`srv` (restore). Delete as events |
+| `field/<id>`, `notes/<id>`, `stats/<id>` | modules, notifications, speed numbers | officers | officers create and update; delete: managers, practice days only, never `stats` |
+| `views/<id>` | who looked at medical details `{ vid, at, by, device, srv }` | managers | officers create with own `by` and `srv` = request.time. Same id sent again: as events, but only `srv`, `by` may differ. Otherwise never edited. Managers may create with any `by`/`srv` (restore). Never deleted |
 | `mods/switch` | module switches | officers | managers |
 Everything else: refused. "Officer" = signed in, email verified, `officers/<email>` exists with `active == true`. "Manager" = officer with `manage == true`, or the OWNER email written in the rules (placeholder `OWNER_EMAIL`; in tests `owner@example.com`), so the first person can get in. The owner counts as officer and manager even with no officers doc.
 
@@ -48,3 +48,12 @@ IDs accepted: `@2027-SLV001`, `@2027-SLVD001`, `@2027-SLV*001` (any 4-digit year
 
 ## `lib/people.js` (pure, no Firebase): `readTabs({ ids, clean, days, officers, settings })` where each is a grid (array of rows, first row headers) -> `{ people, officers, report }`
 ## `lib/backup.js`: `makeBackup(B, F, { from, to } | null, onProgress) -> object`, `checkBackup(obj) -> { ok, text, counts }`, `restoreBackup(B, F, obj, { people, officers }, onProgress) -> { added, already }`
+
+**One time out a day (0.5).** `tools/excused.js` holds the whole feature: the scan actions `Excused` and `Returned`, `dayLine_` (one time in, one time out), and the pages' sheets. The switch is `timeRule` in `settings/main`: empty = one time out a day, `free` = people come and go. To remove it: set `free`, or delete the file and its three calls in `tools/build.js`, then build.
+
+## Practice or real, by date (0.6)
+`lib/practice.js`. A record is real when its day is in `dutyDates` (the active days of the Duty Days tab, without days named TEST) or in `oldDays` (duty days of earlier years). Nothing is written on the record itself, so a date that is added later makes that day real.
+- `dutyDates`, `oldDays`, `daysOff` are saved with the people list. The access rules read them. No list or an empty list: nothing can be deleted.
+- Walk-ins, updates, links and pins have `day: 'setup'`. Their day is when they were made (`on`) and when they arrived (`srv`): both must be practice before they can go.
+- Clearing keeps a practice walk-in or link when the person or the card has a record on a duty day, and compares the duty days with and without the rest before it deletes. Pins, places and Base roles go only with a tick, and only before the first duty day.
+- Practice never goes into the hours, the daily report or the file for the tracker.

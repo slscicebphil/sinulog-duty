@@ -46,11 +46,19 @@ service cloud.firestore {
     }
     // Nobody changes their own rights. (A new record under your own email: only the owner, who gets in first.)
     function notMyRights(email) { return email != me() || !new().diff(old()).affectedKeys().hasAny(['active', 'manage', 'give', 'approve']); }
-    // While the app is used for real duty, nothing can be deleted. No settings yet = not live.
-    function notLive() {
-      return !exists(/databases/$(database)/documents/settings/main)
-        || get(/databases/$(database)/documents/settings/main).data.get('live', false) != true;
-    }
+
+    // ---------- Practice or real: only practice can ever be deleted ----------
+    // dutyDates: the duty days of the list that is loaded, in order. oldDays: the duty days of earlier years. No list, or an empty one = nothing can be deleted.
+    function list() { return get(/databases/$(database)/documents/roster/main).data; }
+    function practiceDay(d) { return list().dutyDates.size() > 0 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && !(d in list().dutyDates) && !(d in list().get('oldDays', [])); }
+    // A time as its date in the Philippines, for example 2027-01-07.
+    function two(n) { return n < 10 ? '0' + string(n) : string(n); }
+    function dayText(t) { return string(t.year()) + '-' + two(t.month()) + '-' + two(t.day()); }
+    function dayOf(time) { return dayText(time + duration.value(8, 'h')); }
+    // A walk-in, a Spare ID link, a pin...: it has no day of its own, so the day it was made and the day it arrived count. Pins, places and Base roles only before the first duty day.
+    function practiceSetup() { return old().day == 'setup' && practiceDay(dayOf(old().srv)) && practiceDay(old().get('on', dayOf(old().srv))) && (old().kind != 'op' || dayOf(request.time) < list().dutyDates[0]); }
+    // Dates that would stop being duty days must be named in daysOff, or go to oldDays. So no page can drop a duty day without knowing it.
+    function goodDays() { return new().dutyDates is list && (resource == null || old().get('dutyDates', []).toSet().union(old().get('oldDays', []).toSet()).difference(new().dutyDates.toSet().union(new().get('oldDays', []).toSet())).hasOnly(new().get('daysOff', []))); }
 
     // ---------- The officer list ----------
     match /officers/{email} {
@@ -62,7 +70,7 @@ service cloud.firestore {
     }
 
     // ---------- One record each: people, settings, module switches ----------
-    match /roster/main { allow get: if staff(); allow write: if manager(); }
+    match /roster/main { allow get: if staff(); allow create, update: if manager() && goodDays(); }                 // never deleted: it says which days are real
     match /settings/main { allow get: if staff(); allow write: if manager(); }
     match /mods/switch { allow get: if staff(); allow write: if manager(); }
 
@@ -73,7 +81,6 @@ service cloud.firestore {
       allow get: if officer();
       allow create: if officer();
       allow update: if manager() || (officer() && new().people.keys().hasAll(old().people.keys()));      // details can be added and changed, nobody can be dropped
-      allow delete: if manager() && notLive();
     }
 
     // ---------- The one-day pass ----------
@@ -85,40 +92,37 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/passlog/$(new().passId)).data.email == new().email)
         || (resource != null && (officer() || old().email == me()) && verified() && old().ended == false && new().ended == true && new().endedBy == me() && new().endedAt == request.time
           && new().diff(old()).affectedKeys().hasOnly(['ended', 'endedAt', 'endedBy', 'why']));
-      allow delete: if manager() && notLive();
     }
     match /pass/ic { allow get: if officer(); allow write: if officer() && new().by == me() && new().at == request.time; }
-    // Who had the laptop, and when. Added to, never erased while live.
+    // Who had the laptop, and when. Added to, never erased.
     match /passlog/{id} {
       allow read: if officer();
       allow create: if (giver() && new().by == me() && new().given == request.time) || manager();
       allow update: if (officer() || (verified() && old().email == me())) && new().endedBy == me() && new().diff(old()).affectedKeys().hasOnly(['endedAt', 'endedBy', 'why']);
-      allow delete: if manager() && notLive();
     }
 
-    // ---------- Scans and actions: added, never changed ----------
+    // ---------- Scans and actions: added, never changed. Practice ones can be deleted, never those of a duty day ----------
     match /events/{id} {
       allow read: if staff();
       allow create: if noHealth() && ((honest() && (officer() || (pass() && passMay()))) || manager());     // a manager may put back a backup, with the original names and times
       allow update: if sentAgain(['srv', 'seq', 'sent', 'by', 'made']) && staff();
-      allow delete: if manager() && notLive();
+      allow delete: if manager() && (practiceSetup() || practiceDay(old().day));
     }
 
-    // ---------- Who looked at medical details: only managers can read it ----------
+    // ---------- Who looked at medical details: only managers can read it. Never erased ----------
     match /views/{id} {
       allow read: if manager();
       allow create: if (honest() && officer()) || manager();
       allow update: if sentAgain(['srv', 'by']) && officer();
-      allow delete: if manager() && notLive();
     }
 
     // ---------- The saved picture of a day: can always be made again from the events ----------
     match /days/{day} { allow read: if staff(); allow write: if officer() || (pass() && day == passNow().day); }
 
     // ---------- Modules, notifications, speed numbers ----------
-    match /field/{id} { allow read, create, update: if staff(); allow delete: if manager() && notLive(); }
-    match /notes/{id} { allow read, create, update: if staff(); allow delete: if manager() && notLive(); }
-    match /stats/{id} { allow read, create, update: if staff(); allow delete: if manager() && notLive(); }
+    match /field/{id} { allow read, create, update: if staff(); allow delete: if manager() && practiceDay(old().day); }
+    match /notes/{id} { allow read, create, update: if staff(); allow delete: if manager() && practiceDay(old().day); }
+    match /stats/{id} { allow read, create, update: if staff(); }
 
     // Anything not named above is refused.
   }

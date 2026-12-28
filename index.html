@@ -15,6 +15,7 @@
   The tracker spreadsheet is only ever read, and only when a maintainer presses "Load people from the tracker". Its link is kept in Firebase.
   Never put a password, a key, a spreadsheet link or anyone's name or email in this file.
 
+  v0.6   28 Dec 2026 Practice or real, by the duty days (lib/practice.js). Takes the place of Start real duty and the test stage.
   v0.5   28 Dec 2026 One time in and one time out a day, and the Base role Excused (tools/excused.js). Can be switched off: Time rule.
   v0.4.5 28 Dec 2026 Phones with no news: the Time out? question also offers back on duty.
   v0.4.4 28 Dec 2026 Phones: a time out with no time in is asked about, and can be put right at once.
@@ -142,12 +143,12 @@
 
   <details class="card" id="cHours"><summary><h2>Hours</h2><span class="muted">Who was on duty and for how long</span></summary>
     <div class="row"><label for="d1">From</label><input type="date" id="d1"><label for="d2">to</label><input type="date" id="d2"><button id="hours" class="main">Show hours</button></div>
-    <p class="muted">31 days at most. The whole Tour of Duty reads many records, so do that only once or twice, after the last day.</p>
+    <p class="muted">Practice days are left out. 31 days at most. The whole Tour of Duty reads many records, so do that only once or twice, after the last day.</p>
     <div id="s6" class="st" role="status"></div>
     <div class="wrap"><table id="ht" hidden></table></div>
     <div class="row"><button id="csv" hidden>Save as spreadsheet file</button></div>
     <h3>Send the hours to the tracker</h3>
-    <p>This saves a file with the scans, walk-ins, changes, Spare ID cards and corrections of the days chosen above. In the tracker, open Tracker &gt; Bring in records from Sinulog Duty and choose the file. Then the Summary and the certificates are right. The same file twice does no harm. It works only while real duty is on, so test scans can’t get in.</p>
+    <p>This saves a file with the scans, walk-ins, changes, Spare ID cards and corrections of the days chosen above. In the tracker, open Tracker &gt; Bring in records from Sinulog Duty and choose the file. Then the Summary and the certificates are right. The same file twice does no harm. Only duty days go in the file, never practice.</p>
     <div class="row"><button id="hand">Save a file for the tracker</button></div>
     <div id="s13" class="st" role="status"></div>
     <details><summary>Compare with the tracker’s Duty Matrix</summary>
@@ -183,18 +184,14 @@
     <div id="modlist"></div>
   </details>
 
-  <details class="card" id="cStage"><summary><h2>Clean-up and real duty</h2><span class="muted" id="hStage"></span></summary>
-    <div id="test">
-      <p>Test records can be cleared until real duty starts.</p>
-      <div class="row"><button id="clr" class="danger">Clear today’s scans…</button><button id="clrs" class="danger">Clear walk-ins, pins and places…</button></div>
-      <div id="sure" class="box red" hidden><p id="suret"></p><div class="row"><button id="yes" class="danger">Yes, clear</button><button id="no">Cancel</button></div></div>
-      <h3>Start real duty</h3>
-      <p>Do this once, after the last test and before the first real scan. From then on, nobody can delete records, not even a maintainer, unless a maintainer goes back to the test stage first.</p>
-      <button id="go">Start real duty…</button>
-    </div>
-    <div id="real"><p>Real duty is on. Nobody can delete records.</p><button id="back">Go back to the test stage…</button></div>
-    <div id="sw" class="box red" hidden><p id="swt"></p><label class="over" for="swi" id="swl"></label>
-      <div class="row"><input id="swi" class="typed" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="swy" class="main" disabled></button><button id="swn">Cancel</button></div></div>
+  <details class="card" id="cStage"><summary><h2>Practice records</h2><span class="muted" id="hStage"></span></summary>
+    <p>Records on a duty day are real. Records on any other day are practice: they never count for hours, certificates or the daily report. The duty days come from the tracker, with the people.</p>
+    <details><summary>Duty days</summary><ul id="dlist"></ul></details>
+    <p>Clearing the practice records only tidies up. First check that every phone says <b>Everything is sent</b>. Records of duty days can’t be deleted by anyone.</p>
+    <div class="row"><button id="clr" class="main">See the practice records</button></div>
+    <div id="sure" class="box" hidden><h2>Clear these practice records?</h2><div id="suret"></div>
+      <label class="tick" id="lay" hidden><input type="checkbox" id="layt"><span id="layn"></span></label>
+      <div class="row"><button id="yes" class="danger">Clear the practice records</button><button id="no">Cancel</button></div></div>
     <div id="s10" class="st" role="status"></div>
   </details>
   </div>
@@ -206,6 +203,7 @@ import * as B from './lib/bridge.js';
 import { summary, together, TASKS, COUNTS } from './lib/stats.js';
 import { readTabs, parseCsv, whichTab, compare, TAB_NAMES } from './lib/people.js';
 import { makeFile } from './lib/handback.js';
+import { listDays, realDays, listWarning, daysGone } from './lib/practice.js';
 import { makeBackup, checkBackup, restoreBackup } from './lib/backup.js';
 import * as F from './lib/fb/firebase-firestore.js';
 
@@ -270,10 +268,10 @@ function paint() {
   const old = !b ? 'No backup has been made yet.' : scanDay && (B.ymd(b) < scanDay || (scanDay < today && b < lastScan)) ? 'The last backup is older than the scans of ' + dayName(scanDay) + '.' : '';
   $('hBack').textContent = b ? 'Last backup: ' + when(b) : 'Never made'; $('hBack').classList.toggle('red', !!old);
   $('remind').textContent = old ? old + ' Open Backup below and press Save a backup.' : '';
-  // Test stage or real duty
-  const live = settings.live === true;
-  say('stage', live ? 'Real duty is on' + (settings.liveAt ? ' since ' + when(millis(settings.liveAt)) : '') + '. Records can’t be deleted.' : 'Test stage: records can still be cleared.', live ? 'ok' : 'warn');
-  $('hStage').textContent = live ? 'Real duty is on' : 'Test stage'; $('test').hidden = live; $('real').hidden = !live; showUse();
+  // Practice or real
+  const now = Date.now(), days = listDays(people), warn = listWarning(people, now), n1 = days.indexOf(today), nextDay = days.find((d) => d > today);
+  say('stage', n1 >= 0 ? 'Today is duty day ' + (n1 + 1) + ' of ' + days.length + '. Today’s records are real.' : 'Today is a practice day. Today’s records don’t count.' + (nextDay ? ' Next duty day: ' + dayName(nextDay) + '.' : '') + (warn ? '\n' + warn : ''), n1 >= 0 ? 'ok' : warn ? 'bad' : 'warn');
+  $('hStage').textContent = n1 >= 0 ? 'Today is a duty day' : 'Today is a practice day'; $('dlist').replaceChildren(...((people && people.days) || []).map((d) => el('li', dayName(d.Date) + (d.Name ? ' · ' + d.Name : '') + (days.includes(d.Date) ? '' : ' (practice)')))); showUse();
 }
 
 // ---------- People: load, look, save ----------
@@ -335,7 +333,8 @@ function officerChanges(list) {
 }
 async function preview(tabs, link) {
   say('s2', 'Checking…');
-  const r = readTabs(tabs), rep = r.report, fixed = B.withFixes(r.people, fixes), c = compare(people, fixed); let scans = null;
+  const r = readTabs(tabs), rep = r.report, fixed = B.withFixes(r.people, fixes), c = compare(people, fixed), taken = daysGone(people, r.people); let scans = null, held = null;
+  if (taken.off.length) held = await B.countDays(taken.off).catch(() => null);
   if (!r.people.noticeVersion && people) r.people.noticeVersion = people.noticeVersion || '';
   if (!r.people.usableSpares && people) r.people.usableSpares = people.usableSpares || '';
   if (people && c.removed.length) scans = await B.liveDay().then((d) => d.scans, () => null);
@@ -353,13 +352,17 @@ async function preview(tabs, link) {
   wrap.push(el('h3', 'What changes'));
   if (!people) wrap.push(el('p', 'This is the first list. ' + count(c.added.length, 'ID is', 'IDs are') + ' added.'));
   else if (!c.any) wrap.push(el('p', 'Nothing. The list is the same as the one in the app.'));
-  else [['New', c.added, person], ['Removed', c.removed, person], ['Clearance changed', c.clearance, (p) => person(p) + ': ' + p.from + ' → ' + p.to], ['Name changed', c.renamed, (p) => p.id + ': ' + p.from + ' → ' + p.name], ['Other details changed', c.details, person], ['Duty days added', c.daysAdded, dayName], ['Duty days removed', c.daysRemoved, dayName]]
+  else [['New', c.added, person], ['Removed', c.removed, person], ['Clearance changed', c.clearance, (p) => person(p) + ': ' + p.from + ' → ' + p.to], ['Name changed', c.renamed, (p) => p.id + ': ' + p.from + ' → ' + p.name], ['Other details changed', c.details, person], ['Duty days added', c.daysAdded, dayName], ['Duty days removed', c.daysRemoved.filter((d) => taken.off.includes(d)), dayName], ['Duty days of an earlier year, their records stay real', c.daysRemoved.filter((d) => taken.old.includes(d)), dayName]]
     .forEach(([t, l, f]) => { if (l.length) wrap.push(more(t + ' (' + l.length + ')', l.map(f))); });
   const total = persons().length, gone = c.removed.length, stops = [];
   if (lost.length) stops.push(count(lost.length, 'person who was', 'people who were') + ' scanned today will be removed:\n' + lost.map((p) => '• ' + person(p)).join('\n') + '\nTheir scans stay, but the app will no longer know who they are.');
   else if (gone && !scans) stops.push('Could not check today’s scans. Someone who is on duty now may be among those removed.');
   if (total && gone > total / 5) stops.push('This removes ' + gone + ' IDs. Is this the right spreadsheet?');
   if (settings.mainIc && c.removed.some((p) => p.id === settings.mainIc)) stops.push('The main Incident Commander is removed. Choose another one after saving.');
+
+  const risky = taken.off.filter((d) => !held || held[d]);                        // duty days with records, or not known
+  if (risky.length) stops.push('These dates would stop being duty days, and their records would become practice, which can be cleared:\n' + risky.map((d) => '• ' + dayName(d) + (held ? ': ' + count(held[d], 'record', 'records') : ': could not check for records')).join('\n') + '\nIf this is a mistake, press Cancel, put the dates back in the Duty Days tab, and load again.');
+  const listNote = listWarning(r.people, Date.now()); if (listNote) wrap.push(el('div', listNote, 'st warn'));
 
   // Officers
   const off = r.officers ? officerChanges(r.officers) : null; let use = null;
@@ -375,15 +378,17 @@ async function preview(tabs, link) {
   }
   let sure = null;
   if (stops.length) { stops.forEach((t) => wrap.push(el('div', t, 'st bad'))); const l = el('label', undefined, 'tick'); sure = el('input'); sure.type = 'checkbox'; sure.id = 'pvSure'; l.append(sure, el('span', 'I have checked this and still want to save')); wrap.push(l); }
+  let word = null; if (risky.length) { const l = el('label', 'Type REMOVE to take these duty days off the list', 'over'); word = el('input', undefined, 'typed'); word.id = l.htmlFor = 'pvWord'; word.autocomplete = 'off'; wrap.push(l, word); }
   const row = el('div', undefined, 'row'), yes = el('button', 'Save these people', 'main'), no = el('button', 'Cancel'); yes.id = 'pvYes'; no.id = 'pvNo'; row.append(yes, no); wrap.push(row);
-  if (sure) { yes.disabled = true; sure.onchange = () => { yes.disabled = !sure.checked; }; }
+  const ready = () => (!sure || sure.checked) && (!word || word.value.trim().toUpperCase() === 'REMOVE');
+  if (sure) { yes.disabled = true; sure.onchange = () => { yes.disabled = !ready(); }; if (word) word.oninput = sure.onchange; }
   if (use) { const name = () => { yes.textContent = use.checked ? 'Save these people and officers' : 'Save these people'; }; use.onchange = name; name(); }
   const mine = pending = {};
   no.onclick = () => { dropPreview(); say('s2', 'Cancelled. Nothing was changed.'); };
   yes.onclick = async () => {
     if (pending !== mine) return; yes.disabled = no.disabled = true; say('s2', 'Saving…');
     try {
-      await B.savePeople(r.people); let text = count(rep.people, 'person', 'people') + ' saved. Phones and dashboards get the new list by themselves.';
+      await B.savePeople(r.people, undefined, { off: taken.off }); let text = count(rep.people, 'person', 'people') + ' saved. Phones and dashboards get the new list by themselves.';
       if (link && link !== settings.sheet) await B.saveSettings({ sheet: link });
       if (use && use.checked) { await B.saveOfficers(off.writes); text += '\nOfficers updated: ' + off.writes.length + '.'; }
       dropPreview(); await fill().catch(() => {}); say('s2', text, 'ok');
@@ -469,6 +474,8 @@ act('hours', 's6', async () => {
   const days = []; for (let t = Date.parse(a + 'T12:00:00+08:00'); B.ymd(t) <= z && days.length < 32; t += 86400000) days.push(B.ymd(t));
   if (days.length > 31) throw new Error('Choose 31 days or fewer.');
   if (!people) throw new Error('Load the people first.');
+  const real = realDays(people), left = days.filter((d) => !real.includes(d)); days.splice(0, days.length, ...days.filter((d) => real.includes(d)));
+  if (!days.length) { shown = null; $('ht').hidden = $('csv').hidden = true; return say('s6', 'None of these dates is a duty day. Practice records have no hours.', 'warn'); }
   const all = {}, notes = {}; let n = 0;
   for (const d of days) { say('s6', 'Working out the hours: ' + dayName(d) + '…'); const r = await B.dayReport(d); n += r.events.filter((e) => e.kind === 'scan').length; Object.values(r.results).forEach((x) => { notes[x] = (notes[x] || 0) + 1; });
     Object.entries(r.times).forEach(([id, x]) => { const p = all[id] = all[id] || { name: x.name, days: 0, ms: 0, cells: {} }; p.days++; p.ms += x.ms;
@@ -476,7 +483,7 @@ act('hours', 's6', async () => {
   const rows = Object.entries(all).sort((x, y) => x[0] < y[0] ? -1 : 1).map(([id, p]) => [id, p.name, ...days.map((d) => p.cells[d] || ''), p.days, Math.round(p.ms / 360000) / 10]);
   shown = { days, rows, head: ['ID', 'Name', ...days, 'Days', 'Hours'] };
   table('ht', ['ID', 'Name', ...days.map(dayName), 'Days', 'Hours'], rows); $('csv').hidden = !rows.length;
-  say('s6', rows.length ? count(rows.length, 'person', 'people') + ', ' + count(n, 'scan', 'scans') + '.\n' + Object.entries(notes).sort().map(([k, v]) => '• ' + k + ': ' + v).join('\n') : 'No scans on these dates.', rows.length ? 'ok' : '');
+  say('s6', rows.length ? count(rows.length, 'person', 'people') + ', ' + count(n, 'scan', 'scans') + '.\n' + Object.entries(notes).sort().map(([k, v]) => '• ' + k + ': ' + v).join('\n') + (left.length ? '\n• Practice days left out: ' + left.length : '') : 'No scans on these duty days.', rows.length ? 'ok' : '');
 });
 $('csv').onclick = () => save('Sinulog Duty hours ' + shown.days[0] + (shown.days.length > 1 ? ' to ' + shown.days[shown.days.length - 1] : '') + '.csv', '\ufeff' + [shown.head, ...shown.rows].map((r) => r.map((x) => '"' + String(x).replace(/^[=+@-]/, "'$&").replace(/"/g, '""') + '"').join(',')).join('\r\n'), 'text/csv');
 act('hand', 's13', async () => {
@@ -548,23 +555,24 @@ $('pfile').onclick = () => save('Sinulog Duty performance ' + report.day + '.jso
 let modsOn = false;
 $('cMods').ontoggle = async () => { if (!$('cMods').open || modsOn) return; modsOn = true; try { (await import('./lib/modpanel.js')).panel($('modlist'), B, F); } catch (e) { modsOn = false; $('modlist').replaceChildren(el('div', B.why(e), 'st bad')); } };
 
-// ---------- Clean-up, real duty and back ----------
-let doClear = null, doSwitch = null;
-function closeAsks() { $('sure').hidden = $('sw').hidden = true; doClear = doSwitch = null; $('swi').value = ''; }
-const ask = (text, fn) => { closeAsks(); say('s10', ''); $('suret').textContent = text; $('sure').hidden = false; doClear = fn; };
-$('no').onclick = closeAsks;
-$('clr').onclick = () => ask('This removes today’s scans, deployments and station statuses for everyone. It can’t be undone. People and officers stay.', () => B.clearDay(B.ymd(Date.now())));
-$('clrs').onclick = () => ask('This removes all walk-ins, Spare ID links, saved pins, added places and added Base roles for everyone. It can’t be undone. People and officers stay.', () => B.clearDay('setup'));
-act('yes', 's10', async () => {
-  if (!doClear) return; const fn = doClear; settings = (await B.readSettings()) || {};      // another maintainer may have started real duty meanwhile
-  if (settings.live === true) { closeAsks(); paint(); throw new Error('Real duty has started, so nothing was cleared.'); }
-  const n = await fn(); closeAsks(); say('s10', count(n || 0, 'record', 'records') + ' removed.', 'ok');
+// ---------- Practice records ----------
+function closeAsks() { $('sure').hidden = true; $('layt').checked = false; }
+$('no').onclick = () => { closeAsks(); say('s10', 'Cancelled. Nothing was cleared.'); };
+act('clr', 's10', async () => {
+  closeAsks(); say('s10', 'Looking…'); const p = await B.practicePlan(), c = p.counts, box = $('suret'), ul = (l) => { const u = el('ul'); u.append(...l.map((x) => el('li', x))); return u; };
+  const kept = c.keptWalkins + c.keptLinks;
+  if (!c.records && !p.extra.length && !c.layout) return say('s10', 'There are no practice records to clear.' + (kept ? ' ' + kept + ' walk-ins or Spare ID links of practice days stay, because a duty day uses them.' : ''), 'ok');
+  box.replaceChildren(ul([...p.days.map((d) => dayName(d.day) + ': ' + count(d.scans, 'scan', 'scans') + ', ' + count(d.actions, 'other action', 'other actions')), ...(c.walkins ? [count(c.walkins, 'practice walk-in', 'practice walk-ins')] : []), ...(c.links ? [count(c.links, 'practice Spare ID link', 'practice Spare ID links')] : [])]),
+    el('p', 'Total: ' + count(c.records, 'record', 'records') + '. This can’t be undone.'), el('p', 'Everything of the duty days stays' + (kept ? ', and also ' + kept + ' walk-ins or Spare ID links that a duty day uses' : '') + '. People, officers, pins and places stay too.' + (p.note ? ' ' + p.note : ''), 'muted'));
+  $('lay').hidden = !c.layout; $('layn').textContent = 'Also remove ' + count(c.layout, 'change', 'changes') + ' of pins, places and Base roles made while practising. Leave this off if you are preparing the map for duty.';
+  $('sure').hidden = false; say('s10', '');
 });
-const typed = (word, button, text, fn) => { closeAsks(); say('s10', ''); $('swt').textContent = text; $('swl').textContent = 'Type ' + word + ' to confirm'; $('swy').textContent = button; $('swy').disabled = true; $('sw').hidden = false; $('swi').oninput = () => { $('swy').disabled = $('swi').value.trim().toUpperCase() !== word; }; doSwitch = fn; $('swi').focus(); };
-$('swn').onclick = closeAsks;
-$('go').onclick = () => typed('START', 'Start real duty', 'After this, records can’t be deleted by anyone. Test scans that are still here will count as real, so clear them first.' + (people ? '' : ' There are no people in the app yet.'), async () => { const t = Date.now(); await B.saveSettings({ live: true, liveAt: t }); settings.live = true; settings.liveAt = t; return 'Real duty has started. Records can’t be deleted any more.'; });
-$('back').onclick = () => typed('STOP', 'Go back to the test stage', 'After this, any maintainer can delete records again, also real ones. Save everything first, under Backup. Phones keep working as before.', async () => { await B.saveSettings({ live: false }); settings.live = false; return 'Back in the test stage. Records can be cleared again.'; });
-$('swy').onclick = async () => { if (!doSwitch) return; $('swy').disabled = true; try { const text = await doSwitch(); closeAsks(); paint(); say('s10', text, 'ok'); } catch (e) { $('swy').disabled = false; say('s10', B.why(e), 'bad'); } };
+act('yes', 's10', async () => {
+  const lay = $('layt').checked && !$('lay').hidden; $('no').disabled = true; say('s10', 'Clearing…');
+  try { const r = await B.clearPractice(lay, (a, b) => say('s10', 'Clearing: ' + a + ' of ' + b + '…')); closeAsks(); say('s10', count(r.removed, 'practice record', 'practice records') + ' cleared. The duty days are unchanged.', 'ok'); }
+  catch (e) { say('s10', 'It stopped. ' + B.why(e) + '\nThe duty days are unchanged. It is safe to press the button again.', 'bad'); }
+  finally { $('no').disabled = false; }
+});
 
 $('ver').textContent = 'Sinulog Duty v' + B.VERSION + ' · rules of tracker back end ' + B.RULES_VERSION;
 if (B.REAL === false) { $('off').hidden = false; $('door').hidden = true; } else opened().catch((e) => say('s1', B.why(e), 'bad'));
