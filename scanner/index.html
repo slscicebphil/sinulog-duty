@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <title>SLSCI Sinulog ToD</title>
 <!--
-  Sinulog Duty scanner v0.4.2. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty scanner v0.4.3. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -238,7 +238,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these two lines at handover) ----------------
-const APP_VERSION = 'Duty 0.4.2';
+const APP_VERSION = 'Duty 0.4.3';
 const TEST = false;
 const PREFIX = 'duty.scan.';
 let bridgeP = null, bridgeN = 0;
@@ -451,11 +451,11 @@ function decide(scanned, holder, t, link) {
   }
   if (!st.tin) {
     // an old copy may not know they are already on duty, so the officer can say they are leaving
-    const old = hasBack() && Date.now() - syncedAt() > 10 * 60000;
+    const old = hasBack() && (!navigator.onLine || !!lastError || Date.now() - syncedAt() > 4 * 60000);
     feedback(card.warnings.length ? 'warn' : 'ok');
     openSheet(`<h2>Time in?</h2>${who(card)}
       <div class="actions"><button id="ti-yes">Time in now</button>${old ? '<button class="ghost" id="ti-leave">They are leaving: time out</button>' : ''}<button class="ghost" id="ti-no">Cancel (don't record)</button></div>
-      ${old ? '<p class="hint">This phone last heard from the tracker ' + ago(syncedAt()) + ', so it may not know that they are already on duty.</p>' : ''}`);
+      ${old ? '<p class="hint"><b>This phone may not have the newest records</b> (last update ' + ago(syncedAt()) + '). If they are already on duty and are going home, choose the time out.</p>' : ''}`);
     $('ti-yes').onclick = sure(t, () => { record(scanned, holder, t, 'In', saveLink(link)); showResult(card, 'Time in · ' + hhmm(t), card.warnings.length > 0, true); });
     if (old) $('ti-leave').onclick = sure(t, () => { record(scanned, holder, t, 'Out', saveLink(link), 'Leaving; this phone had no time in for them'); showResult(card, 'Time out · ' + hhmm(t) + ' (counts once their time in reaches the tracker)', false, true); });
     $('ti-no').onclick = () => { closeSheet(); showResult(card, 'Cancelled: time in not recorded', true, true); };
@@ -470,6 +470,26 @@ function decide(scanned, holder, t, link) {
     <div class="actions"><button id="to-yes">Time out now</button><button class="ghost" id="to-no">Cancel (don't record)</button></div>`);
   $('to-yes').onclick = sure(t, () => { record(scanned, holder, t, 'Out', saveLink(link)); showResult(card, 'Time out · ' + hhmm(t), false, true); });
   $('to-no').onclick = () => { closeSheet(); showResult(card, 'Time out cancelled: not recorded', true, true); };
+}
+/** Time ins saved here for people who turn out to have been on duty already for 30 minutes or more: the newest one for each person. */
+function already() {
+  const today = ymd(Date.now()), seen = store.get('asked', []), out = {};
+  if (!data || data.date !== today) return [];
+  hist.filter(h => h.action === 'In' && h.sent && ymd(h.time) === today && !seen.includes(h.scanId)).forEach(h => {
+    const p = (data.people || []).find(x => x.id === h.holder), at = new Date(h.time).getTime();
+    if (!p || !p.timeIn || p.state === 'Timed Out' || statusOf(h.holder).out || at - new Date(p.from || p.timeIn).getTime() < MID_MS) return;
+    if (!out[h.holder] || new Date(out[h.holder].h.time).getTime() < at) out[h.holder] = { h, at, since: new Date(p.from || p.timeIn).getTime() };
+  });
+  return Object.values(out).sort((a, b) => a.at - b.at);
+}
+function alreadySheet() {
+  const list = already(); if (!list.length) { closeSheet(); render(); return; }
+  openSheet(`<h2>Were they leaving?</h2><p class="hint">When this phone scanned them, it did not know yet that they were already on duty. Nothing is changed until you choose.</p>${list.map((x, i) => `<div class="card" style="margin:10px 0"><div class="name"><b>${esc(nameOf(x.h.holder))}</b></div><div class="hint">On duty since ${hhmm(x.since)}. Scanned here at ${hhmm(x.at)}.</div>
+    <div class="row" style="margin-top:8px"><button data-left="${i}">Left at ${hhmm(x.at)}</button><button class="ghost" data-stay="${i}">Still on duty</button></div></div>`).join('')}<div class="actions"><button class="ghost" id="al-x">Decide later</button></div>`);
+  const done = (x) => { store.set('asked', store.get('asked', []).slice(-300).concat(hist.filter(h => h.holder === x.h.holder && h.action === 'In').map(h => h.scanId))); };
+  $('sheet').querySelectorAll('[data-left]').forEach(b => b.onclick = () => { const x = list[b.dataset.left]; done(x); record(x.h.id, x.h.holder, x.at + 1000, 'Out', '', 'Leaving; scanned before this phone knew they were on duty'); feedback('ok'); alreadySheet(); });
+  $('sheet').querySelectorAll('[data-stay]').forEach(b => b.onclick = () => { done(list[b.dataset.stay]); alreadySheet(); });
+  $('al-x').onclick = closeSheet;
 }
 /** v1.6: someone who already timed out today. scanned = their card was just scanned, so they may also be leaving. */
 function backSheet(scanned, holder, t, link, atScan) {
@@ -944,8 +964,11 @@ function render() {
   if (updateWorker) b.push('<div class="update">A new version of the scanner is ready.<button class="ghost" id="bn-upd">Tap to update</button></div>');
   if (data && data.syncedAt && Date.now() - data.syncedAt > STALE_MS) b.push('<div class="stale">Roster last updated ' + ago(data.syncedAt) + '. Get signal and sync before duty.</div>');
   if (data && !tokenOk() && pending() && navigator.onLine) b.push('<div class="info">' + pending() + ' waiting: sign in to send them.<button class="ghost" id="bn-si">Sign in</button></div>');
+  const al = already();
+  if (al.length) b.push('<div class="stale"><b>' + (al.length === 1 ? esc(nameOf(al[0].h.holder)) + ' was' : al.length + ' people were') + ' already on duty when scanned here.</b> Leaving?<button class="ghost" id="bn-al">Check</button></div>');
   if (syncing) b.push('<div class="info">Syncing…</div>');
   $('banners').innerHTML = b.join('');
+  if ($('bn-al')) $('bn-al').onclick = alreadySheet;
   if ($('bn-upd')) $('bn-upd').onclick = () => { updateWorker.postMessage('skip'); };
   if ($('bn-si')) $('bn-si').onclick = askSignIn;
   // Sync tab
