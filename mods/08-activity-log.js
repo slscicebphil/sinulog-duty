@@ -6,7 +6,7 @@ export function start(m) {
     if (busy) return; busy = true;
     try {
       const L = await m.B.dayLog(), o = [];
-      L.scans.forEach((s) => o.push([Date.parse(s.at), 'Scan', name(s.vid) + ' · ' + (s.action === 'In' ? 'time in' : s.action === 'Out' ? 'time out' : s.action === 'Back' ? 'back on duty' : 'scan'), s.device]));
+      L.scans.forEach((s) => o.push([Date.parse(s.at), 'Scan', name(s.vid) + ' · ' + (isPractice(s.at) ? 'practice · ' : '') + (s.action === 'In' ? 'time in' : s.action === 'Out' ? 'time out' : s.action === 'Back' ? 'back on duty' : 'scan'), s.device]));
       L.moves.forEach((x) => o.push([Date.parse(x.at), 'Deployment', name(x.id) + ' · ' + x.action + (x.place && x.place !== x.from ? ' · ' + place(x.place) : '') + (x.role ? ' · ' + x.role : ''), x.device]));
       L.marks.forEach((x) => o.push([Date.parse(x.at), 'Station', place(x.place) + ' · ' + x.status, '']));
       m.field.list('roll').forEach((x) => { o.push([Date.parse(x.at), 'Roll call', 'Started', x.by]); Object.entries(x.answers || {}).forEach(([s, a]) => o.push([Date.parse(a.at), 'Roll call', place(s) + ' · ' + ((a.missing || []).length ? a.missing.length + ' missing: ' + a.missing.map(name).join('; ') : 'all here'), a.by])); if (x.ended) o.push([Date.parse(x.ended), 'Roll call', 'Ended', x.by]); });
