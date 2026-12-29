@@ -98,3 +98,10 @@ The switch is `logistics` in `settings/main`: `{ on }`. Missing = OFF. While OFF
 - Check: `python3 checks/care.py`.
 - **0.9.1 and 0.9.2, 29 December:** categories in Deploy here and Add people (`tools/care.js`); the Scribe's time as three lists, set to the present time (`tools/patients.js`).
 - **0.9.3, 29 December:** a time out can always be saved, also when this device has no time in (phone, laptop search and card); it counts when the time in arrives, and the bell says so after 10 minutes without one. Stand-in Incident Commander: registered IDs only, two questions. Patient age groups from 18: 18 to 24, 25 to 34, 35 to 44, 45 to 54, 55 to 64, 65 or older.
+
+## One site, and who can change the duty map (0.9.4 and 0.9.5, 29 December 2026)
+- **Home and one sign-in** (`tools/home.js`): the group's website (repository `slscicebphil.github.io`) has the team page `/team/`. An account without access is told so, with no second sign-in; another account is chosen on `/account/`.
+- **`mapLock`** in `settings/main`: missing or false = every officer can change the duty map. True = only the owner, officers with `map: true`, the officer whose `vid` is `mainIc`, and the stand-in named in `pass/ic` in the last 30 minutes (written by a laptop of one of the others, every 10 minutes while they hold the role). It covers every event of the kind `op`. Scans, walk-ins and details stay open to all officers. A maintainer can put back a backup, so the rules let a maintainer save any event; the pages don't offer it.
+- **The view**, `dashboard/?view`: names, categories, places and roles from the shared picture (`days/<date>`), so it can be about 90 seconds old and costs as little as a phone. Its own storage `duty.view.`. No phone numbers, clearance or health details, no modules.
+- **Incident Commander:** while the main one is on duty and not Excused, the rules engine refuses anyone else. They take the role each time they come on duty.
+- Check: `python3 checks/control.py` (and with `ENGINE=webkit`), and the last part of `checks/rules.mjs`.

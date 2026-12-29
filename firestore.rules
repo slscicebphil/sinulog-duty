@@ -29,6 +29,15 @@ service cloud.firestore {
         || (get(/databases/$(database)/documents/pass/ic).data.email == me() && get(/databases/$(database)/documents/pass/ic).data.at > request.time - duration.value(30, 'm')));
     }
 
+    // ---------- Who can change the duty map ----------
+    // The switch mapLock in settings/main. OFF or missing: every officer, as before. ON: the owner, officers with the tick map, the main Incident Commander (the officer
+    // who is linked to that ID), and the stand-in while a laptop of one of them names them in pass/ic. Scans, walk-ins and details stay open to every officer.
+    function config() { return get(/databases/$(database)/documents/settings/main).data; }
+    function mapLock() { return exists(/databases/$(database)/documents/settings/main) && config().get('mapLock', false) == true; }
+    function mapOwn() { return owner() || myself().get('map', false) == true || (myself().get('vid', '') != '' && myself().vid == config().get('mainIc', '')); }
+    function standIn() { return get(/databases/$(database)/documents/pass/ic).data.email == me() && get(/databases/$(database)/documents/pass/ic).data.at > request.time - duration.value(30, 'm'); }
+    function mapMay() { return !mapLock() || mapOwn() || standIn(); }
+
     // ---------- What is being saved ----------
     function old() { return resource.data; }
     function new() { return request.resource.data; }
@@ -94,7 +103,7 @@ service cloud.firestore {
         || (resource != null && (officer() || old().email == me()) && verified() && old().ended == false && new().ended == true && new().endedBy == me() && new().endedAt == request.time
           && new().diff(old()).affectedKeys().hasOnly(['ended', 'endedAt', 'endedBy', 'why']));
     }
-    match /pass/ic { allow get: if officer(); allow write: if officer() && new().by == me() && new().at == request.time; }
+    match /pass/ic { allow get: if officer(); allow write: if officer() && new().by == me() && new().at == request.time && (!mapLock() || mapOwn()); }
     // Who had the laptop, and when. Added to, never erased.
     match /passlog/{id} {
       allow read: if officer();
@@ -105,7 +114,7 @@ service cloud.firestore {
     // ---------- Scans and actions: added, never changed. Practice ones can be deleted, never those of a duty day ----------
     match /events/{id} {
       allow read: if staff();
-      allow create: if noHealth() && ((honest() && (officer() || (pass() && passMay()))) || manager());     // a manager may put back a backup, with the original names and times
+      allow create: if noHealth() && ((honest() && ((officer() && (new().kind != 'op' || mapMay())) || (pass() && passMay()))) || manager());     // a manager may put back a backup, with the original names and times
       allow update: if sentAgain(['srv', 'seq', 'sent', 'by', 'made']) && staff();
       allow delete: if manager() && (practiceSetup() || practiceDay(old().day));
     }

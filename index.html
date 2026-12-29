@@ -15,6 +15,7 @@
   The tracker spreadsheet is only ever read, and only when a maintainer presses "Load people from the tracker". Its link is kept in Firebase.
   Never put a password, a key, a spreadsheet link or anyone's name or email in this file.
 
+  v0.9.5 29 Dec 2026 Duty map: who can change it (tools/control.js). Starts OFF.
   v0.9.4 29 Dec 2026 Home button; one sign-in for the whole site.
   v0.8   28 Dec 2026 Logistics: a module that starts OFF and blank (lib/logistics.js, lib/logistics-page.js, logistics/). People whose IDs were made again.
   v0.7   28 Dec 2026 Patient records: a module that starts OFF (lib/patients.js, lib/patients-page.js, patients/).
@@ -118,6 +119,15 @@
     <div id="hits" class="hits"></div>
     <div class="row"><button id="icok" class="main" disabled>Save</button><button id="icno">Choose nobody</button></div>
     <div id="s4" class="st" role="status"></div>
+  </details>
+
+  <details class="card" id="cMap"><summary><h2>Duty map: who can change it</h2><span class="muted" id="hMap"></span></summary>
+    <p>When this is ON, only the people below can change the duty map. Every other officer can look at it, and can still scan.</p>
+    <p class="muted">Always allowed: the owner’s account, the main Incident Commander (whoever is chosen above), and a stand-in while they hold the role. The one-day pass works as before.</p>
+    <div id="mapIc" class="st" role="status"></div>
+    <ul id="maps" class="people"></ul>
+    <div class="row"><button id="mapon" class="main"></button></div>
+    <div id="sMap" class="st" role="status"></div>
   </details>
 
   <details class="card" id="cFix"><summary><h2>Corrections</h2><span class="muted" id="hFix"></span></summary>
@@ -275,7 +285,7 @@ function paint() {
   $('offs').replaceChildren(...officers.slice().sort((a, b) => b.active - a.active || (a.name < b.name ? -1 : 1)).map(officerRow));
   const ic = persons().find((p) => p.ID === settings.mainIc); $('hIc').textContent = ic ? ic.Name : settings.mainIc ? settings.mainIc + ' is not on the people list' : 'Nobody chosen'; $('hIc').classList.toggle('red', !!settings.mainIc && !ic); $('icno').hidden = !settings.mainIc;
   $('hLogi').textContent = settings.logistics && settings.logistics.on ? 'ON' : 'OFF';
-  $('hPat').textContent = settings.patients && settings.patients.on ? (settings.patients.real ? 'ON, real patients approved' : 'ON, made-up patients only') : 'OFF'; paintFixes(); $('hRule').textContent = settings.timeRule === 'free' ? 'People can come and go' : 'One time out a day'; $('tr').value = settings.timeRule || ''; $('hCards').textContent = settings.usableSpares ? settings.usableSpares + ' cards' : 'All of them'; $('cn').value = settings.usableSpares || '';
+  $('hPat').textContent = settings.patients && settings.patients.on ? (settings.patients.real ? 'ON, real patients approved' : 'ON, made-up patients only') : 'OFF'; paintFixes(); paintMap(); $('hRule').textContent = settings.timeRule === 'free' ? 'People can come and go' : 'One time out a day'; $('tr').value = settings.timeRule || ''; $('hCards').textContent = settings.usableSpares ? settings.usableSpares + ' cards' : 'All of them'; $('cn').value = settings.usableSpares || '';
   // Backup: red when there was never one, or a day with scans came after it
   const b = millis(settings.lastBackup), today = B.ymd(Date.now()), scanDay = lastScan ? B.ymd(lastScan) : '';
   const old = !b ? 'No backup has been made yet.' : scanDay && (B.ymd(b) < scanDay || (scanDay < today && b < lastScan)) ? 'The last backup is older than the scans of ' + dayName(scanDay) + '.' : '';
@@ -454,6 +464,17 @@ act('icno', 's4', async () => { await B.saveSettings({ mainIc: '' }); settings.m
 
 // ---------- Spare ID cards in hand ----------
 act('cok', 's12', async () => { const v = $('cn').value.trim(), n = v === '' ? '' : String(Math.max(0, Math.min(999, parseInt(v, 10) || 0))); await B.saveSettings({ usableSpares: n }); settings.usableSpares = n; paint(); say('s12', n ? 'Saved. The dashboard offers Spare IDs 001 to ' + n.padStart(3, '0') + '.' : 'Saved. The dashboard offers every Spare ID.', 'ok'); });
+
+// ---------- Duty map: who can change it (the lock itself is in firestore.rules) ----------
+function paintMap() {
+  const on = settings.mapLock === true, act = officers.filter((o) => o.active), n = act.filter((o) => o.map).length, main = settings.mainIc && persons().find((p) => p.ID === settings.mainIc), link = act.find((o) => o.vid && o.vid === settings.mainIc);
+  $('hMap').textContent = on ? 'ON, ' + n + ' chosen' : 'OFF, every officer can change it'; $('mapon').textContent = on ? 'Turn OFF' : 'Turn ON'; $('mapon').disabled = !on && !n;
+  $('mapIc').className = 'st ' + (main && link ? 'ok' : 'warn'); $('mapIc').textContent = !main ? 'No main Incident Commander is chosen yet.' : link ? 'Main Incident Commander: ' + main.Name + '. They can change the map with ' + link.email + '.' : main.Name + ' is the main Incident Commander, but no officer account is linked to that ID. Open Officers, find their account and press Link their ID.';
+  $('maps').replaceChildren(...act.map((o) => { const li = el('li'), l = el('label', undefined, 'tick'), c = el('input'), d = el('div'); c.type = 'checkbox'; c.checked = !!o.map; c.setAttribute('aria-label', 'Can change the duty map: ' + (o.name || o.email)); d.append(el('b', o.name || o.email), el('span', o.email, 'muted')); l.append(c, d); li.append(l);
+    c.onchange = async () => { c.disabled = true; try { await B.saveOfficers([{ email: o.email, map: c.checked }]); officers = officers.map((x) => (x.email === o.email ? Object.assign({}, x, { map: c.checked }) : x)); paint(); say('sMap', (o.name || o.email) + (c.checked ? ' can change the duty map.' : ' can only look at the duty map.'), 'ok'); } catch (e) { c.checked = !c.checked; c.disabled = false; say('sMap', B.why(e), 'bad'); } };
+    return li; }));
+}
+act('mapon', 'sMap', async () => { const v = settings.mapLock !== true; await B.saveSettings({ mapLock: v }); settings.mapLock = v; paint(); say('sMap', v ? 'ON. Open duty maps follow in a moment.' : 'OFF. Every officer can change the duty map again.', 'ok'); });
 
 // ---------- Time rule ----------
 act('trok', 's13', async () => { const v = $('tr').value; await B.saveSettings({ timeRule: v }); settings.timeRule = v; paint(); say('s13', v ? 'Saved. People can come and go.' : 'Saved. One time out a day, with Excused.', 'ok'); });
