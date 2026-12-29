@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.9.4. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.9.5. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -323,6 +323,19 @@
   @keyframes rise { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
   @keyframes shine { 0%,100% { filter:brightness(1); } 50% { filter:brightness(1.35); } }
   @media (prefers-reduced-motion: reduce) { #intro *, #intro *::before { animation-duration:.01s !important; animation-iteration-count:1 !important; } }
+  body.view #btn-home { display:inline-flex !important; } body.view .zoom { display:flex; } body.view #view-tag { display:inline-block !important; }
+  .vtabs { display:none; } #view-tag { display:none; } #view-full { color:#fff; font-size:14px; }
+  @media (max-width:860px) {
+    body.view header { height:56px; } body.view header h1, body.view #tvbar, body.view #tv-clock, body.view header img, body.view header .grow, body.view .legend, body.view .layoutbox { display:none !important; } body.view header .day { display:block; flex:1 1 0; min-width:0; }
+    body.view .main { height:calc(100dvh - 61px - 62px - env(safe-area-inset-bottom)); } body.view .main.with-banner { height:calc(100dvh - 61px - 62px - env(safe-area-inset-bottom) - var(--bh, 0px)); }
+    body.view .right { width:100%; border:0; font-size:16px; } body.view .places td { font-size:16px; padding:12px 6px; }
+    body.view[data-v="map"] .right, body.view[data-v="list"] .mapwrap { display:none; }
+    .vtabs { position:fixed; left:0; right:0; bottom:0; z-index:8; grid-template-columns:1fr 1fr; background:#fff; border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+    body.view .vtabs { display:grid; } .vtabs button { min-height:61px; border:0; border-radius:0; background:#fff; color:#475569; font-size:16px; font-weight:600; } .vtabs button.on { color:var(--navy); box-shadow:inset 0 4px 0 #f78c1e; }
+    body.view .pcard { position:fixed; left:0 !important; right:0; top:auto !important; bottom:0; width:auto; max-height:78dvh; z-index:20 !important; border-radius:16px 16px 0 0; padding-bottom:calc(18px + env(safe-area-inset-bottom)); }
+    body.view .pcard .x { min-width:46px; min-height:46px; font-size:20px; } body.view table.lineup td:first-child { width:118px; } body.view .pcard .ca { display:none; }
+    body.view #gate { padding:24px 18px; }
+  }
   .homebtn { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:6px 10px; border:1px solid rgba(255,255,255,.45); border-radius:10px; color:#fff; text-decoration:none; font-weight:600; font-size:14px; white-space:nowrap; }
   @media (min-width:700px) and (max-width:1600px) { .homebtn span { display:none; } }
   .homebtn:focus-visible { outline:3px solid #f78c1e; outline-offset:2px; }
@@ -367,6 +380,7 @@
   <button class="tvhide" id="btn-bell" data-tip="Notifications" aria-label="Notifications" style="position:relative">🔔<span id="bell-n" class="hidden"></span></button>
   <button class="tvhide" id="btn-help" data-tip="Help for this screen" aria-label="Help">?</button>
   <button class="tvhide" id="btn-menu">Menu</button>
+  <span class="pill dim" id="view-tag">View only</span><a id="view-full" class="hidden" href="./?full">Open the full map</a>
   <span class="tvonly pill dim" id="tv-clock"></span>
   <div class="float hidden tvonly" id="tvbar"></div>
 </header>
@@ -458,6 +472,7 @@
   </div>
 </div>
 
+<nav class="vtabs" aria-label="View"><button data-v="map" class="on">Map</button><button data-v="list">Places</button></nav>
 <div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
 
 <script src="../lib/year.js"></script>
@@ -467,7 +482,7 @@
 (function intro() {
   const el = document.getElementById('intro');
   if (!el) return;
-  if (/[?&]tv\b/.test(location.search)) { el.remove(); return; }   // never on the TV
+  if (/[?&](tv|view)\b/.test(location.search)) { el.remove(); return; }   // never on the TV
   try { const d = JSON.parse(localStorage.getItem('duty.dash.' + 'data') || 'null');
         if (d && d.dutyYear) document.getElementById('intro-title').textContent = 'SLSCI Sinulog ToD ' + d.dutyYear; } catch (e) { /* first open */ }
   const done = () => { el.classList.add('out'); setTimeout(() => el.remove(), 500); };
@@ -475,17 +490,17 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.9.4';
+const APP_VERSION = 'Duty 0.9.5';
 const TEST = false;
-const TV = /[?&]tv\b/.test(location.search);
-const PREFIX = 'duty.dash.';
+const VIEW = /[?&]view\b/.test(location.search), FULL = /[?&]full\b/.test(location.search), TV = VIEW || /[?&]tv\b/.test(location.search);        // VIEW: for officers who only look (tools/control.js)
+const PREFIX = VIEW ? 'duty.view.' : 'duty.dash.';
 let bridgeP = null, bridgeN = 0;
 const bridge = () => bridgeP || (bridgeP = import('../lib/bridge.js' + (bridgeN ? '?again=' + bridgeN : '')).then(m => { m.onChange(() => liveChange()); return m; }).catch(e => { bridgeP = null; bridgeN++; throw new Error('Could not reach Firebase'); }));
 const TZ = 'Asia/Manila';
 const BATCH_MS = 400;   // actions are sent at once
 const POLL_MS = 15000, BOOT_MS = 15 * 60000, STALE_MS = 3 * 60000;
 const MAP_VERSION = '1.1';
-if (TV) document.body.classList.add('tv');
+if (TV) document.body.classList.add('tv'); if (VIEW) { document.body.classList.add('view'); document.body.dataset.v = 'map'; }
 
 // ---------------- Storage (everything stays on this laptop) ----------------
 const store = {
@@ -688,7 +703,7 @@ function peopleNow() {
 }
 const live = () => peopleNow().filter(p => p.state !== 'Timed Out');
 // ---- Base roles (v0.5): the tracker's list, who holds what, and which runners are out
-const baseRoles = () => (data && data.baseRoles) || [];
+const baseRoles = () => { const o = (r) => (r.code === 'IC' ? 0 : r.name === 'Dashboard Manager' ? 1 : 2); return ((data && data.baseRoles) || []).slice().sort((a, b) => o(a) - o(b)); };       // the others keep the maintainer's order
 const baseText = (role, lead) => role.kind === 'Team' ? role.name + (lead ? ' · Team Leader' : ' · Member') : role.name;
 /** The Base role someone holds: { name, lead }, or null. */
 function heldBy(q) {
@@ -1169,6 +1184,7 @@ function openCard(code) {
     const oldest = cards.slice().sort((a, b) => a.t - b.t)[0];
     slot = oldest.slot; cards = cards.filter(x => x !== oldest);
   }
+  if (VIEW && innerWidth <= 860) cards = [];                      // a phone shows one card at a time
   const pos = slotPos(slot);
   cards.push({ code, slot, x: pos.x, y: pos.y, z: ++zTop, t: ++opened });
   renderCards(); drawPins();
@@ -1232,11 +1248,17 @@ function renderCard(code, box) {
   const isBase = p.type === 'Base';
   const here = live().filter(q => isBase ? q.state === BASE_STATE : q.state === 'Deployed' && q.place === code)
     .sort((x, y) => (roleOrder(x.role) - roleOrder(y.role)) || (person(x.id).name || '').localeCompare(person(y.id).name || ''));
+  const fill = (r) => (st === 'Inactive' || placeLocked(code) ? '' : ` <button data-fill="${esc(r)}" style="padding:0 9px;font-size:13px">Assign…</button>`);
   const lines = here.map(q => `<tr><td>${esc(isBase ? 'At Base' : q.role || 'Member')}</td><td><a href="#" data-id="${esc(q.id)}" draggable="true">${esc(person(q.id).name || q.name)}</a>${isDoctor(person(q.id)) ? ' <span class="tag doc">Doctor</span>' : ''}${q.pending ? '<span class="pend">waiting</span>' : ''}${isBase ? '' : ` <button class="dots" data-dots="${esc(q.id)}" data-tip="Move, change role or time out" style="padding:0 7px">⋯</button>`}</td></tr>`);
   // v0.4.3: a missing leader shows in red once people are there (decided by the maintainer 16 Dec)
   if (!isBase && st !== 'Occupied') leadRoles(p).slice().sort((x, y) => roleOrder(y) - roleOrder(x)).forEach(r => {
-    if (!here.some(q => q.role === r)) lines.unshift(here.length ? `<tr class="warnrow"><td>${r}</td><td>No ${r} yet: use Edit roles</td></tr>` : `<tr><td>${r}</td><td>—</td></tr>`);
+    if (!here.some(q => q.role === r)) lines.unshift(`<tr${here.length ? ' class="warnrow"' : ''}><td>${esc(r)}</td><td>${here.length ? 'No ' + esc(r) + ' yet' : 'empty'}${fill(r)}</td></tr>`);
   });
+  if (!isBase && st !== 'Occupied') {                              // every other role of this place, filled or not
+    const s = here.filter(q => q.role === SCRIBE).length, m = here.filter(q => (q.role || 'Member') === 'Member').length;
+    if (hasScribe(p) && s < scribeMax()) lines.push(`<tr><td>${SCRIBE}</td><td>${s ? 'room for one more' : 'empty'}${fill(SCRIBE)}</td></tr>`);
+    if (!p.max || here.length < p.max) lines.push(`<tr><td>Member</td><td>${m ? 'more' : 'empty'}${fill('Member')}</td></tr>`);
+  }
   const pills = [`<span class="status s-${esc(st)}">${esc(st)}</span>`];
   if (!isBase) pills.push(`<span class="pill" style="background:var(--band)">${here.length}${p.max ? ' of ' + p.max + ' max' : ''}${p.min ? ' · min ' + p.min : ''}</span>`);
   // v0.4.1: chairs and beds in use, with − and + (capacity is set in Edit Mode > Places…)
@@ -1285,6 +1307,7 @@ function renderCard(code, box) {
   if (isBase) wireBaseRoles(box);
   if (act('cb')) act('cb').onclick = () => chairsBeds(code);
   if (act('dep')) act('dep').onclick = () => deployHere(code);
+  box.querySelectorAll('[data-fill]').forEach(x => x.onclick = () => fillRole(code, x.dataset.fill));
   if (act('mv')) act('mv').onclick = () => moveAll(code);
   if (act('cball')) act('cball').onclick = () => { ask('Return all to Base?', 'Send all ' + here.length + ' at ' + p.name + ' back to Base?', 'Return all to Base', () => queueOp('callBackAll', { code }, 'Return all from ' + p.name + ' to Base')); };
   if (act('roles')) act('roles').onclick = () => editRoles(code);
@@ -1408,8 +1431,10 @@ function personCard(id) {
   }
   if (st === 'Timed Out' && hasBack()) acts.push(['Back on duty…', () => backSheet(id, id, '', false, () => personCard(id))]);
   if (st === BASE_STATE) acts.push(['Deploy…', () => sendPerson(id)]);
-  if (baseRoles().length && (st === BASE_STATE || heldBy(q))) acts.push([heldBy(q) ? 'Change Base role…' : 'Give a Base role…', () => chooseRole(id)]);
-  if (heldBy(q)) acts.push(['Deploy to a place…', () => sendPerson(id)], ['Take off the role', () => takeOff(id)]);
+  const stays = mainHolds(id);
+  if (!stays && baseRoles().length && (st === BASE_STATE || heldBy(q))) acts.push([heldBy(q) ? 'Change Base role…' : 'Give a Base role…', () => chooseRole(id)]);
+  if (stays) { /* the main Incident Commander keeps the role */ }
+  else if (heldBy(q)) acts.push(['Deploy to a place…', () => sendPerson(id)], ['Take off the role', () => takeOff(id)]);
   else if (st === 'Deployed') acts.push(['Move…', () => sendPerson(id)], ['Call back to Base', () => queueOp('callBack', { id }, 'Call back ' + (p.name || id))]);
   if (st === 'On Standby') acts.push(['Back to Base (leave the team)', () => queueOp('callBack', { id }, 'Call back ' + (p.name || id))]);
   if (oneOut() && q && st !== 'Timed Out') acts.push(['Excuse for a while…', () => excuseSheet(id)]);
@@ -2856,6 +2881,25 @@ function sendPerson(id) {
   };
 }
 /** Send a lineup to one place (from the place's card): tick people At Base and give each a role. */
+/** Assign beside an empty role on a place's card: someone from Base, or a member who is already there. */
+function fillRole(code, role) {
+  const pl = places()[code]; if (placeLocked(code)) { lockedToast(code); return; }
+  const by = (a, b) => (person(a.id).name || '').localeCompare(person(b.id).name || ''), one = role !== 'Member', here = live().filter(q => q.state === 'Deployed' && q.place === code);
+  const list = (one ? here.filter(q => (q.role || 'Member') === 'Member').sort(by) : []).concat(live().filter(q => q.state === BASE_STATE).sort(by));
+  if (!list.length) { toast('Nobody is At Base and deployable.'); return; }
+  openSheet(`<h2>${esc(role)} · ${esc(pl.name)}</h2><input id="fr-q" placeholder="Filter by name, ID or category" autocomplete="off">
+    <div class="pick" id="fr-list">${list.map(q => { const p = person(q.id); return `<div class="row" data-id="${esc(q.id)}"><label style="display:flex;gap:8px;align-items:center;margin:0;flex:1;cursor:pointer"><input type="${one ? 'radio' : 'checkbox'}" name="fr" style="width:auto"><span class="nm">${esc(p.name || q.name)}<span class="cat">${esc(p.category || 'No category')}${q.state === 'Deployed' ? ' · already here as Member' : ''}</span></span></label></div>`; }).join('')}</div>
+    <div class="actions"><button class="dark" id="fr-go">Assign</button><button id="fr-x">Cancel</button></div>`);
+  const rows = () => [...$('fr-list').querySelectorAll('[data-id]')];
+  $('fr-q').oninput = () => { const v = $('fr-q').value.trim().toLowerCase(); rows().forEach(r => r.classList.toggle('hidden', !!v && !r.textContent.toLowerCase().includes(v) && !r.dataset.id.toLowerCase().includes(v))); };
+  $('fr-x').onclick = closeSheet;
+  $('fr-go').onclick = () => {
+    const ids = rows().filter(r => r.querySelector('input').checked).map(r => r.dataset.id); if (!ids.length) { toast(one ? 'Pick one person.' : 'Tick at least one person.'); return; }
+    if (role === SCRIBE) { const no = noScribe(ids[0], pl, here); if (no) { toast(no); return; } }
+    if (here.some(q => q.id === ids[0])) { const all = here.map(q => q.id); queueOp('deploy', { ids: all, roles: here.map(q => q.id === ids[0] ? role : q.role || 'Member'), to: code, kind: 'Role change', anyway: all.length < Math.max(pl.min || 0, 2) }, person(ids[0]).name + ': ' + role + ' at ' + pl.name); return; }
+    tryDeploy(ids, ids.map(() => role), code, (one ? person(ids[0]).name + ': ' + role : 'Deploy ' + ids.length) + ' to ' + pl.name);
+  };
+}
 function deployHere(code) {
   const pl = places()[code];
   if (placeLocked(code)) { lockedToast(code); return; }
@@ -3022,17 +3066,23 @@ function takeOff(id) {
   const q = live().find(x => x.id === id);
   if (q && q.excused) { excusedSheet(id); return; }
   if (!heldBy(q)) return;
+  if (mainHolds(id)) { toast(MAIN_STAYS()); return; }
   ask('Take ' + person(id).name + ' off the role?', roleWarning(q) + ' They go back to At Base (deployable).', 'Take off', () => queueOp('callBack', { id }, person(id).name + ' off ' + q.role));
 }
 /** Registered volunteers and doctors only: no walk-ins, no Spare IDs. */
-const icMay = (id) => /^@\d{4}-SLVD?\d{3,}$/.test(id) && !!byId[id] && !isWalkin(byId[id]);
+const icMay = (id) => /^@\d{4}-SLVD?\d{3,}$/.test(id) && !!byId[id] && !isWalkin(byId[id]) && (id === data.mainIc || !mainOn());
+/** The main Incident Commander when they are timed in and on duty (not Excused), else null. */
+const mainOn = () => (data.mainIc && peopleNow().find(x => x.id === data.mainIc && x.state !== 'Timed Out' && !x.excused)) || null;
+/** The main one, holding the role now: nobody takes them off it by hand. */
+const mainHolds = (id) => { const q = id === data.mainIc && mainOn(), h = q && heldBy(q), r = baseRoles().find(x => x.code === 'IC'); return !!(h && r && h.name === r.name); };
+const MAIN_STAYS = () => person(data.mainIc).name + ' is the main Incident Commander and is on duty. The role can go to someone else when they time out or are Excused.';
 /** A stand-in for the main Incident Commander: two questions, so that one wrong press is never enough. */
 function standIn(id, say, go) {
   const p = person(id), main = data.mainIc && data.mainIc !== id ? person(data.mainIc) : null, here = main && peopleNow().find(x => x.id === data.mainIc), no = p.clearance && !/^Cleared/.test(p.clearance);
   const until = !main ? 'No main Incident Commander is chosen, so they keep the role until an officer changes it.'
     : !here ? 'They stand in only until ' + main.name + ', the main Incident Commander, times in. Then the role changes hands by itself.'
     : here.state === 'Timed Out' ? main.name + ', the main Incident Commander, has timed out today, so they keep the role until an officer changes it.'
-    : main.name + ', the main Incident Commander, is already on duty. The role will not go back by itself: an officer must give it back.';
+    : 'They stand in only until ' + main.name + ', the main Incident Commander, is back from Excused. Then the role changes hands by itself.';
   openSheet('<h2>Stand-in Incident Commander?</h2><p style="font-size:18px"><b>' + esc(p.name) + '</b>' + (no ? ' <span class="tag warn">Not cleared</span>' : '') + (p.minor === 'Yes' ? ' <span class="tag warn">Minor</span>' : '') + '</p><p>' + esc(until) + '</p>' + say.map(x => '<p class="muted">' + esc(x) + '</p>').join('') + '<div class="actions"><button class="dark" id="ic-next">Continue</button><button id="ic-x">Cancel</button></div>');
   $('ic-x').onclick = closeSheet;
   $('ic-next').onclick = () => {
@@ -3044,6 +3094,7 @@ function standIn(id, say, go) {
 /** Gives a role, asking first when someone leaves another role or is replaced. */
 function giveRole(role, ids, lead) {
   const notReg = role.code === 'IC' && ids.find(i => !icMay(i));
+  if (role.code === 'IC' && mainOn() && ids[0] !== data.mainIc) { toast(MAIN_STAYS()); return; }
   if (notReg) { toast(person(notReg).name + ' has no official ID, so they can\'t be the Incident Commander.'); return; }
   const L = live(), text = baseText(role, lead), names = ids.map(i => person(i).name).join(', ');
   const leaving = ids.map(i => L.find(q => q.id === i)).filter(q => heldBy(q) && heldBy(q).name !== role.name);
@@ -3082,6 +3133,7 @@ function assignSheet(code, lead) {
 /** From a person's card: give or change their one Base role. */
 function chooseRole(id) {
   const q = live().find(x => x.id === id), opts = [];
+  if (mainHolds(id)) { toast(MAIN_STAYS()); return; }
   baseRoles().forEach(r => { if (r.kind === 'Team') opts.push([r, true]); opts.push([r, false]); });
   const free = opts.filter(o => !(heldBy(q) && q.role === baseText(o[0], o[1])) && (o[0].code !== 'IC' || icMay(id)));
   openSheet(`<h2>${heldBy(q) ? 'Change' : 'Give'} Base role</h2><p><b>${esc(person(id).name)}</b>${heldBy(q) ? ' <span class="muted">now ' + esc(q.role) + '</span>' : ''}</p>
@@ -3095,14 +3147,14 @@ function chooseRole(id) {
 function baseRolesHtml() {
   if (!baseRoles().length) return '';
   const L = live(), runs = runsNow();
-  const who = (q, label) => `<tr><td>${esc(label)}</td><td><a href="#" data-id="${esc(q.id)}" draggable="true">${esc(person(q.id).name || q.name)}</a>${isDoctor(person(q.id)) ? ' <span class="tag doc">Doctor</span>' : ''}${q.pending ? '<span class="pend">waiting</span>' : ''} <button data-off="${esc(q.id)}" style="padding:0 7px;font-size:12px">Take off</button></td></tr>`;
+  const who = (q, label) => `<tr><td>${esc(label)}</td><td><a href="#" data-id="${esc(q.id)}" draggable="true">${esc(person(q.id).name || q.name)}</a>${isDoctor(person(q.id)) ? ' <span class="tag doc">Doctor</span>' : ''}${q.pending ? '<span class="pend">waiting</span>' : ''}${mainHolds(q.id) ? '' : ` <button data-off="${esc(q.id)}" style="padding:0 7px;font-size:12px">Take off</button>`}</td></tr>`;
   const block = (r) => {
     const h = baseHolders(r.name, L), run = h.length ? runs[r.name] : null, b = [];
     let rows, tag = '';
     if (r.kind === 'One Person') {
       rows = h.map(q => who(q, 'Assigned')).join('');
       if (r.code === 'IC' && h.length && data.mainIc && h[0].id !== data.mainIc) tag = ' <span class="tag warn">Stand-in</span>';
-      b.push(`<button data-as="${esc(r.code)}">${h.length ? 'Change…' : 'Assign…'}</button>`);
+      if (!(r.code === 'IC' && h.length && mainHolds(h[0].id))) b.push(`<button data-as="${esc(r.code)}">${h.length ? 'Change…' : 'Assign…'}</button>`);
     } else if (r.kind === 'Team') {
       const tl = h.find(q => heldBy(q).lead);
       rows = (tl ? who(tl, 'Team Leader') : h.length ? '<tr class="warnrow"><td>Team Leader</td><td>No Team Leader yet</td></tr>' : '') + h.filter(q => q !== tl).map(q => who(q, 'Member')).join('');
@@ -3277,6 +3329,7 @@ function renderHeader() {
   const b = [];
   if (TV) duty = store.get('duty', null);
   if (isPractice()) b.push('<div class="test" id="practice-bar" style="background:#f78c1e;color:#1b1b1b;font-weight:700">Practice: today is not a duty day, so nothing counts.' + (duty.warn && !TV ? ' ' + esc(duty.warn) : '') + '</div>');
+  if (updateWorker && VIEW) updateWorker.postMessage('skip');
   if (updateWorker && !TV) note('update-' + APP_VERSION, 'A new version of the dashboard is ready. Press Update now (takes a few seconds).', 'update');
   if (data && !isToday()) b.push('<div>This is the copy from ' + esc(data.date) + '. Connect to the internet to load today.</div>');
   else if (data && data.fetchedAt && Date.now() - data.fetchedAt > STALE_MS) b.push('<div>Last updated ' + ago(data.fetchedAt) + '. ' + (navigator.onLine ? 'Trying again…' : 'No internet: showing the last copy.') + '</div>');
@@ -3295,6 +3348,7 @@ function renderHeader() {
   }
   if (!TV && edit && edit.dirty) b.push('<div>Pin changes not saved yet (kept on this laptop). Save and lock needs internet.</div>');
   if (!TV && problems.length) note('problems-' + problems.length, problems.length + ' saved action(s) were refused by the tracker. Open them to see why and what to do.', 'problems');
+  if (lastError && VIEW) b.push('<div>' + esc(lastError) + ' This is the last copy.</div>');
   if (lastError && !TV) b.push('<div>' + esc(lastError) + (lastError.indexOf('Sign in') !== -1 ? '<button id="bn-si">Sign in</button>' : '') + '</div>');
   $('banners').innerHTML = b.join('');
   document.documentElement.style.setProperty('--bh', $('banners').offsetHeight + 'px');
@@ -4549,7 +4603,7 @@ const isPractice = (d) => !!duty && !duty.days.includes(d ? ymd(d) : ymd(Date.no
 const practiceTag = (d) => isPractice(d) ? '<span class="practice">Practice</span>' : '';
 
 /** Firebase says something changed somewhere: show it at once. */
-function liveChange() { if (data && !TV) soon(120); }
+function liveChange() { if (VIEW) watchNow(); else if (data && !TV) soon(120); }
 let soonTimer = 0;
 let again = false;
 function soon(ms) { clearTimeout(soonTimer); soonTimer = setTimeout(() => { if (refreshing) again = true; else refresh(false); }, ms || 1500); }
@@ -4564,7 +4618,33 @@ function lateOuts(before, after) {
     note('lateout-' + b.id + '-' + p.timeOut, person(b.id).name + ' was timed out on another device at ' + hhmm(p.timeOut) + ', so they are no longer at ' + (pl ? pl.name : 'their post') + '. If that is wrong, open their card and press Back on duty.');
   });
 }
+/** Officers who only look: the whole day from the shared picture, up to about 90 seconds old. Nothing can be saved from here. */
+let looking = false, lookAgain = false, mapAsked = false;
+async function watchNow() {
+  if (looking) { lookAgain = true; return; }
+  if (!navigator.onLine) { if (!data && !$('gbtn').firstChild) showGate('No internet', 'Connect to see the duty map.', true); render(); return; }
+  looking = true; lastError = '';
+  try {
+    const b = await bridge(); b.setRole('phone');
+    if (!(await b.signedIn())) { data = null; session = null; store.del('data'); if (!document.querySelector('#gbtn button')) showGate('Sign in', 'Officers only. Sign in once with internet.'); return; }
+    const r = await b.handle('watch', {}); setDuty(b);
+    data = Object.assign({}, r, { fetchedAt: Date.now(), officer: r.officer }); store.set('data', data);
+    $('view-full').classList.toggle('hidden', !(r.map && r.map.may));
+    if ($('app').classList.contains('hidden')) showApp(); else render();
+  } catch (e) {
+    if (e.code === 'NOT_OFFICER') { data = null; session = null; store.del('data'); showGate('One moment…', '', true); noAccess(); }
+    else { lastError = e.message; if (!data) showGate('The duty map could not load', (e.message || 'Check the internet.') + ' It tries again by itself.', true); else render(); }
+  } finally { looking = false; if (lookAgain) { lookAgain = false; setTimeout(watchNow, 500); } }
+}
+if (VIEW) {
+  setInterval(() => { if (!document.hidden) watchNow(); }, 30000); addEventListener('online', watchNow); document.addEventListener('visibilitychange', () => { if (!document.hidden) watchNow(); });
+  const seat = () => (innerWidth <= 860 ? document.body : document.querySelector('.mapwrap')).appendChild($('cards')); seat(); addEventListener('resize', seat);      // on a phone a card also opens over the list
+  document.querySelectorAll('.vtabs button').forEach(x => x.onclick = () => { document.body.dataset.v = x.dataset.v; document.querySelectorAll('.vtabs button').forEach(y => y.classList.toggle('on', y === x)); closeAllCards(); if (x.dataset.v === 'map') recenter(); });
+}
+/** Officers who may not change the map, and everyone on a phone, get the view. What waits to be sent stays on this device. */
+function goView() { store.del('data'); location.replace('./?view'); }
 async function refresh(manual, first) {
+  if (VIEW) { watchNow(); return; }
   if (TV || refreshing || switching) return;
   if (isPass() && Date.now() >= who.ends) { passOver(); return; }
   if (!navigator.onLine) { if (manual) toast('No internet: showing the last copy.'); render(); return; }
@@ -4572,6 +4652,10 @@ async function refresh(manual, first) {
   refreshing = true; lastError = ''; renderHeader();
   try {
     freshNow = null;
+    if (!mapAsked && !isPass() && !over) {                      // before anything is loaded: is this officer one who may change the map?
+      const m = await (await bridge()).mapAccess(); mapAsked = true;
+      if (m.lock && (!m.may || (!FULL && Math.min(innerWidth, innerHeight) < 600))) { goView(); return; }
+    }
     let rosterChanged = false;
     if (manual || forceSend || Date.now() - lastSend >= BATCH_MS || queue.ops.length >= 30) {
       forceSend = false;
@@ -4585,6 +4669,8 @@ async function refresh(manual, first) {
     lateOuts((data && data.date === res.date && data.people) || [], res.people || []);
     data = Object.assign(data || {}, res, { fetchedAt: Date.now() }, needBoot ? { bootAt: Date.now(), officer: res.officer || (auth && auth.email) || '' } : {});
     keepWho(res, needBoot);
+    if (res.map && !res.map.may) { goView(); return; }
+    if (res.map && res.map.lock) nameStandIn();
     if (needBoot && !res.patients) delete data.patients;
     if (!res.logistics) delete data.logistics;
     if (needBoot) data.modTag = res.mod || ''; else if ((res.mod || '') !== (data.modTag || '')) { data.bootAt = 0; soon(200); }      // turned ON or OFF, or another list of Scribes
@@ -4599,6 +4685,7 @@ async function refresh(manual, first) {
     if (manual) toast('Up to date.');
   } catch (e) {
     if (e.code === 'HANDS') return;
+    if (e.code === 'NO_MAP') { goView(); return; }
     if (e.code === 'PASS_ENDED' || (e.code === 'NOT_OFFICER' && (isPass() || over))) { passOver(); return; }      // records that wait are never erased
     if (e.code === 'NOT_OFFICER') { wipe('removed'); return; }
     if (e.code === 'SIGN_IN') { auth = null; session = null; store.del('auth'); store.del('session'); lastError = 'Sign in again to keep the dashboard up to date.'; }
@@ -4608,6 +4695,12 @@ async function refresh(manual, first) {
     refreshing = false; render();
     if (again) { again = false; soon(300); }
   }
+}
+
+/** The stand-in Incident Commander can change the map from their own account while they hold the role: this laptop tells Firebase who it is. */
+function nameStandIn() {
+  const ic = baseRoles().find(r => r.code === 'IC'), h = ic && baseHolders(ic.name)[0];
+  bridge().then(b => b.nameIc(h && h.id !== data.mainIc ? h.id : '')).catch(() => { /* tried again at the next refresh */ });
 }
 
 // ---------------- TV view (second screen) ----------------
@@ -4823,7 +4916,7 @@ setInterval(() => { if (!document.hidden) refresh(false); }, POLL_MS);
 setInterval(renderHeader, 30000);
 
 // ---------------- Offline file and updates ----------------
-if ('serviceWorker' in navigator && !TV) {
+if ('serviceWorker' in navigator && (!TV || VIEW)) {
   navigator.serviceWorker.register('sw.js').then(reg => {
     reg.update().catch(() => {});
     const watch = (w) => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { updateWorker = w; render(); } });
@@ -4838,6 +4931,7 @@ if ('serviceWorker' in navigator && !TV) {
 (async function start() {
   try { await loadMap(); setupDrop(); } catch (e) { $('map').innerHTML = '<p style="padding:20px">The map file could not be loaded.</p>'; }
   if (!pendingCount() && data && data.lastDutyDay && ymd(Date.now()) > data.lastDutyDay && Date.now() - new Date(data.lastDutyDay + 'T00:00:00+08:00') > 2 * 86400000) { wipe('ended'); return; }
+  if (VIEW) { if (data) showApp(); watchNow(); return; }
   if (TV) { if (data) showApp(); else showGate('TV view', 'Open the dashboard on this laptop first, then open the TV view from it.'); $('gbtn').innerHTML = ''; return; }
   if (over) { passGate(); return; }
   if (isPass() && Date.now() >= who.ends) { passOver(); return; }
@@ -4851,6 +4945,6 @@ if ('serviceWorker' in navigator && !TV) {
   }
 })();
 </script>
-<script type="module">import('../lib/mods.js').then((m) => m.start('dashboard', bridge)).catch((e) => console.warn('Modules', e));</script>
+<script type="module">if (!(typeof VIEW !== 'undefined' && VIEW)) import('../lib/mods.js').then((m) => m.start('dashboard', bridge)).catch((e) => console.warn('Modules', e));</script>
 </body>
 </html>
