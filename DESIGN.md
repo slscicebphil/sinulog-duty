@@ -76,7 +76,7 @@ The switch is `patients` in `settings/main`: `{ on, real, approvedBy, approvedOn
 - **The role.** An action made while the module is ON has the mark `pm`. It is always worked out with the role Scribe, also after the module is turned OFF, so places and hours never change.
 
 ## Logistics: a module, OFF and blank (0.8)
-The switch is `logistics` in `settings/main`: `{ on }`. Missing = OFF. While OFF no page loads any of its files, and the rules refuse every reading and saving (a manager can still see it, for the backup). Base laptop only, officers only: the one-day pass opens nothing, phones never load it.
+The switch is `logistics` in `settings/main`: `{ on }`. Missing = OFF. While OFF no page loads any of its files, and the rules refuse every reading and saving (a manager can still see it, for the backup). Officers only, on the Base laptop and on the website's Logistics page: the one-day pass opens nothing, the scanner never loads it. Screens since 0.10: kits with slots, containers (`box`), categories (`way`).
 | Path | Holds | Read | Write |
 | --- | --- | --- | --- |
 | `logi/<id>` | one action: `{ kind, d (text), by, srv }`. What `d` holds for each kind is in the first comment of `logistics/book.js` | officers | officers add, with their own email and Google's time; managers also from a backup. Never changed. Delete: managers, only before the first duty day or after the last one |
