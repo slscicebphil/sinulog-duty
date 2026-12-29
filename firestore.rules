@@ -217,6 +217,13 @@ service cloud.firestore {
     }
     // ---------- End of Logistics ----------
 
+    // ---------- Links to the group's files, for the Files page of the website ----------
+    // files/officers: every approved officer. files/maintainers (the tracker, the masterlist, the backups): maintainers only. A one-day pass opens neither.
+    match /files/{who} {
+      allow get: if manager() || (officer() && who == 'officers');
+      allow create, update: if manager() && who in ['officers', 'maintainers'] && honest() && new().keys().hasOnly(['list', 'by', 'srv']) && new().list is list && new().list.size() <= 60;
+    }
+
     // Anything not named above is refused.
   }
 }
