@@ -3,40 +3,44 @@
  *
  * Every action is one record that is never changed; what is where, what was used and what is missing is always worked out from all of them.
  *   { id, srv (Google's time), by, kind, d }
- *   set    { what: 'way' | 'item' | 'kit' | 'piece', key, v: {only what changed} }      the lists the officers make; it starts blank
+ *   set    { what: 'way' | 'item' | 'box' | 'kit' | 'piece', key, v: {only what changed} }      the lists the officers make; it starts blank
  *   move   { from, to, lines: [{ i: item, n }], pieces: [piece], who, note }           from or to: a place, or 'new', 'used', 'gone', 'lost'
  *   count  { at: place, lines: [{ i, n }], pieces: [those that are there], note }      what was really found; the difference is worked out
  *   go     { kit, to: 'BASE' | station, who, note }                                    a whole kit goes out or comes back
  *   state  { piece, state, note }                                                      Good, Damaged...
  *   undo   { of: record }
- * A place: 'stock' (the stockpile at Base), 'kit:<key>', 'at:<station>' (loose things at a station).
+ * A place: 'box:<key>' (a container of the stockpile), 'stock' (in the stockpile, not put away in a container yet), 'kit:<key>', 'at:<station>' (loose things at a station).
+ * On the screen a 'way' is a Category. A container (box) may also have rack, shelf and bin: kept for a real warehouse later, not shown yet.
+ * Records saved together have the same id but for the last two digits (Labc-00, Labc-01): the History shows them as one, and Undo takes them back together.
  *
  * How a thing leaves (way.after) decides what a missing one means after a count:
  *   'gone' (expendable) and 'slow' (consumable): it was USED.    'back' (the same one returns) and 'swap' (rotable): it is MISSING.
  */
-export const AFTER = { back: 'The same one must come back', swap: 'One goes out, another one comes in for it', gone: 'It is used at once and stays with the patient', slow: 'It is used little by little until it is empty' };
-/** Offered with one button, never there by themselves. The four that the group named. */
-export const USUAL = [['Comes back', 'back'], ['Rotable', 'swap'], ['Expendable', 'gone'], ['Consumable', 'slow']];
+export const AFTER = { slow: 'Used little by little until it is empty', gone: 'Used once, then it is gone', back: 'Comes back. A broken one can be replaced', swap: 'One goes out, another one comes in for it' };
+/** The three categories to start with, chosen by the group on 29 December 2026. More can be added on the screen. */
+export const USUAL = [['Consumables', 'slow'], ['Expendables', 'gone'], ['Tools/Equipment', 'back']];
+/** Things that must come back: they need a picture, and can have a code each. */
+export const isTool = (w) => !!w && (w.after === 'back' || w.after === 'swap');
 export const STATES = ['Good', 'Damaged', 'Incomplete', 'Being repaired or cleaned'];
-export const KINDS = ['set', 'move', 'count', 'go', 'state', 'undo'], WHAT = ['way', 'item', 'kit', 'piece'];
+export const KINDS = ['set', 'move', 'count', 'go', 'state', 'undo'], WHAT = ['way', 'item', 'box', 'kit', 'piece'];
 const OUT = ['used', 'gone', 'lost'], day = (t) => new Date(t + 28800000).toISOString().slice(0, 10), whole = (n) => Number.isInteger(n) && n >= 0 && n <= 100000;
-export const isPlace = (p) => /^(stock|kit:[A-Za-z0-9_-]{1,40}|at:[A-Z0-9]{1,12})$/.test(String(p));
+export const isPlace = (p) => /^(stock|(?:kit|box):[A-Za-z0-9_-]{1,40}|at:[A-Z0-9]{1,12})$/.test(String(p));
 
 /** All records -> the state now. */
 export function workOut(records) {
-  const s = { way: {}, item: {}, kit: {}, piece: {}, has: { stock: {} }, log: [], days: {}, undone: new Set() }, list = records.slice().sort((a, b) => a.srv - b.srv || (a.id < b.id ? -1 : 1));
+  const s = { way: {}, item: {}, box: {}, kit: {}, piece: {}, has: { stock: {} }, log: [], days: {}, undone: new Set() }, list = records.slice().sort((a, b) => a.srv - b.srv || (a.id < b.id ? -1 : 1));
   list.forEach((r) => { if (r.kind === 'undo' && r.d && r.d.of) s.undone.add(r.d.of); });
   const bag = (p) => (s.has[p] = s.has[p] || {}), put = (p, i, n) => { const b = bag(p); b[i] = (b[i] || 0) + n; }, note = (r, k, i, n) => { const d = (s.days[day(r.srv)] = s.days[day(r.srv)] || { used: {}, missing: {}, found: {}, gone: {}, lost: {}, came: {} }); d[k][i] = (d[k][i] || 0) + n; };
   const usedUp = (i) => { const w = s.way[(s.item[i] || {}).way]; return !w || w.after === 'gone' || w.after === 'slow'; };
   for (const r of list) {
     const d = r.d || {}, e = { id: r.id, kind: r.kind, t: r.srv, by: r.by, d, undone: s.undone.has(r.id), diff: [] };
     s.log.push(e); if (e.undone) continue;
-    if (r.kind === 'set' && WHAT.includes(d.what) && d.key) { const o = s[d.what][d.key] = Object.assign(s[d.what][d.key] || { key: d.key }, d.v); if (d.what === 'kit' && !o.where) { o.where = 'BASE'; bag('kit:' + d.key); } if (d.what === 'piece' && !o.place) { o.place = 'stock'; o.state = 'Good'; o.since = r.srv; } }
+    if (r.kind === 'set' && WHAT.includes(d.what) && d.key) { e.fresh = !s[d.what][d.key]; const o = s[d.what][d.key] = Object.assign(s[d.what][d.key] || { key: d.key }, d.v); if (d.what === 'kit' && !o.where) { o.where = 'BASE'; bag('kit:' + d.key); } if (d.what === 'piece' && !o.place) { o.place = isPlace(o.at) ? o.at : 'stock'; o.state = 'Good'; o.since = r.srv; note(r, 'came', o.item, 1); } }
     else if (r.kind === 'move') {
       (d.lines || []).forEach(({ i, n }) => { if (d.from !== 'new') put(d.from, i, -n); if (!OUT.includes(d.to)) put(d.to, i, n); else note(r, d.to, i, n); if (d.from === 'new') note(r, 'came', i, n); });
       (d.pieces || []).forEach((k) => { const p = s.piece[k]; if (!p) return; if (OUT.includes(d.to)) note(r, d.to, p.item, 1); p.place = d.to; p.who = d.who || ''; p.since = r.srv; });
     } else if (r.kind === 'count') {
-      (d.lines || []).forEach(({ i, n }) => { const was = bag(d.at)[i] || 0; if (n !== was) { e.diff.push([i, n - was]); note(r, n > was ? 'found' : usedUp(i) ? 'used' : 'missing', i, Math.abs(n - was)); } bag(d.at)[i] = n; });
+      (d.lines || []).forEach(({ i, n }) => { const was = bag(d.at)[i] || 0; if (n !== was) { e.diff.push([i, n - was, '', was]); note(r, n > was ? 'found' : usedUp(i) ? 'used' : 'missing', i, Math.abs(n - was)); } bag(d.at)[i] = n; });
       if (d.pieces) { const here = new Set(d.pieces); Object.values(s.piece).forEach((p) => { if (p.place === d.at && !here.has(p.key)) { p.place = 'missing'; p.lastAt = d.at; p.since = r.srv; e.diff.push([p.item, -1, p.key]); note(r, 'missing', p.item, 1); } else if (here.has(p.key) && p.place !== d.at) { p.place = d.at; p.who = ''; p.since = r.srv; e.diff.push([p.item, 1, p.key]); note(r, 'found', p.item, 1); } }); }
     } else if (r.kind === 'go') { const k = s.kit[d.kit]; if (k) { k.where = d.to; k.who = d.to === 'BASE' ? '' : d.who || ''; k.since = r.srv; k.counted = false; } }
     else if (r.kind === 'state') { const p = s.piece[d.piece]; if (p) { p.state = d.state; p.stateNote = d.note || ''; } }
@@ -54,60 +58,99 @@ export function contents(s, place) {
 }
 export const name = (s, i) => (s.item[i] || {}).name || '(removed item)';
 export const alive = (s, what) => Object.values(s[what]).filter((x) => !x.off).sort((a, b) => String(a.name || a.code).localeCompare(String(b.name || b.code), undefined, { numeric: true }));
+/** Every place of the stockpile: things not put away yet, then the containers. */
+export const shelves = (s) => ['stock', ...Object.values(s.box).filter((b) => !b.off || piecesAt(s, 'box:' + b.key).length || Object.values(s.has['box:' + b.key] || {}).some((n) => n)).sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true })).map((b) => 'box:' + b.key)];          // a removed one still counts while something is in it (after an Undo)
+/** How many of an item the whole stockpile has. */
+export const stockOf = (s, i) => shelves(s).reduce((n, p) => n + amount(s, p, i), 0);
+/** Where to take n of an item from: the place that has the most first, so that few places are opened. Pieces: only good ones, by their code. */
+export function takeFrom(s, i, n) {
+  const out = [];
+  if ((s.item[i] || {}).one) { shelves(s).flatMap((p) => piecesAt(s, p, i)).filter((p) => p.state === 'Good').sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true })).slice(0, n).forEach((p) => { const x = out.find((y) => y.p === p.place); if (x) { x.n++; x.pieces.push(p.key); } else out.push({ p: p.place, n: 1, pieces: [p.key] }); }); return out; }
+  shelves(s).map((p) => ({ p, n: amount(s, p, i) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).forEach((x) => { if (n > 0) { const k = Math.min(n, x.n); out.push({ p: x.p, n: k }); n -= k; } }); return out;
+}
 /** What a kit still needs to be full: [{ i, want, have, need, stock }]. */
-export const refill = (s, k) => ((s.kit[k] || {}).list || []).filter((l) => l.n > 0).map((l) => { const have = amount(s, 'kit:' + k, l.i); return { i: l.i, want: l.n, have, need: Math.max(0, l.n - have), stock: amount(s, 'stock', l.i) }; });
+export const refill = (s, k) => ((s.kit[k] || {}).list || []).filter((l) => l.n > 0).map((l) => { const have = amount(s, 'kit:' + k, l.i); return { i: l.i, want: l.n, have, need: Math.max(0, l.n - have), stock: stockOf(s, l.i) }; });
 /** Items at or under their warning level, or under zero (then someone has to count again). */
-export const low = (s) => alive(s, 'item').map((i) => ({ i: i.key, n: amount(s, 'stock', i.key), at: +i.low || 0 })).filter((x) => x.n < 0 || (x.at > 0 && x.n <= x.at));
+export const low = (s) => alive(s, 'item').map((i) => ({ i: i.key, n: stockOf(s, i.key), at: +i.low || 0, again: shelves(s).some((p) => amount(s, p, i.key) < 0) })).filter((x) => x.again || (x.at > 0 && x.n <= x.at));
 /** Everything that is not at Base now. */
 export const away = (s) => ({ kits: alive(s, 'kit').filter((k) => k.where !== 'BASE'), pieces: Object.values(s.piece).filter((p) => !p.off && /^at:/.test(p.place)), missing: Object.values(s.piece).filter((p) => !p.off && ['missing', 'lost'].includes(p.place)),
   loose: Object.keys(s.has).filter((p) => /^at:/.test(p)).map((p) => ({ at: p, list: contents(s, p).filter((x) => !(s.item[x.i] || {}).one) })).filter((x) => x.list.length) });
 
+/** Is this kit or container there, and not removed? 'stock' always is. */
+const open = (s, p) => p === 'stock' || (/^(kit|box):/.test(String(p)) && !!s[p.slice(0, 3)][p.slice(4)] && !s[p.slice(0, 3)][p.slice(4)].off);
 /** '' = this can be saved, else what is wrong in plain words. ids of the lines must exist, and nobody can take more than there is. */
 export function check(s, kind, d) {
   const str = (x, m) => x === undefined || (typeof x === 'string' && x.length <= m), bad = 'This can’t be read. Nothing was saved.';
   if (!KINDS.includes(kind) || !d || typeof d !== 'object' || !str(d.note, 300) || !str(d.who, 40)) return bad;
   const lines = d.lines || [], pieces = d.pieces || []; if (!Array.isArray(lines) || !Array.isArray(pieces) || lines.length > 200 || pieces.length > 200) return bad;
-  for (const l of lines) { if (!l || !s.item[l.i]) return bad; if (s.item[l.i].one) return name(s, l.i) + ' is tracked one by one. Choose the pieces.'; if (!whole(l.n)) return 'Type whole numbers only.'; }
+  for (const l of lines) { if (!l || !s.item[l.i]) return bad; if (s.item[l.i].one) return name(s, l.i) + ' has a code on each one. Choose which ones.'; if (!whole(l.n)) return 'Type whole numbers only.'; }
   if (new Set(lines.map((l) => l.i)).size !== lines.length || new Set(pieces).size !== pieces.length || pieces.some((p) => !s.piece[p])) return bad;
   if (kind === 'set') {
     const v = d.v || {}, others = alive(s, d.what || 'item').filter((x) => x.key !== d.key), same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(), was = (s[d.what] || {})[d.key], x = Object.assign({}, was, v);
     if (!WHAT.includes(d.what) || !/^[A-Za-z0-9_-]{1,40}$/.test(String(d.key))) return bad;
     if (x.off) { if (!was || was.off) return '';
-      if (d.what === 'way') return alive(s, 'item').some((i) => i.way === d.key) ? 'Some items still leave this way. Change them first.' : '';
+      if (d.what === 'way') return alive(s, 'item').some((i) => i.way === d.key) ? 'Some items are still in this category. Change them first.' : '';
       if (d.what === 'kit') return was.where !== 'BASE' || contents(s, 'kit:' + d.key).length ? 'Bring this kit back and empty it into the stockpile first.' : '';
+      if (d.what === 'box') return contents(s, 'box:' + d.key).length ? 'There are still things in this container. Take them out first.' : '';
       if (d.what === 'item') return Object.keys(s.has).some((p) => amount(s, p, d.key)) || alive(s, 'kit').some((k) => (k.list || []).some((l) => l.i === d.key && l.n)) || alive(s, 'piece').some((p) => p.item === d.key) ? 'This item is still somewhere, or on a kit’s list. Count it to zero and take it off the lists first.' : '';
       return ''; }
-    if (d.what === 'piece') { if (!str(x.code, 20) || !String(x.code || '').trim()) return 'Give it a short code, for example BP-01.'; if (others.some((o) => same(o.code, x.code))) return 'The code ' + x.code + ' is already used.'; if (!s.item[x.item] || !s.item[x.item].one) return 'Choose what it is.'; if (!x.pic) return 'A photo is needed.'; if (!str(x.note, 300)) return bad; return ''; }
+    if (d.what === 'piece') { if (!str(x.code, 20) || !String(x.code || '').trim()) return 'Give it a short code, for example BP-01.'; if (others.some((o) => same(o.code, x.code))) return 'The code ' + x.code + ' is already used.'; if (!s.item[x.item] || !s.item[x.item].one) return 'Choose what it is.'; if (!x.pic && !s.item[x.item].pic) return 'A picture is needed.'; if (!str(x.note, 300) || !str(x.pic, 60)) return bad; if (x.at !== undefined && !open(s, x.at)) return bad; return ''; }
     if (!String(x.name || '').trim()) return 'Give it a name first.'; if (!str(x.name, 80)) return 'The name is too long.'; if (others.some((o) => same(o.name, x.name))) return 'There is already one with the name ' + x.name + '.';
-    if (d.what === 'way' && !AFTER[x.after]) return 'Choose what happens after.';
-    if (d.what === 'item') { if (!s.way[x.way] || s.way[x.way].off) return 'Choose how it leaves.'; if (x.low !== undefined && !whole(x.low)) return 'Type whole numbers only.'; if (was && !!was.one !== !!x.one && (Object.keys(s.has).some((p) => amount(s, p, d.key)) || Object.values(s.piece).some((p) => p.item === d.key))) return 'There are already some of these, so “one by one” can’t change. Make a new item instead.'; }
+    if (!str(x.note, 300) || !str(x.pic, 60) || !str(x.color, 20)) return bad; if (d.what === 'way' && !AFTER[x.after]) return 'Choose what happens to it.';
+    if (d.what === 'box' && !(str(x.rack, 20) && str(x.shelf, 20) && str(x.bin, 20))) return bad;
+    if (d.what === 'item') { if (!s.way[x.way] || s.way[x.way].off) return 'Choose a category.'; if (isTool(s.way[x.way]) && !x.pic) return 'A picture is needed for ' + s.way[x.way].name + '.'; if (x.low !== undefined && !whole(x.low)) return 'Type whole numbers only.'; if (was && !!was.one !== !!x.one && (Object.keys(s.has).some((p) => amount(s, p, d.key)) || Object.values(s.piece).some((p) => p.item === d.key))) return 'There are already some of these, so this can’t change. Make a new item instead.'; }
     if (d.what === 'kit' && x.list && (!Array.isArray(x.list) || x.list.length > 200 || x.list.some((l) => !s.item[l.i] || !whole(l.n)))) return 'Type whole numbers only.';
     return '';
   }
   if (kind === 'move') {
     if (!(isPlace(d.from) || d.from === 'new' || (!lines.length && ['missing', ...OUT].includes(d.from))) || !(isPlace(d.to) || OUT.includes(d.to)) || d.from === d.to || (d.from === 'new' && OUT.includes(d.to))) return bad;
     if (!pieces.length && !lines.some((l) => l.n > 0)) return 'Type how many first.'; if (lines.some((l) => l.n < 1)) return bad;
-    for (const p of [d.from, d.to]) if (/^kit:/.test(p) && (!s.kit[p.slice(4)] || s.kit[p.slice(4)].off)) return bad;
+    if (/^(kit|box):/.test(d.to) && !open(s, d.to)) return bad; if (/^(kit|box):/.test(d.from) && !s[d.from.slice(0, 3)][d.from.slice(4)]) return bad;
     if (d.from !== 'new') for (const l of lines) { const n = amount(s, d.from, l.i); if (l.n > n) return 'There ' + (n === 1 ? 'is only 1 ' : 'are only ' + Math.max(0, n) + ' ') + name(s, l.i) + ' there. If that is wrong, count first.'; }
     if (d.from === 'new' && pieces.length) return bad;
     for (const p of pieces) if (s.piece[p].place !== d.from) return s.piece[p].code + ' is not there any more. Look at the list again.';
     return '';
   }
-  if (kind === 'count') return !isPlace(d.at) || (/^kit:/.test(d.at) && !s.kit[d.at.slice(4)]) ? bad : !lines.length && !d.pieces ? 'Type how many first.' : '';
+  if (kind === 'count') return !isPlace(d.at) || (/^(kit|box):/.test(d.at) && !open(s, d.at)) ? bad : !lines.length && !d.pieces ? 'Type how many first.' : '';
   if (kind === 'go') { const k = s.kit[d.kit]; return !k || k.off || !/^[A-Z0-9]{1,12}$/.test(String(d.to)) ? bad : k.where === d.to ? k.name + ' is already there.' : ''; }
   if (kind === 'state') return !s.piece[d.piece] || !str(d.state, 60) || !d.state ? bad : '';
   const r = s.log.find((e) => e.id === d.of); return !r || r.kind === 'undo' ? bad : r.undone ? 'This was already undone.' : r.kind === 'set' ? 'Change it in Set up instead.' : '';
 }
 
-/** One line for the History, in plain words. label(place) and person(id) come from the page. */
+const and = (l) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]);
+const codes = (s, k) => (s.piece[k] ? s.piece[k].code : 'one that was removed'), named = (s, k) => codes(s, k) + ' (' + name(s, (s.piece[k] || {}).item) + ')';
+/** One record in plain words: { text, items }. label(place) and person(id) come from the page. */
 export function tell(s, e, label, person) {
-  const d = e.d, what = (l, p) => [...(l || []).map((x) => x.n + ' ' + name(s, x.i)), ...(p || []).map((k) => (s.piece[k] ? s.piece[k].code : 'a piece'))], who = d.who ? ' with ' + person(d.who) : '', kit = (k) => (s.kit[k] || {}).name || 'a kit';
-  if (e.kind === 'move') { const w = what(d.lines, d.pieces), t = ['missing', ...OUT].includes(d.from) && !(d.lines || []).length ? 'Found again, now in ' + label(d.to) : d.from === 'new' ? 'Received into ' + label(d.to) : d.to === 'used' ? 'Used, from ' + label(d.from) : d.to === 'gone' ? 'Thrown away or given away, from ' + label(d.from) : d.to === 'lost' ? 'Lost, from ' + label(d.from) : 'From ' + label(d.from) + ' to ' + label(d.to); return { text: t + who, items: w }; }
-  if (e.kind === 'count') return { text: 'Counted ' + label(d.at), items: e.diff.length ? e.diff.map(([i, n, k]) => { const w = (s.way[(s.item[i] || {}).way] || {}).after; return k ? (s.piece[k] || {}).code + ' ' + name(s, i) + (n > 0 ? ': found here' : ': not there, so missing') : name(s, i) + ': ' + (n > 0 ? n + ' more than expected' : -n + ' less than expected, so ' + (w === 'back' || w === 'swap' ? 'missing' : 'used')); }) : ['Everything as expected'] };
+  const d = e.d, kit = (k) => (s.kit[k] || {}).name || 'a kit', who = d.who ? ', with ' + person(d.who) : '', stock = (p) => p === 'stock' || /^box:/.test(p);
+  if (e.kind === 'move') {
+    const l = [...(d.lines || []).map((x) => x.n + ' ' + name(s, x.i)), ...(d.pieces || []).map((k) => named(s, k))], few = l.length <= 2, W = few ? and(l) : l.length + ' kinds of things', one = few && l.length === 1 && ((d.lines || [])[0] || { n: 1 }).n === 1, was = one ? ' was ' : ' were ';
+    const t = d.how === 'replace' ? named(s, d.pieces[0]) + ' took the place of ' + codes(s, d.old) + ' in ' + label(d.to) : ['missing', ...OUT].includes(d.from) ? W + was + 'found again, now in ' + label(d.to) : d.from === 'new' ? W + ' arrived, now in ' + label(d.to) : d.to === 'used' ? W + was + 'used, from ' + label(d.from) : d.to === 'gone' ? W + was + 'thrown away or given away, from ' + label(d.from) : d.to === 'lost' ? W + was + 'lost, from ' + label(d.from)
+      : !few && /^kit:/.test(d.to) && stock(d.from) ? label(d.to) + ' was filled from ' + label(d.from) : /^at:/.test(d.from) && stock(d.to) ? W + ' came back from ' + label(d.from) + ', now in ' + label(d.to) : W + ' went from ' + label(d.from) + ' to ' + label(d.to);
+    return { text: t + who, items: few ? [] : l };
+  }
+  if (e.kind === 'count') return { text: label(d.at) + ' was counted', items: e.diff.length ? e.diff.map(([i, n, k, was]) => { const back = isTool(s.way[(s.item[i] || {}).way]); return k ? named(s, k) + (n > 0 ? ': found here' : ': not there, so it is missing') : name(s, i) + ': ' + (n < 0 ? was + n + ' left, ' + -n + (back ? ' missing' : ' used') : was ? was + n + ', that is ' + n + ' more than expected' : String(n)); }) : ['Everything as expected'] };
   if (e.kind === 'go') return { text: kit(d.kit) + (d.to === 'BASE' ? ' came back to Base' : ' went to ' + label('at:' + d.to) + who), items: [] };
-  if (e.kind === 'state') return { text: ((s.piece[d.piece] || {}).code || 'A piece') + ': ' + d.state, items: [] };
+  if (e.kind === 'state') return { text: codes(s, d.piece) + ' is now: ' + d.state, items: [] };
   if (e.kind === 'undo') { const o = s.log.find((x) => x.id === d.of); return { text: 'Undone: ' + (o ? tell(s, o, label, person).text : 'an earlier record'), items: [] }; }
-  const v = d.v || {}, x = (s[d.what] || {})[d.key] || {}; return { text: ({ way: 'Way of leaving', item: 'Item', kit: 'Kit', piece: 'Piece' }[d.what] || '') + (v.off ? ' removed: ' : v.off === false ? ' put back: ' : ' saved: ') + (x.name || x.code || ''), items: [] };
+  const v = d.v || {}, x = (s[d.what] || {})[d.key] || {}, n = x.name || x.code || ''; return { text: v.off ? n + ' was removed' : v.off === false ? n + ' was put back' : e.fresh ? 'New ' + ({ way: 'category', item: 'item', box: 'container', kit: 'kit', piece: 'piece' }[d.what] || 'record') + ': ' + n : n + ' was changed', items: [] };
+}
+/** The History: what was saved together is one entry, newest first. { id, t, by, list, undone, can (Undo is possible) }. */
+export function entries(s) {
+  const out = new Map(); s.log.forEach((e) => { const id = String(e.id).replace(/-\d\d$/, ''), g = out.get(id); if (g) g.list.push(e); else out.set(id, { id, t: e.t, by: e.by, list: [e] }); });
+  return [...out.values()].map((g) => { const l = g.list.filter((e) => e.kind !== 'set'); return Object.assign(g, { undone: l.length > 0 && l.every((e) => e.undone), can: l.length > 0 && l.length === g.list.length && !l.some((e) => e.undone || e.kind === 'undo') }); }).reverse();
+}
+/** One entry in plain words. */
+export function tellAll(s, g, label, person) {
+  const l = g.list, f = l[0], d = f.d; if (l.length === 1) return tell(s, f, label, person);
+  const kinds = new Set(l.map((e) => e.kind)), stock = (p) => p === 'stock' || /^box:/.test(p), what = (e) => [...(e.d.lines || []).map((x) => x.n + ' ' + name(s, x.i)), ...(e.d.pieces || []).map((k) => named(s, k))];
+  const swap = l.find((e) => e.d.how === 'replace'); if (swap) return { text: tell(s, swap, label, person).text, items: l.filter((e) => e !== swap).map((e) => tell(s, e, label, person).text) };
+  if (kinds.size === 1 && kinds.has('move') && /^kit:/.test(d.to) && l.every((e) => e.d.to === d.to && stock(e.d.from))) return { text: label(d.to) + ' was filled', items: l.flatMap((e) => what(e).map((x) => x + ' from ' + label(e.d.from))) };
+  if (kinds.has('undo') && kinds.size === 1) return { text: 'Undone', items: l.map((e) => tell(s, e, label, person).text.replace(/^Undone: /, '')) };
+  const item = l.find((e) => e.kind === 'set' && e.d.what === 'item'), pieces = l.filter((e) => e.kind === 'set' && e.d.what === 'piece' && e.fresh), rest = l.filter((e) => e !== item && !pieces.includes(e) && !(item && e.d.what === 'way')), first = pieces.length && s.piece[pieces[0].d.key];
+  const more = pieces.length ? [pieces.length + ' ' + (item ? '' : name(s, first.item) + ' ') + 'with the ' + (pieces.length > 1 ? 'codes ' : 'code ') + and(pieces.map((e) => codes(s, e.d.key))) + ', in ' + label(first.at || 'stock')] : [];
+  if (item) return { text: tell(s, item, label, person).text, items: more.concat(rest.map((e) => tell(s, e, label, person).text)) };
+  if (pieces.length) return { text: 'New supplies arrived', items: more.concat(rest.map((e) => tell(s, e, label, person).text)) };
+  const t = l.map((e) => tell(s, e, label, person)); return { text: t[0].text, items: t[0].items.concat(t.slice(1).flatMap((x) => [x.text, ...x.items])) };
 }
 /** For the daily report: used today and what runs low, short enough for the box. */
 export function summary(s, d, max = 170) {
