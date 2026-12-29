@@ -50,20 +50,27 @@
 <script src="../lib/year.js"></script>
 <script src="../lib/qrcode.js"></script>
 <script>
-const SCAN = new URL('../scanner/', location.href).href, DASH = new URL('../dashboard/', location.href).href, HOME = new URL('../', location.href).href;
+const SCAN = new URL('../scanner/', location.href).href, DASH = new URL('../dashboard/', location.href).href, HOME = new URL('../', location.href).href, TEAM = new URL('/team/', location.href).href;
 const link = (u, t) => '<a href="' + u + '" target="_blank" rel="noopener">' + t + '</a>', list = (...x) => '<ul>' + x.map((y) => '<li>' + y + '</li>').join('') + '</ul>';
-const APPS = [['Phone scanner', 'For officers who scan ID cards', SCAN], ['Map dashboard', 'For the Base laptop', DASH], ['Maintainer page', 'People, officers, hours and backups', HOME]];
+const APPS = [['Team page', 'Start here: one sign-in, and a button for every app', TEAM], ['Phone scanner', 'For officers who scan ID cards', SCAN], ['Map dashboard', 'For the Base laptop', DASH], ['Maintainer page', 'People, officers, hours and backups', HOME]];
 const GUIDE = [
   ['Install on an iPhone', [
-    ['Open the scanner in Safari', 'Open ' + link(SCAN, 'the phone scanner') + ' in Safari, not in Messenger’s own browser.'],
+    ['Open the team page in Safari', 'Open ' + link(TEAM, 'the team page') + ' in Safari, not in Messenger’s own browser.'],
     ['Add it to the Home Screen', 'Tap the Share button, then <b>Add to Home Screen</b>, then <b>Add</b>.'],
-    ['Open it and sign in', 'Open it from the new icon. Tap <b>Sign in with Google</b> and choose your approved account.'],
-    ['Allow the camera', 'Tap <b>Start scanning</b>, then <b>Allow</b>. You are ready.']]],
+    ['Open it and sign in', 'Open it from the new icon. Tap <b>Sign in with Google</b> and choose your approved account. Once is enough for every app.'],
+    ['Open the scanner once', 'Tap <b>Scanner</b>, then <b>Start scanning</b>, then <b>Allow</b> the camera. Do this while you have internet. After that it also works with no signal.'],
+    ['The old scanner icon', 'If you have one: open it, go to <b>Sync</b> and wait for <b>Everything is sent</b>. Then remove that icon.']]],
   ['Install on Android', [
-    ['Open the scanner in Chrome', 'Open ' + link(SCAN, 'the phone scanner') + ' in Chrome, not in Messenger’s own browser.'],
+    ['Open the team page in Chrome', 'Open ' + link(TEAM, 'the team page') + ' in Chrome, not in Messenger’s own browser.'],
     ['Add it to the Home screen', 'Tap the three dots, then <b>Add to Home screen</b> or <b>Install app</b>.'],
-    ['Open it and sign in', 'Open it from the new icon. Tap <b>Sign in with Google</b> and choose your approved account.'],
-    ['Allow the camera', 'Tap <b>Start scanning</b>, then <b>Allow</b>. You are ready.']]],
+    ['Open it and sign in', 'Open it from the new icon. Tap <b>Sign in with Google</b> and choose your approved account. Once is enough for every app.'],
+    ['Open the scanner once', 'Tap <b>Scanner</b>, then <b>Start scanning</b>, then <b>Allow</b> the camera. Do this while you have internet. After that it also works with no signal.'],
+    ['The old scanner icon', 'If you have one: open it, go to <b>Sync</b> and wait for <b>Everything is sent</b>. Then remove that icon.']]],
+  ['Move between the apps', [
+    ['One sign-in', 'Sign in once on the ' + link(TEAM, 'team page') + '. The scanner, the duty map, Logistics and the maintainer page then know you.'],
+    ['Home', 'Every app has a <b>Home</b> button. It takes you back to the team page. Scans that wait to be sent stay safe.'],
+    ['Another Google Account', 'On the team page, open <b>Account</b>. Don’t do this on the Base laptop during duty: it also changes the duty map.'],
+    ['It says you have no access', 'Ask a maintainer to check the exact email of your Google Account.']]],
   ['Scan people', [
     ['Before you leave for duty', 'Open the scanner once with signal, so the newest list of people is on your phone.'],
     ['Time in', 'Tap <b>Start scanning</b> and point at the QR code. The phone shows the name and asks. Check that it is really them, then tap <b>Time in now</b>. Nothing is saved before you tap. The earliest time in counts.'],
@@ -76,7 +83,8 @@ const GUIDE = [
   ['Run the Base laptop', [
     ['Open the dashboard', 'Open ' + link(DASH, 'the map dashboard') + ' in Chrome and sign in.'],
     ['Open a station', 'Click a place on the map and set it to <b>Active</b>. Every place starts each day Inactive.'],
-    ['Send people', 'Choose people under <b>At Base</b>, then send them to a place with their roles.'],
+    ['Send people', 'Click the place and press <b>Deploy here…</b>. Tick the people, give each one a role, then press <b>Deploy</b>.'],
+    ['Fill an empty role', 'The card of each place lists every role, filled or not. Press <b>Assign…</b> beside an empty one and choose the person.'],
     ['Time people in when they arrive', 'Scan them when they come, not hours later: a scanned card is saved at once. If you type a name and choose it, the laptop asks <b>Time in or time out?</b> first. If a phone also scanned them, the earliest time counts.'],
     ['Time out without a time in', 'Choose <b>Time out: they are leaving</b>. It counts when the time in arrives from a phone. If none arrives in 10 minutes, the bell says so. If nobody scanned them when they came, give a maintainer their name and arrival time.'],
     ['Excused', 'Someone who must leave for a while first talks to the Incident Commander. Open their card and press <b>Excuse for a while…</b>. They can be away for up to 1 hour 30 minutes, not past 10 PM, and can’t be deployed. The laptop warns 15 minutes before.'],
@@ -84,11 +92,17 @@ const GUIDE = [
     ['Timed out by mistake', 'Open their card and press <b>Timed out by mistake…</b>. No time is lost.'],
     ['Radio calls', 'Press <b>Field</b> for roll calls, requests and announcements. Stations report by radio, and you type it in.'],
     ['The TV', 'Press <b>Open TV view</b> and drag that window to the TV. It never shows health details.']]],
+  ['Who can change the duty map', [
+    ['Two ways', 'Normally every officer can change it. A maintainer can limit it: ' + link(HOME, 'maintainer page') + ', <b>Duty map: who can change it</b>, <b>Turn ON</b>.'],
+    ['When it is limited', 'Only the ticked officers, the main Incident Commander, and a stand-in while they hold the role can change the map. The one-day pass works as before.'],
+    ['Everyone else', 'They see <b>View only</b>: the TV view on a laptop, the map or the list of places on a phone. It can be about 90 seconds old. They can still scan.'],
+    ['To undo', 'Press <b>Turn OFF</b> in the same place. Every officer can change the map again.']]],
   ['Stand-in Incident Commander', [
+    ['When', 'Only while the main Incident Commander has not timed in, has timed out, or is Excused. While they are on duty, nobody else can get the role.'],
     ['Who it can be', 'Only a registered volunteer or doctor with an official ID. Not a walk-in. They must agree first.'],
     ['Give the role', 'On the Base laptop, open the person’s card or the Base card, and choose the role <b>Incident Commander</b>.'],
     ['Two questions', 'The laptop first says until when they stand in: press <b>Continue</b>. Then it asks if they know and agreed: press <b>Yes, they are the stand-in</b>. With <b>No, go back</b>, nothing changes.'],
-    ['When the main one arrives', 'If the main Incident Commander was not on duty yet, the role goes to them by itself when they time in. If they were on duty already, an officer must give the role back.'],
+    ['When the main one is back', 'The role goes back to the main Incident Commander by itself when they time in, or when they are back from Excused.'],
     ['What the role opens', 'No settings. Volunteers ask the Incident Commander for permission to be excused.']]],
   ['Scribe (only when patient records are on)', [
     ['Before you start', 'A maintainer turns on <b>Patient records</b> on the maintainer page, presses <b>Load who can be a Scribe</b>, then saves the people. Real patients stay blocked until a maintainer allows them.'],
