@@ -43,7 +43,7 @@ window.SLSCIDash = (() => {
         await call('patientTotals', { day, patients: v.patients, hospital: v.hospital, groups: g, papers: r.papers === true }, 60000);
         if (rep.date !== day) return;
         let words = '', left = 0; g.forEach(q => { const t = (words ? ', ' : '') + q[1] + ' ' + q[0].toLowerCase(); if (words.length + t.length < 150) words += t; else left += q[1]; }); if (left) words += ', ' + left + ' others';
-        repSay('patients', String(v.patients)); repSay('hospital', String(v.hospital)); if (words) repSay('cases', words);
+        repAuto({ patients: v.patients, hospital: v.hospital, cases: words, hours: x.hours });          // the app's own numbers: what a person typed stays
         if (rep.data) rep.data.patients = { patients: v.patients, hospital: v.hospital, papers: r.papers === true };
         m = v.patients + ' patients filled in.' + (r.papers ? '' : ' Not every paper is checked yet: open Patients and papers, then Papers.');
       } catch (e) { m = 'Not filled in: ' + (e.message || 'no answer') + '. Try again, or type the numbers by hand.'; }

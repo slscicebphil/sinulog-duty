@@ -106,3 +106,10 @@ The switch is `logistics` in `settings/main`: `{ on }`. Missing = OFF. While OFF
 - **The view**, `dashboard/?view`: names, categories, places and roles from the shared picture (`days/<date>`), so it can be about 90 seconds old and costs as little as a phone. Its own storage `duty.view.`. No phone numbers, clearance or health details, no modules.
 - **Incident Commander:** while the main one is on duty and not Excused, the rules engine refuses anyone else. They take the role each time they come on duty.
 - Check: `python3 checks/control.py` (and with `ENGINE=webkit`), and the last part of `checks/rules.mjs`.
+
+## Reports, saved online
+`lib/reports.js` (pure: numbers, joining two versions, the paper), `lib/reports-page.js` (the screens), `tools/reports.js` (the build), the last block of `lib/bridge.js`. The first comment of `lib/reports.js` says what a report holds and how to take the reports out.
+- `reports/<day>` and `reports/tour-<year>`: `{ text, n, by, at }`. `n` goes up by one with every save, so a second save never replaces a newer one: the newer one is shown, and what was typed here is offered to be put in again.
+- `text` keeps what people typed (`v`, `inc`, `exp`) apart from the app's numbers (`num`), so a refresh never touches typing.
+- Typing is kept on the laptop at once (`duty.dash.report.<day>`), and saved online with Save, when the report is closed or printed, or after a minute without typing. No signal: sent later.
+- The Tour of Duty report reads each saved daily report (one read each). An earlier day with no saved report is worked out from the events only when an officer presses the button, which says how many reads it costs.

@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), acorn = require('acorn');
 const from = process.argv[2], root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(from, f), 'utf8');
 const out = (f, t) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); t = t.replace(/\bFritz\b/g, 'the maintainer'); fs.writeFileSync(path.join(root, f), /^lib\/fb/.test(f) ? t : words(t)); };   // these files are public: no names
 const { words } = require('./words.js');                              // "maintainer" is "Admin" for everyone who reads it
-const PAGE = '0.12.0';                                                // raise with every change to scanner, dashboard or lib
+const PAGE = '0.13.0';                                                // raise with every change to scanner, dashboard or lib
 
 // ---------- 1. The rules: only the functions that are really used, without comments ----------
 const PRESET = JSON.parse(fs.readFileSync(__dirname + '/preset.json', 'utf8')), PRESET_DAY = '2026-12-26';   // the locked layout, and the day it starts from here
@@ -319,10 +319,11 @@ d = withYear(d, "<script>\n'use strict';");
 d = home.dashboard(d, swap);
 d = control.dashboard(d, swap);
 d = require('./flags.js').dashboard(d, swap);
+d = require('./reports.js').dashboard(d, swap);                        // the daily report and the Tour of Duty report
 d = modules(d, 'dashboard');
 out('dashboard/index.html', d);
 out('dashboard/manifest.webmanifest', manifest(read('web-pages/dashboard/manifest.webmanifest'), 'Sinulog Duty Dashboard').split('../icon-').join('../scanner/icon-'));
-out('dashboard/sw.js', worker('dash', ['./', 'index.html', 'map.svg', 'manifest.webmanifest', '../scanner/logo.png', '../scanner/icon-192.png', '../scanner/icon-512.png'].concat(LIB)));
+out('dashboard/sw.js', worker('dash', ['./', 'index.html', 'map.svg', 'manifest.webmanifest', '../scanner/logo.png', '../scanner/icon-192.png', '../scanner/icon-512.png', '../lib/reports.js', '../lib/reports-page.js'].concat(LIB)));
 fs.copyFileSync(path.join(from, 'web-pages/dashboard/map.svg'), path.join(root, 'dashboard/map.svg'));
 out('patients/index.html', fs.readFileSync(__dirname + '/patients-page.html', 'utf8').split('__PAGE__').join(PAGE));       // since 0.12 the page has its own source here; tools/patients.js page() is only history
 out('patients/scribe-qr.svg', patients.qr(new Function(fs.readFileSync(path.join(root, 'lib/qrcode.js'), 'utf8') + '\nreturn qrcode;')(), 'https://slscicebphil.github.io/sinulog-duty/patients/'));
