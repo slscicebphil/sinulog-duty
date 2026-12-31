@@ -13,7 +13,7 @@
 </script>
 <link rel="icon" href="../scanner/icon-192.png">
 <!--
-  Patient records, a module of Sinulog Duty v0.19.0. Made by tools/build.js from tools/patients-page.html: change that file.
+  Patient records, a module of Sinulog Duty v0.20.0. Made by tools/build.js from tools/patients-page.html: change that file.
   Nothing about a patient is kept on the device: it is on the screen only while the page is open.
 -->
 <style>
@@ -29,7 +29,7 @@ h1,h2,h3,p{margin:0}h2:focus{outline:none}#right{scroll-margin-top:50px;outline:
 button,input,select,textarea{font:inherit;color:inherit}
 button{min-height:44px;border:1px solid transparent;border-radius:10px;padding:9px 16px;background:var(--act);color:var(--actInk);font-weight:600;cursor:pointer}
 button.ghost{background:var(--card);color:var(--act);border-color:var(--line)}button.link{background:none;color:var(--act);padding:8px 4px;text-decoration:underline;text-underline-offset:3px}
-button:disabled{opacity:.5}
+button:disabled{opacity:.5}[aria-disabled=true] { opacity:.5; }
 input:not([type=radio]):not([type=checkbox]),select,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
 textarea{min-height:78px;resize:vertical}
 :focus-visible{outline:3px solid #f78c1e;outline-offset:2px}
@@ -39,6 +39,10 @@ label,.lab{display:block;font-weight:600;font-size:15px;margin:14px 0 5px}.hint{
 header{background:var(--navy);color:#fff}
 header .in{max-width:1240px;margin:auto;padding:10px 16px;display:flex;align-items:center;gap:12px}
 header h1{font-size:18px;flex:1;line-height:1.2}header button{background:#ffffff1f;color:#fff;font-size:14px;padding:6px 12px;text-align:left;line-height:1.2}
+header{position:sticky;top:0;z-index:7}#test{top:var(--hh,0px)!important}html{scroll-padding:calc(var(--hh,0px) + 44px) 0 84px}#right{scroll-margin-top:0!important}
+header #how{background:#fff;color:var(--navy);min-height:46px;font-size:15px;text-align:center;flex:none}
+@media(max-width:560px){header .in{padding:6px 10px;gap:8px}header h1{font-size:16px;flex:1 0 auto;max-width:92px;overflow-wrap:normal}header #who{padding:5px 8px;font-size:13px;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header #who span{display:block;overflow:hidden;text-overflow:ellipsis}
+body:not(.scribe) header h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}body:not(.scribe) header #who{flex:1 1 0}}
 .stripe{height:5px;background:linear-gradient(90deg,#fdc82e,#f78c1e 55%,#dc2828)}
 #test{background:#fdc82e;color:#241800;font-weight:700;text-align:center;padding:7px 12px;position:sticky;top:0;z-index:6;font-size:15px}
 #alarm button{display:block;width:100%;border-radius:0;background:var(--redBg);color:var(--red);border-bottom:1px solid var(--line)}
@@ -99,11 +103,12 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 inherit;font-famil
 .draftbar{position:sticky;top:40px;z-index:5;background:var(--ambBg);color:var(--amb);border-radius:12px;padding:10px 14px;margin-bottom:12px}.num3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}
 body.scribe nav,body.scribe #right{display:none}body.scribe .wrap{max-width:640px;grid-template-columns:minmax(0,1fr)}body.scribe #left{display:block!important}body.scribe #who{opacity:1;cursor:default;background:none}#print{display:none}@media print{body.printing>*:not(#print){display:none!important}body.printing{background:#fff;overflow:visible!important}body.printing #print{display:block}}
  .need{display:inline-block;font-size:12px;font-weight:700;background:var(--soft);color:var(--act);border-radius:5px;padding:1px 7px;margin-left:4px}.nab{min-height:44px;margin-top:6px;padding:6px 18px}.pt{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;background:var(--card)}.pt .row{margin-top:10px}.pt.late{border:2px solid var(--amb)}
+#offtop{position:sticky;top:0;z-index:6}#offtop #test{position:static}.draftbar{top:84px}.sheet>.offin{flex:none}
 </style>
 </head>
 <body translate="no" spellcheck="false">
-<header><div class="in"><h1>Patient Records</h1><button data-act="device" id="who"></button></div><div class="stripe"></div></header>
-<div id="test">Practice: made-up patients only. Never enter a real patient</div>
+<header><div class="in"><h1>Patient Records</h1><button data-act="device" id="who"></button><button data-act="how" data-guide id="how">How this works</button></div><div class="stripe"></div></header>
+<div id="offtop"><div id="offhold"></div><div id="test">Practice: made-up patients only. Never enter a real patient</div></div>
 <div id="alarm" role="status"></div>
 <nav aria-label="Main"><button data-act="tab" data-v="list" id="n-list">Patients</button><button class="go" data-act="new" id="n-new">New patient</button><button data-act="tab" data-v="papers" id="n-papers" class="hidden">Papers</button><button data-act="tab" data-v="totals" id="n-totals">Report</button><button data-act="tab" data-v="more" id="n-more">More</button></nav>
 <div class="wrap"><section id="left"></section><main id="right" tabindex="-1"></main></div>
@@ -888,7 +893,7 @@ function patientReport(st, entries, day, o) {
   const nend = v.filter(p => !p.open && p.end.outcome === 'Not on the paper').length; if (nend) check(false, 'For ' + many(nend, 'visit', 'visits') + ' the paper does not say how care ended');
   const crowd = Number(o.crowd) > 0 ? Math.round(Number(o.crowd)) : null, rate = (n) => crowd ? Math.round(n / crowd * 100000) / 100 : null;
   return { schema: 'slsci.patients.report/1', test: !REAL_PATIENTS, made: now, setup: { no: SETNO, name: S.name }, org: S.org, event: S.event, days: days.map(d => ({ day: d, name: dutyName(d) })),
-    visits: { app: v.length, paper: pn, all }, patients: { app: people, cameBack: v.length - people }, open, earlier, review, kinds, stations, groups, endings: ends, counts: count, ages, hours, peak: top ? { hour: hours.indexOf(top), n: top } : null,
+    visits: { app: v.length, paper: pn, all }, patients: { app: people, cameBack: v.length - people }, open, pairs, earlier, review, kinds, stations, groups, endings: ends, counts: count, ages, hours, peak: top ? { hour: hours.indexOf(top), n: top } : null,
     times: { wait: wait.length ? Math.round(median(wait)) : null, waitN: wait.length, stay: stay.length ? Math.round(median(stay)) : null, stayN: stay.length }, crowd, per1000: { visits: rate(all), hospital: rate(kinds.hospital.all) },
     show: clone(S.report), checks, final: !checks.some(c => c.stop) };
 }
@@ -1032,7 +1037,7 @@ const Host_ = (() => {
     ask: (type, x) => store ? askHost(type, { ask: x }) : Promise.reject(new Error('No answer')),
     hello() { if (other) other.postMessage({ p: P, type: 'hello', version: APP_VERSION }, '*'); },     // says only that the app is open; nothing about patients
     wait: (ms) => other ? Promise.race([first, new Promise(ok => setTimeout(ok, ms))]) : null,
-    report(day) { const days = [].concat(day), r = patientReport(db, entries, days, { crowd: crowd[days.length > 1 ? 'all' : days[0]] || h.crowd[days.join()] }); post('report', { day, report: r, words: reportWords(r), parts: reportParts(r), text: reportText(r), papers: days.every(papersDone) }); }
+    report(day) { const days = [].concat(day), r = patientReport(db, entries, days, { crowd: crowd[days.length > 1 ? 'all' : days[0]] || h.crowd[days.join()] }); post('report', { day, report: r, words: reportWords(r), parts: reportParts(r), text: reportText(r), papers: days.every(papersDone), papersLeft: days.reduce((n, d) => n + paperRows(d).filter(x => !x.ok).length, 0) }); }
   };
   if (other) addEventListener('message', async (ev) => {
     const m = ev.data; if (ev.source !== other || !from.includes(ev.origin) || !m || m.p !== P) return; to = ev.origin;
@@ -1041,15 +1046,16 @@ const Host_ = (() => {
       setReal(m.real); useContext(m); MORE.context(m); h.on = true; h.canSetup = m.canSetup === true; store = m.store === true; if (m.crowd && typeof m.crowd === 'object') h.crowd = m.crowd;
       const known = (id) => VOLUNTEERS.some(v => v[0] === id), who = m.volunteer ? (known(m.volunteer) ? m.volunteer : '') : me && known(me.id) ? me.id : '', st = isStation(m.station) ? m.station : me ? me.station : '';
       if (who) { me = Object.assign({ id: who, station: st, letter: store ? 'A' : me ? me.letter : freeLetter() }, m.any === true ? { any: true } : {}); Storage_.set('me', me); } else { me = null; Storage_.set('me', null); }
-      await refresh(); ready(); draw(); if (store) { if (!told) askHost('load', {}).catch(e => toast('The records could not be loaded. ' + e.message)); } else post('ready', { version: APP_VERSION });
+      await refresh(); ready(); draw(); if (store) { if (!told) askHost('load', {}).catch(e => blocked('The records could not be opened. ' + e.message + ' Check the internet, then open Patients again.')); } else post('ready', { version: APP_VERSION });
       if (!me && h.started) { $('left').innerHTML = $('right').innerHTML = ''; closeSheet(true); device(true); }
     }
-    if (m.type === 'entries' && store && Array.isArray(m.entries)) { const good = m.entries.filter(goodEntry); Storage_.receive(good, m.all === true); await refresh(); draw(); if (asks[m.n]) asks[m.n].ok({}); if (!told) { told = true; post('ready', { version: APP_VERSION }); } if (good.length < m.entries.length) toast((m.entries.length - good.length) + ' entries could not be read'); }
+    if (m.type === 'entries' && store && Array.isArray(m.entries)) { const good = m.entries.filter(goodEntry); Storage_.receive(good, m.all === true); await refresh(); draw(); if (asks[m.n]) asks[m.n].ok({}); if (!told) { told = true; post('ready', { version: APP_VERSION }); } if (good.length < m.entries.length) blocked((m.entries.length - good.length) + ' entries could not be shown, because this page is older than they are. Close this page and open it again.', 'Not everything is shown'); }
     if (m.type === 'answer' && asks[m.n]) asks[m.n].ok(m.data);
     if (m.type === 'saved' && asks[m.n]) asks[m.n].ok(m);
     if (m.type === 'failed' && asks[m.n]) asks[m.n].no(Object.assign(new Error(String(m.error || 'Not saved')), { code: m.code || '' }));
     // The alert on the dashboard opens one record. It may not have arrived here yet
-    if (m.type === 'go' && okText(m.pid)) { const t0 = Date.now(), f = () => { const p = db.out[db.find(m.pid)]; if (!p) { if (Date.now() - t0 < 20000) setTimeout(f, 300); else toast('This record is not on the list.'); return; } if (sheet && !sheet.save) closeSheet(); go(p.pid); if (sheet) toast('Close this form to see the record.'); }; f(); }
+    if (m.type === 'go' && m.tab === 'papers') { const f = () => { if (sheet) { toast('Close this form first, then open Papers.'); return; } if (/^\d{4}-\d\d-\d\d$/.test(m.day || '')) pday = m.day; ACT.tab({ dataset: { v: 'papers' } }); }; f(); return; }          // from the daily report
+    if (m.type === 'go' && okText(m.pid)) { const t0 = Date.now(), f = () => { const p = db.out[db.find(m.pid)]; if (!p) { if (Date.now() - t0 < 20000) setTimeout(f, 300); else blocked('This record is not on the list here, so it can’t be opened. Close Patients, open it again, and search the number.'); return; } if (sheet && !sheet.save) closeSheet(); go(p.pid); if (sheet) blocked('A form is still open, so the record is behind it. Save it or close it. Close this form to see the record.', 'The record is ready'); }; f(); }
     if (m.type === 'askReport' && [].concat(m.day).every(d => /^\d{4}-\d\d-\d\d$/.test(d))) h.report(m.day);
   });
   return h;
@@ -1057,7 +1063,7 @@ const Host_ = (() => {
 
 /** Places that patients/history.js fills in: earlier days and years, and private notes. It is loaded on the Base laptop only, never on a Scribe's phone. */
 const MORE = { fresh: async () => {}, context: () => {}, tags: () => '', top: () => '', box: () => '', form: () => '', has: () => false, src: () => '', hand: () => [] };
-if (!SCRIBE) { const s = document.createElement('script'); s.src = 'history.js?v=0.19.0'; document.head.append(s); }
+if (!SCRIBE) { const s = document.createElement('script'); s.src = 'history.js?v=0.20.0'; document.head.append(s); }
 
 // ---------- Saving (every screen saves through these three) ----------
 let setups = [], setupKey = null;
@@ -1080,7 +1086,28 @@ async function commit(list, msg) {
 }
 
 // ---------- Small pieces ----------
-let toastT; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 3800); }
+/** An action that was stopped: why, and what to do. It stays until it is closed. Two in the same moment are shown together. */
+function blocked(msg, title) {
+  msg = String(msg || ''); if (typeof phoneWords === 'function') msg = phoneWords(msg);
+  let b = document.getElementById('blockbox');
+  if (b && Date.now() - blocked.at < 500 && !b.textContent.includes(msg)) msg = b.querySelector('p').textContent + '\n\n' + msg;
+  if (b) b.remove();
+  b = document.createElement('div'); b.id = 'blockbox'; b.setAttribute('role', 'alertdialog'); b.setAttribute('aria-labelledby', 'bb-t'); b.setAttribute('aria-describedby', 'bb-m');
+  b.style.cssText = 'position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);width:calc(100vw - 24px);max-width:520px;max-height:70vh;overflow:auto;box-sizing:border-box;background:#fff;color:#121d42;border:2px solid #c2410c;border-left-width:10px;border-radius:14px;padding:14px 16px;z-index:70;box-shadow:0 12px 40px rgba(0,0,0,.4);text-align:left';
+  b.innerHTML = '<b id="bb-t" style="display:block;font-size:18px;margin:0 0 4px"></b><p id="bb-m" style="font-size:16px;line-height:1.45;white-space:pre-line;margin:0 0 12px"></p><button type="button" id="bb-x" style="min-height:46px;width:100%;font-size:16px;font-weight:bold;background:#121d42;color:#fff;border:0;border-radius:10px">Close</button>';
+  b.querySelector('#bb-t').textContent = title || 'Not done'; b.querySelector('#bb-m').textContent = msg;
+  const back = document.activeElement; document.body.appendChild(b); blocked.at = Date.now();
+  b.querySelector('#bb-x').onclick = () => { unblock(); if (back && back.isConnected && back.focus) back.focus({ preventScroll: true }); };
+  b.querySelector('#bb-x').focus({ preventScroll: true });
+}
+function unblock() { const b = document.getElementById('blockbox'); if (b) b.remove(); }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('blockbox')) { e.preventDefault(); e.stopImmediatePropagation(); unblock(); } }, true);
+document.addEventListener('click', (e) => { const w = e.target.closest && e.target.closest('[data-why]'); if (w) { e.preventDefault(); e.stopImmediatePropagation(); blocked(w.dataset.why, 'Not possible now'); } }, true);
+/** Why a button can't be used now; empty = it can. */
+function whyNot(b, why) { if (why) { b.dataset.why = why; b.setAttribute('aria-disabled', 'true'); } else { delete b.dataset.why; b.removeAttribute('aria-disabled'); } }
+/** A longer text stays longer. */
+const readTime = (t) => Math.min(12000, Math.max(3500, 1500 + String(t).length * 65));
+let toastT; function toast(m) { const t = $('toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), readTime(m)); }
 /** A message inside the open form (or a toast when no form is open). */
 function say_(m, again) { const b = $('msg'); if (!b) return toast(m); b.innerHTML = '<div class="note red" role="alert">' + m + (again ? '<br><button type="button" data-act="saveAnyway">Save anyway</button>' : '') + '</div>'; b.scrollIntoView({ block: 'nearest' }); }
 const bullets = (v) => { const l = String(v).split('\n').map(x => x.trim()).filter(Boolean); return l.length > 1 ? '<ul>' + l.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : esc(v); };
@@ -1134,7 +1161,7 @@ function tmRead(box) { const g = (k) => box.querySelector('[data-tp=' + k + ']')
 /** Everything typed in the open form. */
 function values() { const o = {}; $('modal').querySelectorAll('[name]').forEach(e => { if (e.type === 'radio' || e.type === 'checkbox') { if (e.checked) o[e.name] = o[e.name] ? o[e.name] + '\n' + e.value : e.value; else if (!(e.name in o)) o[e.name] = ''; } else o[e.name] = e.value.trim(); }); return o; }
 /** Checks the times of a form. Returns false after showing a message. */
-function timesOk(v) { for (const h of $('modal').querySelectorAll('input[type=hidden][data-label]')) { const x = v[h.name]; if (x === 'bad') { say_(esc(h.dataset.label) + ': choose the hour and the minutes.'); return false; } if (x && +x > Date.now() + MIN) { say_(esc(h.dataset.label) + ' is in the future. Check the day and the hour.'); return false; } } return true; }
+function timesOk(v) { for (const h of $('modal').querySelectorAll('input[type=hidden][data-label]')) { const x = v[h.name]; if (x === 'bad') { say_(esc(h.dataset.label) + ': the time is not complete. Choose the hour and the minutes.'); return false; } if (x && +x > Date.now() + MIN) { say_(esc(h.dataset.label) + ' is in the future. Times are in 24 hours: 2 in the afternoon is 14. Check the day and the hour.'); return false; } } return true; }
 const T = (x) => x ? +x : Date.now();
 
 /**
@@ -1173,7 +1200,7 @@ let fromLink = ''; const linkSt = () => fromLink;
 function readLink() { const m = /^#st=(\w+)$/.exec(location.hash); if (!m) return; if (isStation(m[1])) fromLink = m[1]; try { history.replaceState(null, '', '#list'); } catch (e) { location.hash = 'list'; } if (fromLink && me && me.station !== fromLink) { me.station = fromLink; delete me.any; Storage_.set('me', me); toast('This phone is now at ' + stationName(fromLink) + '.'); } }
 function device(first) {
   openSheet({ title: first ? 'Set up this device' : 'This device', label: first ? 'Start' : 'Save', save: async (v) => {
-    if (!v.meId) return say_('Choose who is using this device.'); if (!isStation(v.meSt)) return say_('Choose your station.');
+    if (!v.meId) return say_('Choose who is using this device.'); if (!isStation(v.meSt)) return say_('Choose the station where you are now.');
     me = { id: v.meId, station: v.meSt, letter: me ? me.letter : freeLetter() }; if (v.meAny) me.any = true; Storage_.set('me', me); closeSheet(); draw(); if (first && entries.length) toast('Made-up test cases are loaded so you can try it.');
   }, body: (Host_.on ? '<p class="hint">Your name, the stations and the duty days come from the tracker.</p>' : first ? '<p class="hint">Pretend volunteers for testing. Real sign-in comes later.</p>' : '') +
     sel('meId', 'Who is using it', [['', 'Choose…']].concat(VOLUNTEERS.map(x => [x[0], x[1] + ' · ' + x[2]])), me ? me.id : '') + sel('meSt', 'Station', (me && isStation(me.station)) || linkSt() ? stationOpts() : [['', 'Choose…']].concat(stationOpts()), me && isStation(me.station) ? me.station : linkSt()) +
@@ -1425,11 +1452,11 @@ function vitalsForm(p, r) {
     save: async (v, force) => {
       const o = {}, bad = [], n = (x) => { const y = num(x); if (!isFinite(y) || y < 0) bad.push(x); return y; };
       for (const [k, l, , t] of vs) {
-        if (t.type === 'pair') { const s = v[nm(k) + '.sys'], i = v[nm(k) + '.dia']; if (!s !== !i) return say_(esc(l) + ' needs both numbers. If only one could be measured, put it in Notes.'); if (s) o[k] = n(s) + '/' + n(i); }
+        if (t.type === 'pair') { const s = v[nm(k) + '.sys'], i = v[nm(k) + '.dia']; if (!s !== !i) return say_(esc(l) + ' needs both numbers. Type the other one. If only one could be measured, empty this and write it in Notes.'); if (s) o[k] = n(s) + '/' + n(i); }
         else if (v[nm(k)]) o[k] = t.type === 'choice' ? v[nm(k)] : n(v[nm(k)]);
       }
       if (bad.length) return say_('Numbers only: ' + esc(bad.join(', '))); if (v.note) o.note = v.note;
-      if (!vs.some(([k, , , t]) => k in o && !t.extra)) return say_('Add at least one measurement.'); o.given = v.given;
+      if (!vs.some(([k, , , t]) => k in o && !t.extra)) return say_('No measurement is typed yet, so there is nothing to save. Type at least one, or close this form.'); o.given = v.given;
       if (r) Object.keys(d).forEach(k => { if (!(k in o) && !vs.some(x => x[0] === k) && k !== 'note') o[k] = d[k]; });
       const at = T(v.at), odd = oddities(o); if (at < p.arrived - MIN) odd.push('Time taken is before the arrival time, ' + when(p.arrived)); if (odd.length && !force) return say_('<b>Please check:</b><ul>' + odd.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>', true);
       const ok = r ? await commit([entry('edit', p.pid, { row: r.id, values: o }, at, sheet.id)], 'Corrected. The old values are in the history.') : await commit([entry('vitals', p.pid, o, at, sheet.id)]);
@@ -1451,7 +1478,7 @@ function careForm(p, r) {
   const d = r ? r.d : {}; openSheet({ key: r ? null : 'care', pid: p.pid, title: (r ? 'Correct care, ' : 'Care given, ') + esc(p.no), body: timeField('at', 'Time', r ? String(r.at) : '') + inp('what', 'What was given or done', d.what, { area: 1, chips: SET.care }) + '<div class="g2">' + inp('dose', 'Dose', d.dose) + inp('route', 'Route', d.route, { chips: SET.routes }) + '</div>' + inp('response', 'Response', d.response) + sel('given', 'Given by', givers(d.given), d.given || me.id) + (r ? struckBtn(r) : ''), save: async (v) => {
     if (!v.what) return say_('Type what was given or done.'); const o = { what: v.what, dose: v.dose, route: v.route, response: v.response, given: v.given }; if (await commit([r ? entry('edit', p.pid, { row: r.id, values: o }, T(v.at), sheet.id) : entry('care', p.pid, o, T(v.at), sheet.id)], 'Saved')) closeSheet(); } });
 }
-function moveForm(p) { openSheet({ title: 'Move ' + esc(p.no), body: '<p>The number stays the same.</p>' + sel('station', 'Now at', stationOpts(), p.stations[0]) + timeField('at', 'Time moved'), save: async (v) => { if (p.stations.length === 1 && v.station === p.stations[0]) return say_('Choose a different station.'); if (await setFields(p, { station: v.station }, 'Moved to ' + stationName(v.station), T(v.at), sheet.id)) closeSheet(); } }); }
+function moveForm(p) { openSheet({ title: 'Move ' + esc(p.no), body: '<p>The number stays the same.</p>' + sel('station', 'Now at', stationOpts(), p.stations[0]) + timeField('at', 'Time moved'), save: async (v) => { if (p.stations.length === 1 && v.station === p.stations[0]) return say_('The patient is already at this station. Choose a different one, or close this form.'); if (await setFields(p, { station: v.station }, 'Moved to ' + stationName(v.station), T(v.at), sheet.id)) closeSheet(); } }); }
 function endForm(p) {
   const old = p.last ? Date.now() - p.last.at : 0;
   openSheet({ key: 'end', pid: p.pid, title: 'End care, ' + esc(p.no), label: 'End care', after: () => endHosp(), body: '<p>' + (p.last ? 'Last vitals ' + when(p.last.at) + ': ' + esc(vitalsText(p.last.d)) : 'No vitals were taken.') + '</p>' + (!p.last || old > p.interval * MIN ? '<div class="note">' + (p.last ? 'The last vitals are ' + span(old) + ' old.' : '') + ' Take a final set first if you can.</div>' : '') + lab('outcome', 'How did care end?') + segO('outcome', SET.endings, '') + '<div id="hosp">' + inp('hospital', 'Which hospital', '') + inp('vehicle', 'Vehicle', '', { hint: 'ambulance, private car…' }) + inp('received', 'Who received the patient', '', { hint: 'can be added later' }) + '</div>' + timeField('at', 'Time care ended') + inp('note', 'Notes', ''), save: async (v, force) => {
@@ -1475,9 +1502,9 @@ function leftForm(p, earlier) {
 }
 /** Several at once, for example after a busy hour. Each one keeps its own record. */
 function severalForm(st) {
-  const l = hereNow(st); if (!l.length) return toast('Nobody is marked as here.');
+  const l = hereNow(st); if (!l.length) return blocked('No patient is marked as here now, so there is nobody to choose.', 'Nothing to do');
   openSheet({ title: 'Who has left?', label: 'Save: they left', body: '<p class="hint">Tick everyone who is gone. If you don’t know when, choose “I don’t know when”.</p>' + l.map(p => ck('go-' + p.pid, esc(p.no + ' · ' + whoIs_(p)), false, 'here since ' + when(p.arrived))).join('') + lab('gw', 'When did they leave?') + seg('gw', [['now', 'Just now'], ['no', 'I don’t know when']], 'now'),
-    save: async (v) => { const go = l.filter(p => v['go-' + p.pid]); if (!go.length) return say_('Tick at least one.'); const now = Date.now(), list = go.map((p, i) => entry('set', p.pid, { fields: { end: { outcome: v.gw === 'now' ? LEFT : NOTIME, at: v.gw === 'now' ? now : p.arrived } }, over: { end: endOver(p) } }, now, sheet.id + '-g' + i)); if (await commit(list, go.length + (go.length === 1 ? ' patient' : ' patients') + ' marked as left')) closeSheet(); } });
+    save: async (v) => { const go = l.filter(p => v['go-' + p.pid]); if (!go.length) return say_('Nobody is ticked yet. Tick at least one patient, or close this form.'); const now = Date.now(), list = go.map((p, i) => entry('set', p.pid, { fields: { end: { outcome: v.gw === 'now' ? LEFT : NOTIME, at: v.gw === 'now' ? now : p.arrived } }, over: { end: endOver(p) } }, now, sheet.id + '-g' + i)); if (await commit(list, go.length + (go.length === 1 ? ' patient' : ' patients') + ' marked as left')) closeSheet(); } });
 }
 const IN_ACT = {
   newLive: () => Scribe_.form(true),
@@ -1508,7 +1535,7 @@ function secForm(p, sec) {
 async function saveFields(p, x, names) {
   const f = {}, asks = []; if (names.includes('age') && 'ageN' in x) { x.age = readAge(x); if (x.age === null) return say_('Check the age: whole years up to 120, or months up to 36.'); }
   names.forEach(k => { if (!(k in x) || p.two.includes(k)) return; let v = x[k]; if ((k === 'arrived' || k === 'checkAt')) { v = v ? +v : Date.now(); if (Math.floor(v / MIN) === Math.floor((p.val(k) || 0) / MIN)) return; } const old = p.val(k) == null ? '' : p.val(k); if (norm(v) === norm(old)) return; f[k] = v; });
-  for (const k of Object.keys(f)) { const q = fld(k); if (q.req && !f[k]) return say_(esc(q.label) + ' can’t be empty.'); if (q.type === 'number' && f[k] && !isFinite(num(f[k]))) return say_(esc(q.label) + ': type a number.'); }
+  for (const k of Object.keys(f)) { const q = fld(k); if (q.req && !f[k]) return say_(esc(q.label) + ' can’t be empty, because it was filled in before. Type the right answer, or “Not known”.'); if (q.type === 'number' && f[k] && !isFinite(num(f[k]))) return say_(esc(q.label) + ': type a number.'); }
   if (f.arrived && p.end && f.arrived > p.end.at) return say_('Arrival can’t be after care ended, ' + when(p.end.at) + '.');
   if (f.arrived && p.get('notime').some(Boolean)) f.notime = p.get('notime').join('\n').split('\n').filter(x => x === 'End time').join('\n');
   const id = sheet.id; if (!Object.keys(f).length || (Object.keys(f).join() === 'checkAt' && !p.val('checkAt') && !names.some(k => k !== 'checkAt' && x[k]))) { closeSheet(); return toast('Nothing changed'); }
@@ -1525,7 +1552,7 @@ function pickForm(p, f) {
 
 // ---------- Handover, totals ----------
 function handoverSheet(p) { const t = handover(p, Date.now()); openSheet({ wide: true, title: 'Handover', body: '<pre id="ho">' + esc(t) + '</pre>', foot: '<button type="button" data-act="copy">Copy as text</button>' }); }
-async function copyText(t, ok) { try { await navigator.clipboard.writeText(t); toast(ok); } catch (e) { const a = document.createElement('textarea'); a.value = t; $('msg') ? $('msg').append(a) : document.body.append(a); a.select(); let done = false; try { done = document.execCommand('copy'); } catch (x) { /* shown below */ } if (done) { a.remove(); toast(ok); } else toast('Copying is blocked here. The text is selected: copy it by hand.'); } }
+async function copyText(t, ok) { try { await navigator.clipboard.writeText(t); toast(ok); } catch (e) { const a = document.createElement('textarea'); a.value = t; $('msg') ? $('msg').append(a) : document.body.append(a); a.select(); let done = false; try { done = document.execCommand('copy'); } catch (x) { /* shown below */ } if (done) { a.remove(); toast(ok); } else blocked('The browser did not allow copying. The text is selected: press and hold it, then choose Copy.'); } }
 let tday = null, crowd = Storage_.get('crowd', {});
 const recordDays = () => [...new Set(db.all.map(p => ymd(p.arrived)).concat(tallies(entries).map(e => e.data.day)))].sort();
 const theDays = () => tday === 'all' ? recordDays() : [tday];
@@ -1569,7 +1596,7 @@ function reportHtml(r, remarks, rev) {
     (r.show.hours && r.show.hideUnder < 2 && r.visits.app ? '<div style="break-inside:avoid"><div style="font-weight:700;color:#1b2a5c;border-bottom:1px solid #1b2a5c">Arrivals by hour' + (r.visits.paper ? ' (app records only)' : '') + '</div><svg viewBox="0 0 240 62" width="100%">' + r.hours.map((n, h) => '<rect x="' + (h * 10 + 1) + '" width="8" y="' + (46 - n / top * 38) + '" height="' + n / top * 38 + '" fill="#1b4fbf"/>' + (n ? '<text x="' + (h * 10 + 5) + '" y="' + (44 - n / top * 38) + '" font-size="6" text-anchor="middle" style="fill:#18213a;font-size:6px">' + esc(n) + '</text>' : '')).join('') + '<line x1="0" x2="240" y1="46" y2="46" stroke="#18213a" stroke-width=".6"/>' + [0, 6, 12, 18].map(h => '<text x="' + (h * 10 + 1) + '" y="55" style="fill:#18213a;font-size:7px">' + hourText(h) + '</text>').join('') + '</svg></div>' : '') +
     '</div><p style="margin-top:8px;font-size:10.5px;color:#55617b">Numbers only, no names. A visit counts on the day the patient arrived. Made ' + full(r.made) + '.</p></div>';
 }
-function seeReport(e) { const d = e.data, older = entries.filter(x => x.kind === 'report' && x.data.days.join() === d.days.join() && x.entered < e.entered).length; let h; try { h = reportHtml(d.r, d.remarks, older > 0); } catch (x) { return toast('This report was made by a version that this app can’t read.'); }
+function seeReport(e) { const d = e.data, older = entries.filter(x => x.kind === 'report' && x.data.days.join() === d.days.join() && x.entered < e.entered).length; let h; try { h = reportHtml(d.r, d.remarks, older > 0); } catch (x) { return blocked('This report was made by another version of the app, so it can’t be shown here. Close this page and open it again. Still the same? Tell an Admin.'); }
   openSheet({ wide: true, title: 'Report' + (older ? ', revision ' + older : ''), body: '<div style="background:#fff;padding:14px;border-radius:8px" id="rp">' + h + '</div>', foot: '<button type="button" data-act="rpCopy" data-e="' + e.id + '">Copy as text</button><button type="button" class="ghost" data-act="rpPrint" data-e="' + e.id + '">Print</button>' }); }
 const REPORT_ACT = {
   rowsCopy: () => { const l = sheetRows(db, tday); return copyText(pasteRows(l), l.length + (l.length === 1 ? ' row' : ' rows') + ' copied. Click the first empty Name box in that day’s tab, then paste.'); },
@@ -1578,7 +1605,7 @@ const REPORT_ACT = {
   rpCopy: (b) => { const e = entries.find(x => x.id === b.dataset.e); return copyText(reportText(e.data.r, e.data.remarks), 'Copied. Paste it in Messenger or an email.'); },
   rpPrint: (b) => { const e = entries.find(x => x.id === b.dataset.e); printPage('<style>@page{size:A4;margin:14mm}</style>' + $('rp').innerHTML); return e; }
 };
-const CHANGE = { crowd: (x) => { const n = +String(x.value).replace(/[.,\s]/g, ''); if (x.value && !(Number.isInteger(n) && n > 0)) return toast('Type a whole number, for example 50000.'); crowd[tday] = n || undefined; Storage_.set('crowd', crowd); drawTotals(); } };
+const CHANGE = { crowd: (x) => { const n = +String(x.value).replace(/[.,\s]/g, ''); if (x.value && !(Number.isInteger(n) && n > 0)) return blocked('Type a whole number without letters, for example 50000.'); crowd[tday] = n || undefined; Storage_.set('crowd', crowd); drawTotals(); } };
 
 // ---------- More, and the Setup screen ----------
 function drawMore() {
@@ -1764,14 +1791,14 @@ function drawPapers() {
   if (foc && $(foc)) $(foc).focus();
 }
 const PAPERS_ACT = {};
-async function paperTyped(el) { const v = el.value.trim(); if (!v) return; if (!/^\d{1,4}$/.test(v)) { toast('Type a whole number.'); return; } const x = paperRows(pday).find(r => r.st === el.dataset.st); if (x && x.paper === +v) return; await commit([entry('papers', 'PAPERS', { day: pday, station: el.dataset.st, n: +v })], 'Saved'); Host_.reload(); }
+async function paperTyped(el) { const v = el.value.trim(); if (!v) return; if (!/^\d{1,4}$/.test(v)) { blocked('Type a whole number, for example 5. No letters, no half ones.'); return; } const x = paperRows(pday).find(r => r.st === el.dataset.st); if (x && x.paper === +v) return; await commit([entry('papers', 'PAPERS', { day: pday, station: el.dataset.st, n: +v })], 'Saved'); Host_.reload(); }
 document.addEventListener('change', (e) => { const t = e.target; if (t.id === 'pd') { pday = t.value; draw(); } else if (t.dataset && t.dataset.ch === 'paper') paperTyped(t); });
 
 // ---------- Scribe: the QR code page (?scribe). One station, one short form, today's list. Nothing else can be opened from here. ----------
 const Scribe_ = (() => {
   const CHECK = 20000, STALE = 10 * MIN; let stillIn = [], okAt = 0, asking = null, stale = false, said = '', C = null, cN = 0, timer = 0;
   /** The connection (scribe.js). A failed start is tried again under another name, because a browser remembers a failed file. */
-  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.19.0' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
+  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.20.0' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
   /** Moved: who is still marked as here at the station before. While a form is open it waits until the form closes. */
   let left = []; const movedNote = () => { const l = left; left = []; if (!me || !l.length) return; openSheet({ title: 'You are now at ' + esc(stationName(me.station)), body: l.map(x => '<div class="note"><b>Still marked as here at ' + esc(x[1]) + ':</b><ul>' + x[2].map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>Tell the next Scribe there, or Base.</div>').join('') }); };
   /** Takes the tracker's answer: who, which station now, and today's patients there. */
@@ -1858,7 +1885,7 @@ const Scribe_ = (() => {
 })();
 
 // ---------- Drawing and moving around ----------
-function go(pid) { open_ = pid; tab = 'list'; if (SCRIBE) return draw(); const h = '#' + pid; if (location.hash !== h) { try { history.pushState(null, '', h); } catch (e) { location.hash = h; } } draw(); if (innerWidth < 900) scrollTo(0, 0); else if ($('right').getBoundingClientRect().top < 40) $('right').scrollIntoView({ block: 'start' }); }
+function go(pid) { open_ = pid; tab = 'list'; if (SCRIBE) return draw(); const h = '#' + pid; if (location.hash !== h) { try { history.pushState(null, '', h); } catch (e) { location.hash = h; } } draw(); if (innerWidth < 900) scrollTo(0, 0); else if ($('right').getBoundingClientRect().top < 40 + document.querySelector('header').offsetHeight) $('right').scrollIntoView({ block: 'start' }); }
 /** Lets the phone's Back button return to the screen before. */
 function toHash() { const h = '#' + (tab === 'list' ? open_ || 'list' : 't-' + tab); if (location.hash !== h) try { history.pushState(null, '', h); } catch (e) { /* no history here */ } }
 function draw() {
@@ -1923,6 +1950,11 @@ addEventListener('popstate', fromHash); addEventListener('hashchange', fromHash)
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { const p = me && tab === 'list' && cur(); if (p) drawTrend(p); }, 200); });
 Storage_.onChange(async () => { await refresh(); draw(); });
 
+// ---------- How this works (lib/guide-view.js, patients/guide.js): the guide of the tab that is open. Loaded at once, so that it also opens when the signal is gone ----------
+const guide_ = () => Promise.all([import('../lib/guide-view.js?v=0.20.0'), import('./guide.js?v=0.20.0')]); guide_().catch(() => {});
+{ const h = document.querySelector('header'), f = () => document.documentElement.style.setProperty('--hh', h.offsetHeight + 'px'); f(); if ('ResizeObserver' in window) new ResizeObserver(f).observe(h); else addEventListener('resize', f); }
+ACT.how = () => guide_().then(([v, w]) => v.show({ guide: SCRIBE ? w.SCRIBE : w.OFFICER, at: SCRIBE ? (me ? 'station' : 'signin') : tab === 'list' && open_ ? 'record' : tab })).catch(() => toast('The guide could not load. Check the internet, then press How this works again.'));
+
 // ---------- Start ----------
 (async () => {
   if (SCRIBE) return Scribe_.start();
@@ -1933,6 +1965,107 @@ Storage_.onChange(async () => { await refresh(); draw(); });
   if (!isStation(me.station)) return device();                   // set up at a position in an older version: ask for a station
   const d = Storage_.get('draft', null); if (d && FORMS[d.key] && (['new', 'tally'].includes(d.key) || db.out[db.find(d.pid)])) { if (d.pid) go(d.pid); FORMS[d.key](d.pid ? db.out[db.find(d.pid)] : undefined, d.arg || undefined); }
 })();
+</script>
+<script>
+// The sign that says what works with no internet (tools/offline.js)
+(function (LISTS) {
+  if (window.OffSign) return;
+  let P = null, offAt = 0, was = navigator.onLine === false, badAt = 0, misses = 0, back = null, lastTry = 0, dlg = null, told = '', offSeen = Date.now();
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const L = (k) => LISTS[k || P.page], dev = () => P.device(), say = (t) => t.replace(/DEVICE/g, dev());
+  const clock = (t) => new Intl.DateTimeFormat(P.h24 ? 'en-GB' : 'en-US', { timeZone: 'Asia/Manila', hour: P.h24 ? '2-digit' : 'numeric', minute: '2-digit' }).format(new Date(t));
+  const waits = () => (P.waiting ? P.waiting() : 0), recs = (n) => n + (n === 1 ? ' record' : ' records'), none = () => navigator.onLine === false, off = () => none() || misses > 1;
+  const since = () => (none() ? offAt : badAt), title = () => (none() ? 'No internet' : 'The internet does not answer') + (since() ? ' since ' + clock(since()) : '');
+  /** What waits, in words. Never "sent" before it is. */
+  const left = () => { const n = waits(); return n ? recs(n) + (n === 1 ? ' waits' : ' wait') + ' on this ' + dev() : ''; };
+  const kept = () => !!P.waiting;
+  function backWords() {
+    if (!back) return ''; const n = waits();
+    if (!kept()) return 'The internet is back. ' + (L().back || '');
+    if (!back.done) return 'The internet is back. ' + (P.signedOut && P.signedOut() ? 'Sign in again to send ' + (n ? recs(n) : 'and to get the newest records') + '.' : n ? 'Still to send: ' + recs(n) + '.' : 'Getting the newest records…');
+    const no = P.refused ? P.refused() - back.refused : 0; return 'The internet is back. Everything is sent.' + (no > 0 ? ' ' + (no === 1 ? 'One was' : no + ' were') + ' not accepted: look at ' + P.refusedAt + '.' : '');
+  }
+  /** The line under the title of a page: state, what waits, and the way to the lists. */
+  function inner(kind) {
+    const l = L(kind);
+    if (off()) return '<i></i><span><b>' + esc(title()) + '.</b> ' + (left() && kind !== 'logistics' ? '<b>' + esc(left()) + '.</b> ' : '') + (P.brief && Date.now() - offSeen > 20000 ? '' : esc(say(l.bar))) + '</span><u>What works?</u>';
+    if (back) return '<i></i><span><b>' + esc(l.back ? 'The internet is back. ' + l.back : backWords()) + '</b></span>';
+    const n = kind === 'logistics' ? 0 : waits();
+    return '<i></i><span><b>Online</b>' + (kept() && kind !== 'logistics' ? ' · ' + (P.signedOut && P.signedOut() ? 'signed out' + (n ? ', ' + left() : '') : n ? 'still to send: ' + recs(n) : 'everything is sent') : '') + '</span><u>What works offline?</u>';
+  }
+  const cls = () => 'offs ' + (off() ? 'no' : back ? 'bk' : 'on');
+  const strip = (kind) => '<button type="button" data-offs="' + (kind || '') + '" class="' + cls() + '">' + (P ? inner(kind || undefined) : '') + '</button>';
+  /** The bar of the dashboard: only while there is something to say. */
+  const bar = () => (off() || back ? '<div class="offbar ' + (off() ? 'no' : 'bk') + '" role="status"><span><b>' + esc(off() ? title() + '.' : backWords()) + '</b>' + (off() ? ' ' + esc(say(L().bar)) + (left() ? ' <b>' + esc(left()) + '.</b>' : '') : '') + '</span>' + (off() ? '<button type="button" data-offs="">What works?</button>' : '') + '</div>' : '');
+  function show(html) {
+    if (!dlg) {
+      dlg = document.createElement('dialog'); dlg.id = 'offd'; dlg.setAttribute('aria-labelledby', 'offd-h'); document.body.append(dlg);
+      dlg.addEventListener('keydown', (e) => e.stopPropagation()); dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-offx]')) shut(); });
+    }
+    dlg.innerHTML = html; if (dlg.open) return; if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+  function shut() { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
+  const list = (a) => '<ul>' + a.map((x) => '<li>' + esc(say(x)) + '</li>').join('') + '</ul>', close = '<div class="end"><button type="button" data-offx>Close</button></div>';
+  function lists(kind) {
+    const l = L(kind), n = kind === 'logistics' ? 0 : waits(), s = !kind && P.synced ? P.synced() : 0;
+    show('<h2 id="offd-h" tabindex="-1">' + esc(off() ? title() : 'Online') + '</h2><p>' + (off() ? (n ? esc(left()) + '. Don’t clear this browser. ' : '') + (s ? 'The last copy is from ' + esc(clock(s)) + '.' : '') : kept() && kind !== 'logistics' ? (n ? 'Still to send: ' + recs(n) + '.' : 'Everything is sent.') : 'You can save.') + '</p>'
+      + '<div class="two"><section class="y"><h3>Works with no internet</h3>' + l.works.map((w) => '<h4>' + esc(say(w[0])) + '</h4>' + list(w[1])).join('') + '</section><section class="n"><h3>Needs internet</h3>' + list(l.needs) + '</section></div>' + close);
+    dlg.scrollTop = 0; document.getElementById('offd-h').focus();
+  }
+  const why = (m) => show('<h2 id="offd-h" tabindex="-1">' + esc(m[1]) + ' needs internet</h2><p>' + esc(say(m[2])) + '</p><p><b>What to do:</b> connect this ' + dev() + ' to the internet, then press it again.</p><div class="end"><button type="button" data-offs="">What works now?</button><button type="button" data-offx>Close</button></div>');
+  addEventListener('click', (e) => {
+    const t = e.target.closest ? e.target : null; if (!t || !P) return; const b = t.closest('[data-offs]');
+    if (b) { e.preventDefault(); e.stopImmediatePropagation(); lists(b.dataset.offs || ''); return; }
+    if (none()) { const m = L().marks.find((x) => t.closest(x[0])); if (m) { e.preventDefault(); e.stopImmediatePropagation(); why(m); } }
+  }, true);
+  addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-offs]:not(button)')) { e.preventDefault(); e.stopImmediatePropagation(); lists(''); } }, true);
+  /** Looks at the state again, and writes it only when it changed. */
+  function look() {
+    if (!P) return; const o = off();
+    if (misses && P.synced && P.synced() > badAt + 1000 && !none()) misses = 0;
+    if (o && !was) { back = null; offSeen = Date.now(); }
+    if (!off() && was) { back = { at: Date.now(), done: 0, refused: P.refused ? P.refused() : 0 }; }
+    was = off(); if (!was && !none()) offAt = 0;
+    if (back) { if (!back.done && (!kept() || (!waits() && P.synced() > back.at - 500))) back.done = Date.now(); if (back.done && Date.now() - back.done > 15000) back = null; }
+    document.documentElement.classList.toggle('offs-no', none());
+    document.querySelectorAll('button.offs').forEach((b) => { const h = inner(b.dataset.offs || undefined), c = cls(); if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } if (b.className !== c) b.className = c; });
+    document.querySelectorAll('[data-offin]').forEach((x) => { const h = off() ? 1 : 0; if (+x.dataset.on !== h) { x.dataset.on = h; x.innerHTML = h ? strip(x.dataset.offin) : ''; } });
+    const s = [off(), !!back, backWords(), off() ? waits() : 0, title()].join('|'); if (s !== told) { told = s; if (P.changed) P.changed(); if (P.inForm) P.inForm(off() ? strip() : ''); }
+    else if (P.inForm && off()) P.inForm(strip());
+  }
+  async function ask() {
+    if (!P || document.hidden || none()) return; lastTry = Date.now(); let t;
+    try { await Promise.race([fetch(P.ping + '?at=' + Date.now(), { method: 'HEAD', cache: 'no-store' }), new Promise((_, no) => { t = setTimeout(() => no(new Error('slow')), 9000); })]); misses = 0; }
+    catch (e) { if (!none()) { if (!misses) badAt = Date.now(); misses++; if (misses === 1) setTimeout(ask, 4000); } }
+    clearTimeout(t); look();
+  }
+  addEventListener('offline', () => { if (!offAt) offAt = Date.now(); misses = 0; look(); }); addEventListener('online', () => { misses = 0; look(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { look(); ask(); } });
+  window.OffSign = {
+    off, none, bar, strip, title: () => title(), text: () => (off() ? title() : 'Online'), look,
+    start(p) {
+      P = p; const st = document.createElement('style'), m = L().marks, all = (f, x) => m.filter(f).map((a) => x(a[0])).join(',');
+      const mark = 'font-size:12.5px;font-weight:600;line-height:1.3;', off1 = 'html.offs-no ';
+      st.textContent = `button.offs{display:flex;align-items:center;gap:9px;width:100%;min-height:0;margin:0;padding:7px 14px;border:0;border-radius:0;font:14px/1.35 Roboto,system-ui,Arial,sans-serif;text-align:left;cursor:pointer;color:#e8eefc;background:#24377a}
+button.offs span{flex:1;min-width:0}button.offs i{width:9px;height:9px;border-radius:50%;background:#4ade80;flex:none}button.offs u{flex:none;font-weight:600;padding:4px 0}
+button.offs.no{background:#fff4d6;color:#3b2a00;font-size:15px;min-height:46px;padding:9px 14px}button.offs.no i{background:#fff;border:3px solid #b45309;width:7px;height:7px}button.offs.bk{background:#e3f5e9;color:#0f3d22;min-height:46px}
+#banners>.offbar.no{background:#fff4d6;color:#3b2a00;font-size:15px}#banners>.offbar.bk{background:#e3f5e9;color:#0f3d22;font-size:15px}#banners>.offbar button{min-height:34px;padding:6px 14px;font-size:14px;flex:none}
+[data-offs]{cursor:pointer}
+#offd{width:min(680px,calc(100vw - 24px));max-height:88vh;overflow:auto;border:0;border-radius:14px;padding:20px 22px 0;color:#1b2540;background:#fff;font:17px/1.45 Roboto,system-ui,Arial,sans-serif;box-shadow:0 10px 50px rgba(0,0,0,.4);color-scheme:light}#offd::backdrop{background:rgba(15,23,42,.6)}
+#offd h2{margin:0 0 4px;font-size:22px;outline:0}#offd p{margin:6px 0}#offd .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}#offd section{border-radius:10px;padding:12px 14px}#offd .y{background:#eaf7ef}#offd .n{background:#f1f4f9}
+#offd h3{margin:0;font-size:17px;text-transform:none;letter-spacing:0;color:#1b2540}#offd .y h3::before{content:"✓ ";color:#166534}#offd .n h3::before{content:"✕ ";color:#9a3412}#offd h4{margin:10px 0 0;font-size:14px;color:#475569}#offd ul{margin:4px 0 0;padding-left:20px}#offd li{margin:4px 0;font-size:16px}
+#offd .end{position:sticky;bottom:0;background:#fff;display:flex;gap:8px;justify-content:flex-end;padding:12px 0 16px;margin-top:8px}#offd .end button{min-height:46px;min-width:46px;padding:8px 20px;border:1px solid #1b2a5c;border-radius:9px;background:#1b2a5c;color:#fff;font:600 16px Roboto,system-ui,Arial,sans-serif}#offd .end [data-offs]{background:#fff;color:#1b2a5c}
+@media(max-width:600px){#offd .two{grid-template-columns:1fr}}@media print{button.offs,#offd,.offbar{display:none!important}}`
+        + (m.length ? all((a) => !a[3], (s) => s + '::after') + '{content:"needs internet";float:right;margin-left:18px;color:#64748b;' + mark + '}'
+          + all((a) => !a[3], (s) => off1 + s + '::after') + '{content:"no internet now";color:#9a3412}' + all(() => 1, (s) => off1 + s) + '{color:#64748b;background:#eef1f6;border-style:dashed}'
+          + all((a) => a[3], (s) => off1 + s + '::after') + '{content:"(no internet now)";margin-left:8px;color:#9a3412;' + mark + '}' : '');
+      document.head.append(st); look(); setInterval(() => { look(); if (Date.now() - lastTry > 30000 || (misses && Date.now() - lastTry > 10000)) ask(); }, 1000);
+    }
+  };
+})({"dashboard":{"bar":"Go on working. Time in, deploying and walk-ins are kept on this DEVICE and sent by themselves later.","works":[["Kept on this DEVICE, sent later",["Time in and time out","Excused, and back again","Walk-ins with a Spare ID card","Deploy, swap and call back people","Standby Teams","Giving a Base role","Set a place Active, Occupied or Inactive","Spare ID cards: returned, lost or found","Fill in missing details","Roll call and requests","Messages to the phones","Typing in the daily report"]],["From the last copy on this DEVICE",["The map and the places","Find a volunteer","Details and emergency contacts","The Summary, with the time it is from","The TV view"]]],"needs":["Seeing what other phones and laptops do","Refresh now","Same as yesterday","One-day laptop pass","Patients and papers","The Scribes and their QR code","Logistics","Admin page","Tour of Duty report","New numbers in the daily report","New figures of earlier days in the Summary","Save and lock in Edit Mode","Add, change or remove a place","Add or remove a Base role","Change the order of the roles","New weather","Signing in, so don’t sign out with no internet"],"marks":[["#m-sync","Refresh now","It gets the newest records of all phones and laptops. When the internet is back, that happens by itself."],["#m-same","Same as yesterday","Yesterday’s statuses are not on this DEVICE. You can set each place Active on its card now: that works with no internet."],["#m-manage","Admin page","It works directly with the shared records, and keeps nothing on this DEVICE."],["#m-pass","One-day laptop pass","Two people must sign in with Google to give a pass."],["#m-pat","Patients and papers","Patient records are never kept on this DEVICE. Write on paper until the internet is back."],["#m-qr","Scribe QR code","The Scribe’s page needs internet, and so does the picture of its code. Scribes write on paper until the internet is back."],["#m-logi","Logistics","Its records are not kept on this DEVICE. Write on paper what goes out and what comes back."],["#m-tour","Tour of Duty report","It is made from the saved daily reports, and those are not on this DEVICE."],["#ed-save","Save and lock","The pins are shared with everyone when you save. Your changes stay on this DEVICE until then.","late"],["#sum-r","Refresh","It reads the saved daily reports again. The page shows the last figures this DEVICE has, with their time.","late"],["#rep-r","Refresh the numbers","The numbers are worked out from the shared records. You can go on typing: it is kept on this DEVICE.","late"]]},"view":{"bar":"This is the last copy. It does not change until the internet is back.","works":[["From the last copy on this DEVICE",["The map and the places","Who is where"]]],"needs":["Seeing what changes now","Signing in, so don’t sign out with no internet"],"marks":[]},"tv":{"bar":"This screen shows what the Base laptop knows.","works":[["From the Base laptop",["The map and the places","What is done on the Base laptop"]]],"needs":["Seeing what the phones do"],"marks":[]},"scanner":{"bar":"Go on scanning. Every scan is kept here and sent by itself later.","works":[["Kept on this phone, sent later",["Scan a card: time in and time out","Type an ID","Time in or out from Lookup","Register a walk-in","Give a Spare ID card to someone","Fill in missing details"]],["From the last copy on this phone",["Lookup: names and IDs","Details and emergency contacts"]]],"needs":["Seeing who was scanned on other phones","The newest list of people","Who is where, as it is now","New messages from Base","Sync now","Signing in, so don’t sign out or erase with no internet"],"marks":[["#btn-sync","Sync now","There is no way to send now. Nothing is lost: every scan is kept on this phone, and is sent by itself when the internet is back.","late"]]},"patients":{"bar":"Nothing can be saved here now. Write on paper. What you typed stays in the open form.","back":"You can save again.","works":[["On this screen, until you close the page",["Reading the records that are open now","Typing in the open form, to save it later"]]],"needs":["Saving anything: a new patient, vital signs, a correction, the time they left","What other people save","Papers and reports of earlier days","Looking in earlier days and years","Private notes","Signing in"],"marks":[["[data-act=hLook]","Look in earlier days","Records of earlier days are never kept on this DEVICE.","late"],["[data-act=hRead]","Read the private note","Private notes are never kept on this DEVICE.","late"]]},"scribe":{"bar":"Nothing can be saved here now. Write on paper. What you typed stays in the open form.","back":"You can save again.","works":[["On this screen, for about 10 minutes",["Reading today’s list of this station","Typing in the open form, to save it later"]]],"needs":["Saving anything: a new patient, vital signs, the time they left","What others save at this station","Being moved to another station","Signing in"],"marks":[]},"logistics":{"bar":"You can look, but nothing can be saved here now. Write it on paper. What you typed stays in the open form.","back":"You can save again.","works":[["On this screen, until you close Logistics",["Reading kits, the stockpile and what is away","Typing in the open form, to save it later"]]],"needs":["Saving anything: sending, bringing back, counting","What others save","Photos that are not on the screen yet","Opening Logistics again after you close it"],"marks":[]}});
+document.getElementById('offhold').innerHTML = OffSign.strip();
+OffSign.start({ page: SCRIBE ? 'scribe' : 'patients', h24: true, device: () => (SCRIBE ? 'phone' : 'laptop'), ping: '../scanner/manifest.webmanifest',
+  inForm: (h) => { const s = document.querySelector('#modal .sheet'), o = s && s.querySelector('.offin'); if (!s) return; if (!h) { if (o) o.remove(); return; } if (!o) { const x = document.createElement('div'); x.className = 'offin'; x.innerHTML = h; const top = s.querySelector('.top'); if (top) top.after(x); else s.prepend(x); } } });
 </script>
 </body>
 </html>

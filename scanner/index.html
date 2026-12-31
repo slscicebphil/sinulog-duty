@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <title>SLSCI Sinulog ToD</title>
 <!--
-  Sinulog Duty scanner v0.19.0. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty scanner v0.20.0. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -24,7 +24,7 @@
   button { font:inherit; border:0; border-radius:12px; padding:12px 16px; background:var(--slate); color:#fff; cursor:pointer; }
   button.ghost { background:var(--white); color:var(--slate); border:1px solid var(--line); }
   button.amber { background:var(--gold); }
-  button:disabled { opacity:.5; }
+  button:disabled { opacity:.5; } [aria-disabled=true] { opacity:.5; }
   input, select, textarea { font:inherit; width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:10px; background:#fff; }
   label { display:block; margin:10px 0 4px; font-weight:600; font-size:14px; }
   .hint { color:var(--muted); font-size:13px; }
@@ -129,6 +129,7 @@
   @media (min-width:700px) and (max-width:1600px) { .homebtn span { display:none; } }
   .homebtn:focus-visible { outline:3px solid #f78c1e; outline-offset:2px; }
   .noacc { display:flex; flex-direction:column; gap:12px; align-items:center; }
+  header { flex-wrap:wrap; } #offhold { flex:1 0 100%; margin:0 -14px -10px; }
 </style>
 </head>
 <body>
@@ -155,7 +156,8 @@
   <h1 id="title">SLSCI Sinulog ToD</h1>
   <span class="hint" id="who" style="color:#cbd5e1"></span>
   <a id="btn-home" class="homebtn" href="/team/" aria-label="Home: all apps of the team"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 9.500V21h14V9.500M10 21v-6h4v6"/></svg><span>Home</span></a>
-  <span class="dot" id="net" title="Signal"></span>
+  <span class="dot hidden" id="net"></span>
+  <div id="offhold"></div>
 </header>
 <div id="banners"></div>
 
@@ -244,7 +246,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these two lines at handover) ----------------
-const APP_VERSION = 'Duty 0.19.0';
+const APP_VERSION = 'Duty 0.20.0';
 const TEST = false;
 const PREFIX = 'duty.scan.';
 let bridgeP = null, bridgeN = 0;
@@ -255,7 +257,7 @@ const REPEAT_MS = 5 * 60000, MID_MS = 30 * 60000, STALE_MS = 24 * 3600000;
 // ---------------- Storage (everything stays on this phone) ----------------
 const store = {
   get(k, d) { try { const v = localStorage.getItem(PREFIX + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); } catch (e) { toast('Phone storage is full: sync now.'); } },
+  set(k, v) { try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); } catch (e) { blocked('This phone has no room left, so new scans may be lost. Get signal and press Sync now, then free some space on the phone. Don\'t clear the browser.'); } },
   del(k) { localStorage.removeItem(PREFIX + k); }
 };
 let auth = store.get('auth', null);        // { token, exp, email } from Google (lasts about an hour)
@@ -284,10 +286,31 @@ const isSpare = (id) => /SLV\*\d+$/.test(String(id || '').toUpperCase());
 const pending = () => queue.walkins.length + queue.updates.length + queue.links.length + queue.scans.length + queue.views.length;
 const isSpareType = (p) => p && (p.type === 'Spare ID' || p.type === 'Spare Card');
 let toastTimer;
+/** An action that was stopped: why, and what to do. It stays until it is closed. Two in the same moment are shown together. */
+function blocked(msg, title) {
+  msg = String(msg || ''); if (typeof phoneWords === 'function') msg = phoneWords(msg);
+  let b = document.getElementById('blockbox');
+  if (b && Date.now() - blocked.at < 500 && !b.textContent.includes(msg)) msg = b.querySelector('p').textContent + '\n\n' + msg;
+  if (b) b.remove();
+  b = document.createElement('div'); b.id = 'blockbox'; b.setAttribute('role', 'alertdialog'); b.setAttribute('aria-labelledby', 'bb-t'); b.setAttribute('aria-describedby', 'bb-m');
+  b.style.cssText = 'position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);width:calc(100vw - 24px);max-width:520px;max-height:70vh;overflow:auto;box-sizing:border-box;background:#fff;color:#121d42;border:2px solid #c2410c;border-left-width:10px;border-radius:14px;padding:14px 16px;z-index:70;box-shadow:0 12px 40px rgba(0,0,0,.4);text-align:left';
+  b.innerHTML = '<b id="bb-t" style="display:block;font-size:18px;margin:0 0 4px"></b><p id="bb-m" style="font-size:16px;line-height:1.45;white-space:pre-line;margin:0 0 12px"></p><button type="button" id="bb-x" style="min-height:46px;width:100%;font-size:16px;font-weight:bold;background:#121d42;color:#fff;border:0;border-radius:10px">Close</button>';
+  b.querySelector('#bb-t').textContent = title || 'Not done'; b.querySelector('#bb-m').textContent = msg;
+  const back = document.activeElement; document.body.appendChild(b); blocked.at = Date.now();
+  b.querySelector('#bb-x').onclick = () => { unblock(); if (back && back.isConnected && back.focus) back.focus({ preventScroll: true }); };
+  b.querySelector('#bb-x').focus({ preventScroll: true });
+}
+function unblock() { const b = document.getElementById('blockbox'); if (b) b.remove(); }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.getElementById('blockbox')) { e.preventDefault(); e.stopImmediatePropagation(); unblock(); } }, true);
+document.addEventListener('click', (e) => { const w = e.target.closest && e.target.closest('[data-why]'); if (w) { e.preventDefault(); e.stopImmediatePropagation(); blocked(w.dataset.why, 'Not possible now'); } }, true);
+/** Why a button can't be used now; empty = it can. */
+function whyNot(b, why) { if (why) { b.dataset.why = why; b.setAttribute('aria-disabled', 'true'); } else { delete b.dataset.why; b.removeAttribute('aria-disabled'); } }
+/** A longer text stays longer. */
+const readTime = (t) => Math.min(12000, Math.max(3500, 1500 + String(t).length * 65));
 function toast(msg) {
   let t = $('toast');
-  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.style.cssText = 'position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:#121d42;color:#fff;padding:10px 14px;border-radius:10px;z-index:30;max-width:90%;font-size:14px'; document.body.appendChild(t); }
-  t.textContent = msg; t.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', 3500);
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.style.cssText = 'position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:#121d42;color:#fff;padding:10px 14px;border-radius:10px;z-index:30;max-width:90%;font-size:16px;line-height:1.4'; document.body.appendChild(t); }
+  t.textContent = msg; t.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', readTime(msg));
 }
 
 // ---------------- Buzz and beep (legend in the Guide and behind "?") ----------------
@@ -347,9 +370,9 @@ function fillForm(id) {
     const f = {}; $('sheet').querySelectorAll('[data-k]').forEach(x => { const v = x.value.trim(); if (v) f[x.dataset.k] = v; });
     if (!Object.keys(f).length) return bad('Type at least one detail, or press Cancel.');
     if (f.Email) { f.Email = f.Email.toLowerCase(); if (!/^[^\s@\/]+@[^\s@\/]+\.[a-z]{2,}$/.test(f.Email)) return bad('Type the complete email, for example ana@example.com.'); }
-    if (f.Phone) { if (!normMobile(f.Phone)) return bad('Type a valid mobile number (09XXXXXXXXX).'); f.Phone = normMobile(f.Phone); }
+    if (f.Phone) { if (!normMobile(f.Phone)) return bad('This mobile number is not complete. Type 11 numbers starting with 09, for example 09171234567.'); f.Phone = normMobile(f.Phone); }
     if (f['Emergency Phone'] && f['Emergency Phone'].replace(/\D/g, '').length < 7) return bad('Type the complete number of the emergency contact.');
-    if (f['Birth Date'] && !(f['Birth Date'] >= '1920-01-01' && f['Birth Date'] < today)) return bad('Look at the birth date again.');
+    if (f['Birth Date'] && !(f['Birth Date'] >= '1920-01-01' && f['Birth Date'] < today)) return bad('This birth date is today, later, or too long ago. Look at it again.');
     if (!$('fl-ok').checked) return bad('Ask them first, then tick that they agree.');
     queue.updates.push({ changeId: 'C-' + dev.code + '-' + uid(), id, fields: f, fill: true, at: new Date().toISOString() }); saveQueue(); rebuild(); drawList(); soonSync();
     toast(navigator.onLine ? 'Saved.' : 'Saved here. It is sent when there is signal.'); openPerson(id);
@@ -470,8 +493,8 @@ function onCode(text) {
   lastText = id; lastAt = Date.now();
   handleScan(id, Date.now());
 }
-function handleScan(id, t) {
-  if (!/^@/.test(id)) { feedback('warn'); showResult({ name: 'Not a Tour of Duty card', warnings: ['This code is not an ID: ' + id] }, 'Not recorded', true); return; }
+function handleScan(id, t) { unblock();
+  if (!/^@/.test(id)) { feedback('warn'); showResult({ name: 'Not a Tour of Duty card', warnings: ['This code is not an ID: ' + id + '. Scan the QR code on their Tour of Duty card, or find them in Lookup.'] }, 'Not recorded', true); return; }
   if (isSpare(id)) {
     const h = holderOf(id);
     if (!h) { feedback('spare'); linkFlow(id, t); return; }
@@ -493,7 +516,7 @@ const who = (c) => `<p class="big" style="margin:0">${esc(c.name)}</p><p class="
 /** True when this phone may not know what the others did: no signal, or nothing heard for 4 minutes. Then every question offers both directions. */
 const noNews = () => (!navigator.onLine || !!lastError || Date.now() - syncedAt() > 4 * 60000);
 /** One tap counts once, and a question left open past midnight is not saved on the wrong day. */
-const sure = (t, fn) => { let done = false; return () => { if (done) return; done = true; closeSheet(); if (ymd(t) !== ymd(Date.now())) { toast('That scan was from another day. Scan the card again.'); resumeScan(); return; } fn(); }; };
+const sure = (t, fn) => { let done = false; return () => { if (done) return; done = true; closeSheet(); if (ymd(t) !== ymd(Date.now())) { blocked('This question was from yesterday, so nothing was recorded. Scan the card again.'); resumeScan(); return; } fn(); }; };
 /** Applies the scan rules for one person. Asks first, then records. */
 function decide(scanned, holder, t, link) {
   const p = byId[holder] || { id: holder, name: nameOf(holder), warnings: ['Unknown ID: not in this phone\'s copy (sync, then check)'] };
@@ -508,7 +531,7 @@ function decide(scanned, holder, t, link) {
   if (st.out && hasBack()) { feedback('warn'); backSheet(scanned, holder, t, link, true); return; }
   if (lastMine && st.tin && t - lastMine < REPEAT_MS) {      // a time out by mistake, with no time in, can be put right at once
     if (link) record(scanned, holder, t, '', saveLink(link));
-    feedback('repeat'); showResult(card, link ? 'Spare ID given. They are already recorded.' : 'Already recorded ' + Math.max(1, Math.round((t - lastMine) / 60000)) + ' min ago: nothing new was saved', false); return;
+    feedback('repeat'); showResult(card, link ? 'Spare ID given. They are already recorded.' : 'Already recorded ' + Math.max(1, Math.round((t - lastMine) / 60000)) + ' min ago, so nothing new was saved. Leaving already? Scan again when 5 minutes have passed', false); return;
   }
   if (!st.tin) {
     // an old copy may not know they are already on duty, so the officer can always say they are leaving (asked for by an Admin, 29 December)
@@ -529,7 +552,7 @@ function decide(scanned, holder, t, link) {
   }
   if (st.out) { feedback('warn'); showResult(card, 'Already timed out today' + (st.outAt ? ' at ' + hhmm(st.outAt) : '') + (oneOut() ? '. A time out is final. If it was a mistake, send them to the Base laptop.' : ': scan not recorded'), true); return; }
   if (t - st.from < MID_MS) {
-    feedback('warn'); showResult(card, 'Scanned ' + Math.round((t - st.from) / 60000) + ' min after ' + (st.from === st.tin && st.stints.length < 2 ? 'time in' : 'coming back on duty') + ' (' + hhmm(st.from) + '): not recorded', true); return;
+    feedback('warn'); showResult(card, 'Scanned ' + Math.round((t - st.from) / 60000) + ' min after ' + (st.from === st.tin && st.stints.length < 2 ? 'time in' : 'coming back on duty') + ' (' + hhmm(st.from) + '), so nothing was recorded. A scan counts as a time out only after 30 minutes. Leaving now? Open Lookup, find them, and press Manual Time Out.', true); return;
   }
   feedback('ok');
   openSheet(`<h2>Time out?</h2>${who(card)}<p class="hint">Timed in at ${hhmm(st.tin)}.${oneOut() ? ' <b>A time out is final for today.</b>' : ''}</p>
@@ -590,7 +613,7 @@ function backSheet(scanned, holder, t, link, atScan) {
     <button class="ghost" id="bk-x">Cancel (don't record)</button></div>`);
   const go = (action, why, line) => () => {
     const extra = $('bk-note').value.trim(), at = atScan ? t : Date.now();
-    if (ymd(at) !== ymd(Date.now())) { closeSheet(); toast('That scan was from another day. Scan the card again.'); return; }
+    if (ymd(at) !== ymd(Date.now())) { closeSheet(); blocked('This question was from yesterday, so nothing was recorded. Scan the card again.'); return; }
     closeSheet();
     record(scanned, holder, at, action, saveLink(link), why + (extra ? ' · ' + extra : ''));
     feedback('ok');
@@ -631,7 +654,7 @@ let stream = null, track = null, detector = null, raf = 0, canvas, ctx, torchOn 
 async function startCam() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
-  } catch (e) { toast('Camera not available: allow camera access for this page.'); return; }
+  } catch (e) { blocked('The camera could not start. Allow the camera for this page in the browser, then press Start scanning again. Until then, find people in Lookup.'); return; }
   const v = $('video'); v.srcObject = stream; await v.play();
   track = stream.getVideoTracks()[0];
   $('video-wrap').classList.remove('hidden');
@@ -665,7 +688,7 @@ function stopCam() {
   $('btn-cam').textContent = 'Start scanning';
 }
 $('btn-cam').onclick = () => { feedbackUnlock(); stream ? stopCam() : startCam(); };
-$('btn-torch').onclick = async () => { if (!track) return; torchOn = !torchOn; try { await track.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch (e) { toast('Flashlight not available on this phone.'); } };
+$('btn-torch').onclick = async () => { if (!track) return; torchOn = !torchOn; try { await track.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch (e) { blocked('This phone doesn\'t let the page use its flashlight. Hold the card under a light.'); } };
 $('btn-type').onclick = () => {
   openSheet(`<h2>Type an ID</h2><input id="typed" placeholder="@2027-SLV001" autocapitalize="characters" autocomplete="off">
     <div class="actions"><button id="typed-go">Use this ID</button><button class="ghost" id="typed-x">Cancel</button></div>`);
@@ -755,14 +778,14 @@ function walkinForm(doctor, done) {
     const err = (m) => { $('w-err').textContent = m; $('w-err').classList.remove('hidden'); };
     const fam = $('w-fam').value.trim(), first = $('w-first').value.trim(), mob = normMobile($('w-mob').value);
     const cat = doctor ? 'Doctor' : $('w-cat').value;
-    if (!fam || !first) return err('Family name and first name are required.');
-    if (!doctor && !cat) return err('Choose a category.');
-    if (!mob) return err('Type a valid mobile number (09XXXXXXXXX).');
-    if (!consentOk()) return err('Both consent ticks are needed.');
+    if (!fam || !first) return err('Type both the family name and the first name.');
+    if (!doctor && !cat) return err('Choose a category, for example Student Nurse or Others.');
+    if (!mob) return err('This mobile number is not complete. Type 11 numbers starting with 09, for example 09171234567.');
+    if (!consentOk()) return err('Not saved yet: two ticks are needed. The walk-in agrees (first tick), and you confirm that you explained it (second tick).');
     // Same mobile = same person (merged automatically)
     const same = Object.values(byId).find(p => isWalkin(p) && normMobile(p.mobile) === mob);
     if (same) {
-      toast('Mobile already on file: using ' + same.name + '.');
+      blocked('This mobile number belongs to ' + same.name + ', who was signed up before. No new person was made: their old record is used. Not the same person? Type another number.', 'Already signed up');
       if (String(same.walkin['Consent Year'] || '') !== String(data && data.dutyYear)) {
         queue.updates.push({ changeId: 'C-' + dev.code + '-' + uid(), id: same.id, fields: {}, consent: consentObj() }); saveQueue(); rebuild();
       }
@@ -785,7 +808,7 @@ function consentAgain(p, done) {
     <div class="actions"><button id="ca-ok">Save consent</button><button class="ghost" id="ca-x">Cancel</button></div>`);
   $('ca-x').onclick = closeSheet;
   $('ca-ok').onclick = () => {
-    if (!consentOk()) { $('ca-err').textContent = 'Both consent ticks are needed.'; $('ca-err').classList.remove('hidden'); return; }
+    if (!consentOk()) { $('ca-err').textContent = 'Not saved yet: two ticks are needed. The walk-in agrees (first tick), and you confirm that you explained it (second tick).'; $('ca-err').classList.remove('hidden'); return; }
     queue.updates.push({ changeId: 'C-' + dev.code + '-' + uid(), id: p.id, fields: {}, consent: consentObj() }); saveQueue(); rebuild();
     done();
   };
@@ -821,7 +844,7 @@ function updateForm(id) {
       if (String(f[h] == null ? '' : f[h]) !== v) out[h] = v;
     });
     if (out['Date of Birth'] && !/^\d{4}-\d{2}-\d{2}$/.test(out['Date of Birth'])) { $('u-err').textContent = 'Type the date of birth as YYYY-MM-DD, for example 2001-03-25.'; $('u-err').classList.remove('hidden'); return; }
-    if ('Mobile' in out && !normMobile(out['Mobile'])) { $('u-err').textContent = 'Type a valid mobile number (09XXXXXXXXX).'; $('u-err').classList.remove('hidden'); return; }
+    if ('Mobile' in out && !normMobile(out['Mobile'])) { $('u-err').textContent = 'This mobile number is not complete. Type 11 numbers starting with 09, for example 09171234567.'; $('u-err').classList.remove('hidden'); return; }
     if ('Mobile' in out) out['Mobile'] = normMobile(out['Mobile']);
     if (!Object.keys(out).length) { toast('Nothing changed.'); openPerson(id); return; }
     queue.updates.push({ changeId: 'C-' + dev.code + '-' + uid(), id, fields: out }); saveQueue(); rebuild();
@@ -906,7 +929,7 @@ function openPerson(id) {
     const now = statusOf(id);
     if (action === 'In' && now.tin) {
       feedback('warn');
-      toast(p.name + (now.out ? ' already timed out today' + (now.outAt ? ' at ' + hhmm(now.outAt) : '') + '. A second time in is not allowed.' : ' is already timed in since ' + hhmm(now.tin) + '.'));
+      blocked(p.name + (now.out ? ' already timed out today' + (now.outAt ? ' at ' + hhmm(now.outAt) : '') + ', and there is one time in a day. Nothing was recorded. A mistake? Send them to the Base laptop.' : ' is already on duty since ' + hhmm(now.tin) + ', so nothing was recorded. Are they leaving? Press Manual Time Out.'));
       return;
     }
     ask('Manual Time ' + action + '?', 'Record a manual Time ' + action + ' for ' + p.name + ' now (' + hhmm(Date.now()) + ')?', 'Record Time ' + action, () => {
@@ -926,7 +949,7 @@ const tokenOk = () => googleOk() || sessionOk();
 $('btn-home').addEventListener('click', async (e) => {
   if (navigator.onLine) return;
   e.preventDefault(); let kept = false; try { kept = !!(await caches.match('/team/')); } catch (x) { /* no offline files */ }
-  if (kept) location.href = '/team/'; else toast('No internet. The home page opens when you are connected again.');
+  if (kept) location.href = '/team/'; else blocked('The home page needs internet, and there is none now. Scanning still works. Try again when it is back.');
 });
 /** Signed in, but not approved: no sign-in button here. An Admin adds the account, or the person chooses another one on the Account page. */
 async function noAccess() {
@@ -982,7 +1005,7 @@ const SYNC_BATCH_MS = 150;   // v1.3.3: everything waiting goes together, at mos
 function soonSync() { if (syncTimer) return; syncTimer = setTimeout(() => { syncTimer = 0; syncNow(false); }, SYNC_BATCH_MS); }
 async function syncNow(manual) {
   if (syncing) { moreWaiting = true; return; }
-  if (!navigator.onLine) { if (manual) toast('No signal: everything stays saved on this phone.'); render(); return; }
+  if (!navigator.onLine) { if (manual) blocked('There is no signal, so nothing could be sent now. Every scan stays on this phone and is sent when the signal is back.', 'No signal'); render(); return; }
   if (!tokenOk()) {
     if (manual || !data) { if (data) askSignIn(); }
     render(); return;
@@ -1197,6 +1220,106 @@ if ('serviceWorker' in navigator) {
     if (auth && tokenOk() && navigator.onLine) syncNow(true);
   }
 })();
+</script>
+<script>
+// The sign that says what works with no internet (tools/offline.js)
+(function (LISTS) {
+  if (window.OffSign) return;
+  let P = null, offAt = 0, was = navigator.onLine === false, badAt = 0, misses = 0, back = null, lastTry = 0, dlg = null, told = '', offSeen = Date.now();
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const L = (k) => LISTS[k || P.page], dev = () => P.device(), say = (t) => t.replace(/DEVICE/g, dev());
+  const clock = (t) => new Intl.DateTimeFormat(P.h24 ? 'en-GB' : 'en-US', { timeZone: 'Asia/Manila', hour: P.h24 ? '2-digit' : 'numeric', minute: '2-digit' }).format(new Date(t));
+  const waits = () => (P.waiting ? P.waiting() : 0), recs = (n) => n + (n === 1 ? ' record' : ' records'), none = () => navigator.onLine === false, off = () => none() || misses > 1;
+  const since = () => (none() ? offAt : badAt), title = () => (none() ? 'No internet' : 'The internet does not answer') + (since() ? ' since ' + clock(since()) : '');
+  /** What waits, in words. Never "sent" before it is. */
+  const left = () => { const n = waits(); return n ? recs(n) + (n === 1 ? ' waits' : ' wait') + ' on this ' + dev() : ''; };
+  const kept = () => !!P.waiting;
+  function backWords() {
+    if (!back) return ''; const n = waits();
+    if (!kept()) return 'The internet is back. ' + (L().back || '');
+    if (!back.done) return 'The internet is back. ' + (P.signedOut && P.signedOut() ? 'Sign in again to send ' + (n ? recs(n) : 'and to get the newest records') + '.' : n ? 'Still to send: ' + recs(n) + '.' : 'Getting the newest records…');
+    const no = P.refused ? P.refused() - back.refused : 0; return 'The internet is back. Everything is sent.' + (no > 0 ? ' ' + (no === 1 ? 'One was' : no + ' were') + ' not accepted: look at ' + P.refusedAt + '.' : '');
+  }
+  /** The line under the title of a page: state, what waits, and the way to the lists. */
+  function inner(kind) {
+    const l = L(kind);
+    if (off()) return '<i></i><span><b>' + esc(title()) + '.</b> ' + (left() && kind !== 'logistics' ? '<b>' + esc(left()) + '.</b> ' : '') + (P.brief && Date.now() - offSeen > 20000 ? '' : esc(say(l.bar))) + '</span><u>What works?</u>';
+    if (back) return '<i></i><span><b>' + esc(l.back ? 'The internet is back. ' + l.back : backWords()) + '</b></span>';
+    const n = kind === 'logistics' ? 0 : waits();
+    return '<i></i><span><b>Online</b>' + (kept() && kind !== 'logistics' ? ' · ' + (P.signedOut && P.signedOut() ? 'signed out' + (n ? ', ' + left() : '') : n ? 'still to send: ' + recs(n) : 'everything is sent') : '') + '</span><u>What works offline?</u>';
+  }
+  const cls = () => 'offs ' + (off() ? 'no' : back ? 'bk' : 'on');
+  const strip = (kind) => '<button type="button" data-offs="' + (kind || '') + '" class="' + cls() + '">' + (P ? inner(kind || undefined) : '') + '</button>';
+  /** The bar of the dashboard: only while there is something to say. */
+  const bar = () => (off() || back ? '<div class="offbar ' + (off() ? 'no' : 'bk') + '" role="status"><span><b>' + esc(off() ? title() + '.' : backWords()) + '</b>' + (off() ? ' ' + esc(say(L().bar)) + (left() ? ' <b>' + esc(left()) + '.</b>' : '') : '') + '</span>' + (off() ? '<button type="button" data-offs="">What works?</button>' : '') + '</div>' : '');
+  function show(html) {
+    if (!dlg) {
+      dlg = document.createElement('dialog'); dlg.id = 'offd'; dlg.setAttribute('aria-labelledby', 'offd-h'); document.body.append(dlg);
+      dlg.addEventListener('keydown', (e) => e.stopPropagation()); dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-offx]')) shut(); });
+    }
+    dlg.innerHTML = html; if (dlg.open) return; if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+  function shut() { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
+  const list = (a) => '<ul>' + a.map((x) => '<li>' + esc(say(x)) + '</li>').join('') + '</ul>', close = '<div class="end"><button type="button" data-offx>Close</button></div>';
+  function lists(kind) {
+    const l = L(kind), n = kind === 'logistics' ? 0 : waits(), s = !kind && P.synced ? P.synced() : 0;
+    show('<h2 id="offd-h" tabindex="-1">' + esc(off() ? title() : 'Online') + '</h2><p>' + (off() ? (n ? esc(left()) + '. Don’t clear this browser. ' : '') + (s ? 'The last copy is from ' + esc(clock(s)) + '.' : '') : kept() && kind !== 'logistics' ? (n ? 'Still to send: ' + recs(n) + '.' : 'Everything is sent.') : 'You can save.') + '</p>'
+      + '<div class="two"><section class="y"><h3>Works with no internet</h3>' + l.works.map((w) => '<h4>' + esc(say(w[0])) + '</h4>' + list(w[1])).join('') + '</section><section class="n"><h3>Needs internet</h3>' + list(l.needs) + '</section></div>' + close);
+    dlg.scrollTop = 0; document.getElementById('offd-h').focus();
+  }
+  const why = (m) => show('<h2 id="offd-h" tabindex="-1">' + esc(m[1]) + ' needs internet</h2><p>' + esc(say(m[2])) + '</p><p><b>What to do:</b> connect this ' + dev() + ' to the internet, then press it again.</p><div class="end"><button type="button" data-offs="">What works now?</button><button type="button" data-offx>Close</button></div>');
+  addEventListener('click', (e) => {
+    const t = e.target.closest ? e.target : null; if (!t || !P) return; const b = t.closest('[data-offs]');
+    if (b) { e.preventDefault(); e.stopImmediatePropagation(); lists(b.dataset.offs || ''); return; }
+    if (none()) { const m = L().marks.find((x) => t.closest(x[0])); if (m) { e.preventDefault(); e.stopImmediatePropagation(); why(m); } }
+  }, true);
+  addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-offs]:not(button)')) { e.preventDefault(); e.stopImmediatePropagation(); lists(''); } }, true);
+  /** Looks at the state again, and writes it only when it changed. */
+  function look() {
+    if (!P) return; const o = off();
+    if (misses && P.synced && P.synced() > badAt + 1000 && !none()) misses = 0;
+    if (o && !was) { back = null; offSeen = Date.now(); }
+    if (!off() && was) { back = { at: Date.now(), done: 0, refused: P.refused ? P.refused() : 0 }; }
+    was = off(); if (!was && !none()) offAt = 0;
+    if (back) { if (!back.done && (!kept() || (!waits() && P.synced() > back.at - 500))) back.done = Date.now(); if (back.done && Date.now() - back.done > 15000) back = null; }
+    document.documentElement.classList.toggle('offs-no', none());
+    document.querySelectorAll('button.offs').forEach((b) => { const h = inner(b.dataset.offs || undefined), c = cls(); if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } if (b.className !== c) b.className = c; });
+    document.querySelectorAll('[data-offin]').forEach((x) => { const h = off() ? 1 : 0; if (+x.dataset.on !== h) { x.dataset.on = h; x.innerHTML = h ? strip(x.dataset.offin) : ''; } });
+    const s = [off(), !!back, backWords(), off() ? waits() : 0, title()].join('|'); if (s !== told) { told = s; if (P.changed) P.changed(); if (P.inForm) P.inForm(off() ? strip() : ''); }
+    else if (P.inForm && off()) P.inForm(strip());
+  }
+  async function ask() {
+    if (!P || document.hidden || none()) return; lastTry = Date.now(); let t;
+    try { await Promise.race([fetch(P.ping + '?at=' + Date.now(), { method: 'HEAD', cache: 'no-store' }), new Promise((_, no) => { t = setTimeout(() => no(new Error('slow')), 9000); })]); misses = 0; }
+    catch (e) { if (!none()) { if (!misses) badAt = Date.now(); misses++; if (misses === 1) setTimeout(ask, 4000); } }
+    clearTimeout(t); look();
+  }
+  addEventListener('offline', () => { if (!offAt) offAt = Date.now(); misses = 0; look(); }); addEventListener('online', () => { misses = 0; look(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { look(); ask(); } });
+  window.OffSign = {
+    off, none, bar, strip, title: () => title(), text: () => (off() ? title() : 'Online'), look,
+    start(p) {
+      P = p; const st = document.createElement('style'), m = L().marks, all = (f, x) => m.filter(f).map((a) => x(a[0])).join(',');
+      const mark = 'font-size:12.5px;font-weight:600;line-height:1.3;', off1 = 'html.offs-no ';
+      st.textContent = `button.offs{display:flex;align-items:center;gap:9px;width:100%;min-height:0;margin:0;padding:7px 14px;border:0;border-radius:0;font:14px/1.35 Roboto,system-ui,Arial,sans-serif;text-align:left;cursor:pointer;color:#e8eefc;background:#24377a}
+button.offs span{flex:1;min-width:0}button.offs i{width:9px;height:9px;border-radius:50%;background:#4ade80;flex:none}button.offs u{flex:none;font-weight:600;padding:4px 0}
+button.offs.no{background:#fff4d6;color:#3b2a00;font-size:15px;min-height:46px;padding:9px 14px}button.offs.no i{background:#fff;border:3px solid #b45309;width:7px;height:7px}button.offs.bk{background:#e3f5e9;color:#0f3d22;min-height:46px}
+#banners>.offbar.no{background:#fff4d6;color:#3b2a00;font-size:15px}#banners>.offbar.bk{background:#e3f5e9;color:#0f3d22;font-size:15px}#banners>.offbar button{min-height:34px;padding:6px 14px;font-size:14px;flex:none}
+[data-offs]{cursor:pointer}
+#offd{width:min(680px,calc(100vw - 24px));max-height:88vh;overflow:auto;border:0;border-radius:14px;padding:20px 22px 0;color:#1b2540;background:#fff;font:17px/1.45 Roboto,system-ui,Arial,sans-serif;box-shadow:0 10px 50px rgba(0,0,0,.4);color-scheme:light}#offd::backdrop{background:rgba(15,23,42,.6)}
+#offd h2{margin:0 0 4px;font-size:22px;outline:0}#offd p{margin:6px 0}#offd .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}#offd section{border-radius:10px;padding:12px 14px}#offd .y{background:#eaf7ef}#offd .n{background:#f1f4f9}
+#offd h3{margin:0;font-size:17px;text-transform:none;letter-spacing:0;color:#1b2540}#offd .y h3::before{content:"✓ ";color:#166534}#offd .n h3::before{content:"✕ ";color:#9a3412}#offd h4{margin:10px 0 0;font-size:14px;color:#475569}#offd ul{margin:4px 0 0;padding-left:20px}#offd li{margin:4px 0;font-size:16px}
+#offd .end{position:sticky;bottom:0;background:#fff;display:flex;gap:8px;justify-content:flex-end;padding:12px 0 16px;margin-top:8px}#offd .end button{min-height:46px;min-width:46px;padding:8px 20px;border:1px solid #1b2a5c;border-radius:9px;background:#1b2a5c;color:#fff;font:600 16px Roboto,system-ui,Arial,sans-serif}#offd .end [data-offs]{background:#fff;color:#1b2a5c}
+@media(max-width:600px){#offd .two{grid-template-columns:1fr}}@media print{button.offs,#offd,.offbar{display:none!important}}`
+        + (m.length ? all((a) => !a[3], (s) => s + '::after') + '{content:"needs internet";float:right;margin-left:18px;color:#64748b;' + mark + '}'
+          + all((a) => !a[3], (s) => off1 + s + '::after') + '{content:"no internet now";color:#9a3412}' + all(() => 1, (s) => off1 + s) + '{color:#64748b;background:#eef1f6;border-style:dashed}'
+          + all((a) => a[3], (s) => off1 + s + '::after') + '{content:"(no internet now)";margin-left:8px;color:#9a3412;' + mark + '}' : '');
+      document.head.append(st); look(); setInterval(() => { look(); if (Date.now() - lastTry > 30000 || (misses && Date.now() - lastTry > 10000)) ask(); }, 1000);
+    }
+  };
+})({"dashboard":{"bar":"Go on working. Time in, deploying and walk-ins are kept on this DEVICE and sent by themselves later.","works":[["Kept on this DEVICE, sent later",["Time in and time out","Excused, and back again","Walk-ins with a Spare ID card","Deploy, swap and call back people","Standby Teams","Giving a Base role","Set a place Active, Occupied or Inactive","Spare ID cards: returned, lost or found","Fill in missing details","Roll call and requests","Messages to the phones","Typing in the daily report"]],["From the last copy on this DEVICE",["The map and the places","Find a volunteer","Details and emergency contacts","The Summary, with the time it is from","The TV view"]]],"needs":["Seeing what other phones and laptops do","Refresh now","Same as yesterday","One-day laptop pass","Patients and papers","The Scribes and their QR code","Logistics","Admin page","Tour of Duty report","New numbers in the daily report","New figures of earlier days in the Summary","Save and lock in Edit Mode","Add, change or remove a place","Add or remove a Base role","Change the order of the roles","New weather","Signing in, so don’t sign out with no internet"],"marks":[["#m-sync","Refresh now","It gets the newest records of all phones and laptops. When the internet is back, that happens by itself."],["#m-same","Same as yesterday","Yesterday’s statuses are not on this DEVICE. You can set each place Active on its card now: that works with no internet."],["#m-manage","Admin page","It works directly with the shared records, and keeps nothing on this DEVICE."],["#m-pass","One-day laptop pass","Two people must sign in with Google to give a pass."],["#m-pat","Patients and papers","Patient records are never kept on this DEVICE. Write on paper until the internet is back."],["#m-qr","Scribe QR code","The Scribe’s page needs internet, and so does the picture of its code. Scribes write on paper until the internet is back."],["#m-logi","Logistics","Its records are not kept on this DEVICE. Write on paper what goes out and what comes back."],["#m-tour","Tour of Duty report","It is made from the saved daily reports, and those are not on this DEVICE."],["#ed-save","Save and lock","The pins are shared with everyone when you save. Your changes stay on this DEVICE until then.","late"],["#sum-r","Refresh","It reads the saved daily reports again. The page shows the last figures this DEVICE has, with their time.","late"],["#rep-r","Refresh the numbers","The numbers are worked out from the shared records. You can go on typing: it is kept on this DEVICE.","late"]]},"view":{"bar":"This is the last copy. It does not change until the internet is back.","works":[["From the last copy on this DEVICE",["The map and the places","Who is where"]]],"needs":["Seeing what changes now","Signing in, so don’t sign out with no internet"],"marks":[]},"tv":{"bar":"This screen shows what the Base laptop knows.","works":[["From the Base laptop",["The map and the places","What is done on the Base laptop"]]],"needs":["Seeing what the phones do"],"marks":[]},"scanner":{"bar":"Go on scanning. Every scan is kept here and sent by itself later.","works":[["Kept on this phone, sent later",["Scan a card: time in and time out","Type an ID","Time in or out from Lookup","Register a walk-in","Give a Spare ID card to someone","Fill in missing details"]],["From the last copy on this phone",["Lookup: names and IDs","Details and emergency contacts"]]],"needs":["Seeing who was scanned on other phones","The newest list of people","Who is where, as it is now","New messages from Base","Sync now","Signing in, so don’t sign out or erase with no internet"],"marks":[["#btn-sync","Sync now","There is no way to send now. Nothing is lost: every scan is kept on this phone, and is sent by itself when the internet is back.","late"]]},"patients":{"bar":"Nothing can be saved here now. Write on paper. What you typed stays in the open form.","back":"You can save again.","works":[["On this screen, until you close the page",["Reading the records that are open now","Typing in the open form, to save it later"]]],"needs":["Saving anything: a new patient, vital signs, a correction, the time they left","What other people save","Papers and reports of earlier days","Looking in earlier days and years","Private notes","Signing in"],"marks":[["[data-act=hLook]","Look in earlier days","Records of earlier days are never kept on this DEVICE.","late"],["[data-act=hRead]","Read the private note","Private notes are never kept on this DEVICE.","late"]]},"scribe":{"bar":"Nothing can be saved here now. Write on paper. What you typed stays in the open form.","back":"You can save again.","works":[["On this screen, for about 10 minutes",["Reading today’s list of this station","Typing in the open form, to save it later"]]],"needs":["Saving anything: a new patient, vital signs, the time they left","What others save at this station","Being moved to another station","Signing in"],"marks":[]},"logistics":{"bar":"You can look, but nothing can be saved here now. Write it on paper. What you typed stays in the open form.","back":"You can save again.","works":[["On this screen, until you close Logistics",["Reading kits, the stockpile and what is away","Typing in the open form, to save it later"]]],"needs":["Saving anything: sending, bringing back, counting","What others save","Photos that are not on the screen yet","Opening Logistics again after you close it"],"marks":[]}});
+document.getElementById('offhold').innerHTML = OffSign.strip();
+OffSign.start({ page: 'scanner', brief: true, device: () => 'phone', ping: 'manifest.webmanifest', synced: () => (data && data.syncedAt) || 0, waiting: () => pending() + (() => { try { return Object.keys(JSON.parse(localStorage.getItem('duty.mod.out.scanner') || '{}')).length; } catch (e) { return 0; } })(), signedOut: () => !tokenOk(), refused: () => problems.length, refusedAt: 'Sync' });
 </script>
 <script type="module">if (!(typeof VIEW !== 'undefined' && VIEW)) import('../lib/mods.js').then((m) => m.start('scanner', bridge)).catch((e) => console.warn('Modules', e));</script>
 </body>

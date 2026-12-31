@@ -158,3 +158,16 @@ The switch is `logistics` in `settings/main`: `{ on }`. Missing = OFF. While OFF
 - **`shared/roles`** = `{ <place code>: [role names], by, at }` (`tools/roles.js`): the order of the roles on a place's card, for everyone. Written by officers who may change the map.
 - **Erase this laptop's copy** is no longer in the dashboard's menu. The scanner still has Erase under Sync, and both erase by themselves after the last duty day.
 - Check: `python3 checks/phone.py`.
+
+## What works with no internet: the sign (1 January 2027)
+- **`tools/offline.js`** (the sign, built into the dashboard, the scanner and Patients, and into `logistics/offline-sign.js` for the Logistics page of the website) and **`tools/offline-lists.js`** (its words).
+- "No internet" = the device says so, or this site did not answer twice. The question goes to this site every 30 seconds, never to Firebase.
+- "Everything is sent" shows only when nothing waits (scans, actions, reports, the modules) and a new answer from Firebase came after the return.
+- A function that starts or stops working offline: change its line in `tools/offline-lists.js`.
+- Check: `python3 checks/offline-sign.py`.
+
+## The Summary page (1 January 2027)
+- **`tools/summary.js`** (the button, the look, the guide) and **`lib/summary-page.js`** (the page, loaded when it is opened). Officers only. It writes nothing online.
+- It counts with `lib/reports.js` only, so it always says the same as the Tour of Duty report.
+- Reads: one for each duty day so far and one for the Tour of Duty report, when it opens and with Refresh. Today follows from what the laptop has already (`summaryToday` in `lib/bridge.js`).
+- Check: `python3 checks/summary.py`.

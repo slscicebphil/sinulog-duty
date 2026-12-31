@@ -142,12 +142,13 @@
     <label class="over" for="icq">Search by name or ID</label>
     <input class="wide" id="icq" type="search" autocomplete="off">
     <div id="hits" class="hits"></div>
+    <p class="muted">Save works after you choose a name from the list.</p>
     <div class="row"><button id="icok" class="main" disabled>Save</button><button id="icno">Choose nobody</button></div>
     <div id="s4" class="st" role="status"></div>
   </details>
 
   <details class="card" id="cMap"><summary><h2>Duty map: who can change it</h2><span class="muted" id="hMap"></span></summary>
-    <p>When this is ON, only the people below can change the duty map. Every other officer can look at it, and can still scan.</p>
+    <p>When this is ON, only the people below can change the duty map. Every other officer can look at it, and can still scan. Tick at least one person below before you turn it ON.</p>
     <p class="muted">Always allowed: the owner’s account, the main Incident Commander (whoever is chosen above), and a stand-in while they hold the role. The one-day pass works as before.</p>
     <div id="mapIc" class="st" role="status"></div>
     <ul id="maps" class="people"></ul>
@@ -245,7 +246,7 @@
   <p class="muted" id="ver"></p>
 </main>
 <script src="lib/year.js"></script>
-<script type="importmap">{"imports":{"./lib/backup.js":"./lib/backup.js?v=0.19.0","./lib/bridge.js":"./lib/bridge.js?v=0.19.0","./lib/config.js":"./lib/config.js?v=0.19.0","./lib/final.js":"./lib/final.js?v=0.19.0","./lib/handback.js":"./lib/handback.js?v=0.19.0","./lib/labels.js":"./lib/labels.js?v=0.19.0","./lib/logistics-page.js":"./lib/logistics-page.js?v=0.19.0","./lib/logistics.js":"./lib/logistics.js?v=0.19.0","./lib/modpanel.js":"./lib/modpanel.js?v=0.19.0","./lib/mods.js":"./lib/mods.js?v=0.19.0","./lib/names.js":"./lib/names.js?v=0.19.0","./lib/patients-alert.js":"./lib/patients-alert.js?v=0.19.0","./lib/patients-history.js":"./lib/patients-history.js?v=0.19.0","./lib/patients-page.js":"./lib/patients-page.js?v=0.19.0","./lib/patients-store.js":"./lib/patients-store.js?v=0.19.0","./lib/patients.js":"./lib/patients.js?v=0.19.0","./lib/people.js":"./lib/people.js?v=0.19.0","./lib/practice.js":"./lib/practice.js?v=0.19.0","./lib/qrcode.js":"./lib/qrcode.js?v=0.19.0","./lib/ready.js":"./lib/ready.js?v=0.19.0","./lib/reports-page.js":"./lib/reports-page.js?v=0.19.0","./lib/reports.js":"./lib/reports.js?v=0.19.0","./lib/rules.js":"./lib/rules.js?v=0.19.0","./lib/stats.js":"./lib/stats.js?v=0.19.0","./lib/two.js":"./lib/two.js?v=0.19.0","./lib/year.js":"./lib/year.js?v=0.19.0","./lib/fb/firebase-app.js":"./lib/fb/firebase-app.js?v=0.19.0","./lib/fb/firebase-auth.js":"./lib/fb/firebase-auth.js?v=0.19.0","./lib/fb/firebase-firestore.js":"./lib/fb/firebase-firestore.js?v=0.19.0"}}</script>
+<script type="importmap">{"imports":{"./lib/backup.js":"./lib/backup.js?v=0.20.0","./lib/bridge.js":"./lib/bridge.js?v=0.20.0","./lib/config.js":"./lib/config.js?v=0.20.0","./lib/final.js":"./lib/final.js?v=0.20.0","./lib/guide-view.js":"./lib/guide-view.js?v=0.20.0","./lib/handback.js":"./lib/handback.js?v=0.20.0","./lib/labels.js":"./lib/labels.js?v=0.20.0","./lib/logistics-page.js":"./lib/logistics-page.js?v=0.20.0","./lib/logistics.js":"./lib/logistics.js?v=0.20.0","./lib/modpanel.js":"./lib/modpanel.js?v=0.20.0","./lib/mods.js":"./lib/mods.js?v=0.20.0","./lib/names.js":"./lib/names.js?v=0.20.0","./lib/patients-alert.js":"./lib/patients-alert.js?v=0.20.0","./lib/patients-history.js":"./lib/patients-history.js?v=0.20.0","./lib/patients-page.js":"./lib/patients-page.js?v=0.20.0","./lib/patients-store.js":"./lib/patients-store.js?v=0.20.0","./lib/patients.js":"./lib/patients.js?v=0.20.0","./lib/people.js":"./lib/people.js?v=0.20.0","./lib/practice.js":"./lib/practice.js?v=0.20.0","./lib/qrcode.js":"./lib/qrcode.js?v=0.20.0","./lib/ready.js":"./lib/ready.js?v=0.20.0","./lib/reports-page.js":"./lib/reports-page.js?v=0.20.0","./lib/reports.js":"./lib/reports.js?v=0.20.0","./lib/rules.js":"./lib/rules.js?v=0.20.0","./lib/stats.js":"./lib/stats.js?v=0.20.0","./lib/summary-page.js":"./lib/summary-page.js?v=0.20.0","./lib/two.js":"./lib/two.js?v=0.20.0","./lib/year.js":"./lib/year.js?v=0.20.0","./lib/fb/firebase-app.js":"./lib/fb/firebase-app.js?v=0.20.0","./lib/fb/firebase-auth.js":"./lib/fb/firebase-auth.js?v=0.20.0","./lib/fb/firebase-firestore.js":"./lib/fb/firebase-firestore.js?v=0.20.0"}}</script>
 <script type="module">
 import * as B from './lib/bridge.js';
 import { summary, together, TASKS, COUNTS } from './lib/stats.js';
@@ -303,8 +304,8 @@ async function fill() {
   if (!ready) ready = readyPanel($('readybox'), readyTools); else ready.draw();
 }
 const readyTools = { B, el, dayName, when, count, millis, now: () => ({ people, settings, officers }), final: () => (final && people && String(final.year) === String(people.dutyYear) ? final : null), head: (x) => { $('hReady').textContent = x; },
-  changed: async () => { await fill(); }, backup: () => backUp(true), tracker: async () => { if (fromFiles && Date.now() - fromFiles.at < 3600000) return { tabs: fromFiles.tabs, link: '' }; if (!settings.sheet && !$('sheet').value) { $('cPeople').open = true; throw new Error('Paste the link of the tracker in the part People first.'); } return trackerTabs(() => {}); },
-  save: async (tabs, f, link) => { const r = readTabs(tabs), gone = daysGone(people, r.people); if (gone.off.length) throw new Error('The Duty Days tab has fewer days than the app. Load the people again first, and look at the duty days.'); if (!r.people.noticeVersion) r.people.noticeVersion = people.noticeVersion || ''; if (!r.people.usableSpares) r.people.usableSpares = people.usableSpares || ''; await B.savePeople(r.people, undefined, { mails: r.mails, final: f }); if (link && link !== settings.sheet) await B.saveSettings({ sheet: link }); },
+  changed: async () => { await fill(); }, backup: () => backUp(true), tracker: async () => { if (fromFiles && Date.now() - fromFiles.at < 3600000) return { tabs: fromFiles.tabs, link: '' }; if (!settings.sheet && !$('sheet').value) { $('cPeople').open = true; throw new Error('The app does not know where the tracker is yet. Open the part People, paste the link of the tracker there, then try again.'); } return trackerTabs(() => {}); },
+  save: async (tabs, f, link) => { const r = readTabs(tabs), gone = daysGone(people, r.people); if (gone.off.length) throw new Error('Nothing was saved. The Duty Days tab in the tracker has fewer days than the app. Open the part People, press Load, and look at the duty days first.'); if (!r.people.noticeVersion) r.people.noticeVersion = people.noticeVersion || ''; if (!r.people.usableSpares) r.people.usableSpares = people.usableSpares || ''; await B.savePeople(r.people, undefined, { mails: r.mails, final: f }); if (link && link !== settings.sheet) await B.saveSettings({ sheet: link }); },
   idsFile: async () => { const { idsFile } = await import('./lib/handback.js'); save('Final IDs for the tracker ' + final.year + ' ' + B.ymd(final.at) + '.json', JSON.stringify(idsFile(final, B.auth.app.options.projectId, B.VERSION)), 'application/json'); } };
 /** When the newest scan came in. Looks only at what came after the last backup. */
 async function newestScan() {
@@ -479,16 +480,16 @@ function officerRow(o) {
       try { if (was !== is) { const k = await twoPeople(B, 'admin', o.email, (is ? 'Make ' : 'Take away the Admin rights of ') + (o.name || o.email) + ' (' + o.email + ')' + (is ? ' an Admin.' : '.'), write, () => {}); if (!k || k.later) { c.checked = !c.checked; c.disabled = false; if (k) return askedAdmin(); return say('s3', 'Cancelled. Nothing was changed.'); } } else await write(); officers = officers.map((x) => x.email === o.email ? next : x); paint(); say('s3', (o.name || o.email) + (!next.active ? ' no longer has access.' : ' has access.' + (next.manage ? ' Admin.' : '') + (next.approve ? ' Approves waivers.' : '') + (next.give ? ' Can give the pass.' : '')), 'ok'); }
       catch (e) { c.checked = !c.checked; c.disabled = false; say('s3', B.why(e), 'bad'); }
     }; l.append(c, el('span', word)); return l; };
-  ticks.append(tick('active', 'Active'), tick('manage', 'Admin'), tick('approve', 'Approves waivers'), tick('give', 'Can give the pass'));
+  ticks.append(tick('active', 'Active'), tick('manage', 'Admin'), tick('approve', 'Approves waivers'), tick('give', 'Can give the pass')); if (self || !o.active) ticks.append(el('span', self ? 'You can’t change your own rights. Another Admin can.' : 'The other rights need Active: tick it first.', 'muted'));
   // Their own ID: needed for the offer to take over the laptop, and for the Incident Commander to give a pass
   const link = el('span', undefined, 'muted'), hit = persons().find((p) => p.ID === o.vid), b = el('button', hit ? 'Change ID' : 'Link their ID'); link.textContent = hit ? 'ID: ' + hit.ID + ' ' + hit.Name + ' ' : 'No ID linked. ';
   b.onclick = () => { const i = el('input'); i.placeholder = 'ID, for example 001 (empty = none)'; const ok = el('button', 'Save'); link.replaceChildren(i, ok); i.focus();
-    ok.onclick = async () => { const v = i.value.trim().toUpperCase(), p = v && persons().find((x) => x.ID === v || (/^\d+$/.test(v) && x.ID.endsWith('-SLV' + v.padStart(3, '0')))); if (v && !p) return say('s3', 'No person has that ID.', 'bad');
+    ok.onclick = async () => { const v = i.value.trim().toUpperCase(), p = v && persons().find((x) => x.ID === v || (/^\d+$/.test(v) && x.ID.endsWith('-SLV' + v.padStart(3, '0')))); if (v && !p) return say('s3', 'Nobody on the list has the ID ' + v + '. Type the number on their ID card, for example 001. An empty box means no ID.', 'bad');
       try { const vid = p ? p.ID : ''; await B.saveOfficers([{ email: o.email, vid }]); officers = officers.map((x) => x.email === o.email ? Object.assign({}, x, { vid }) : x); paint(); say('s3', (o.name || o.email) + (p ? ' is linked to ' + p.Name + '.' : ' has no ID linked now.'), 'ok'); } catch (e) { say('s3', B.why(e), 'bad'); } }; };
   if (o.active) { link.append(b); who.append(el('br'), link); }
   const ed = el('button', 'Edit'); ed.setAttribute('aria-label', 'Edit ' + (o.name || o.email)); ed.className = 'offedit'; ed.onclick = () => editOfficer(o, li, ed); if (!self) ticks.append(ed); li.append(who, ticks); return li;
 }
-const MAIL = /^[^@\s/]+@[^@\s/]+\.[a-z]{2,}$/, listed = (email) => { const was = officers.find((o) => o.email === email); if (was) throw new Error((was.name || email) + ' is already on the list' + (was.active ? '.' : '. Tick Active to give access again.')); };
+const MAIL = /^[^@\s/]+@[^@\s/]+\.[a-z]{2,}$/, listed = (email) => { const was = officers.find((o) => o.email === email); if (was) throw new Error((was.name || email) + ' is already on the list' + (was.active ? ', so nothing was added. Look for them below.' : '. Tick Active to give access again.')); };
 /** Another name, another Google account, or off the list. */
 function editOfficer(o, li, ed) {
   const old = li.querySelector('.offbox'); document.querySelectorAll('.offbox').forEach((x) => { x.parentNode.querySelector('.offedit').textContent = 'Edit'; x.remove(); }); if (old) return; ed.textContent = 'Close';
@@ -497,7 +498,7 @@ function editOfficer(o, li, ed) {
   w.append(lab('Name', n), lab('Google Account email', m), ...(m.disabled ? [el('p', 'To change the email of an Admin: add the new email as an officer, tick Admin there, then remove this one.', 'muted')] : []), row); li.append(w); n.focus();
   const go = (fn) => async () => { ok.disabled = rm.disabled = true; try { await fn(); } catch (e) { say('s3', B.why(e), 'bad'); } finally { ok.disabled = rm.disabled = false; } };
   ok.onclick = go(async () => {
-    const name = n.value.replace(/\s+/g, ' ').trim(), email = m.value.trim().toLowerCase(); if (!name) throw new Error('Type their name.'); if (!MAIL.test(email)) throw new Error('Type the full email of their Google Account.');
+    const name = n.value.replace(/\s+/g, ' ').trim(), email = m.value.trim().toLowerCase(); if (!name) throw new Error('The name is empty. Type the name of this officer.'); if (!MAIL.test(email)) throw new Error('This email is not complete. Type the full email of their Google Account, for example ana@example.com.');
     if (email !== o.email) { listed(email); await B.moveOfficer(Object.assign({}, o, { name }), email); } else if (name !== o.name) await B.saveOfficers([{ email, name }]);
     officers = officers.map((x) => x.email === o.email ? Object.assign({}, x, { name, email }) : x); paint(); say('s3', 'Saved: ' + name + ', ' + email + '.' + (email !== o.email ? ' The old email has no access any more.' : ''), 'ok');
   });
@@ -549,7 +550,7 @@ async function askedAdmin(text, kind) {
 }
 act('oAdd', 's3', async () => {
   const email = $('oMail').value.trim().toLowerCase(), name = $('oName').value.replace(/\s+/g, ' ').trim();
-  if (!MAIL.test(email)) throw new Error('Type the full email of their Google Account.'); if (!name) throw new Error('Type their name too.');
+  if (!MAIL.test(email)) throw new Error('This email is not complete. Type the full email of their Google Account, for example ana@example.com.'); if (!name) throw new Error('Type their name too, so that the others know who this is.');
   listed(email); const o = { email, name, active: true, manage: false, approve: false, give: false, vid: '' }; await B.saveOfficers([o]); officers.push(o); $('oMail').value = $('oName').value = ''; paint(); say('s3', name + ' can now sign in. Tick Admin if they should also use this page.', 'ok');
 });
 
@@ -599,8 +600,8 @@ $('fq').oninput = () => {
 };
 act('fok', 's11', async () => {
   if (!fixP) return; const k = $('ff').value, v = ($('fs').hidden ? $('fv').value : $('fs').value).replace(/\s+/g, ' ').trim(), why = $('fr').value.trim();
-  if (k === 'Email' && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v)) throw new Error('Type a complete email address.'); if (k === 'Name' && !/^[^,]+, .+/.test(v)) throw new Error('Type the name as Family Name, First Name.');
-  if (k === 'Phone' && v && !/^09\d{9}$/.test(v)) throw new Error('Type the mobile number as 09XXXXXXXXX.'); if (k === 'Clearance' && !why) throw new Error('Type the reason for the waiver.');
+  if (k === 'Email' && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v)) throw new Error('This email is not complete. Type it like ana@example.com.'); if (k === 'Name' && !/^[^,]+, .+/.test(v)) throw new Error('Type the family name first, then a comma, then the first name. For example: Cruz, Ana.');
+  if (k === 'Phone' && v && !/^09\d{9}$/.test(v)) throw new Error('This mobile number is not complete. Type 11 numbers starting with 09, for example 09171234567.'); if (k === 'Clearance' && !why) throw new Error('A waiver needs a reason. Type why this person is cleared, and who agreed.');
   const p = fixP; await B.saveFix(p.ID, k, v, why); if (k === 'Clearance') await B.saveFix(p.ID, 'Clearance Reason', why);
   await fill(); $('fq').value = ''; $('fbox').hidden = true; fixP = null; say('s11', p.Name + ': ' + (LABEL[k] || k) + ' saved. Phones and the dashboard get it by themselves.', 'ok');
 });
@@ -613,10 +614,10 @@ function paintFixes() {
 // ---------- Hours ----------
 let shown = null; $('d1').value = $('d2').value = $('d3').value = B.ymd(Date.now());
 act('hours', 's6', async () => {
-  const a = $('d1').value, z = $('d2').value; if (!a || !z || z < a) throw new Error('Choose a first and a last day.');
+  const a = $('d1').value, z = $('d2').value; if (!a || !z || z < a) throw new Error('Choose a first and a last day, with the last day on or after the first.');
   const days = []; for (let t = Date.parse(a + 'T12:00:00+08:00'); B.ymd(t) <= z && days.length < 32; t += 86400000) days.push(B.ymd(t));
-  if (days.length > 31) throw new Error('Choose 31 days or fewer.');
-  if (!people) throw new Error('Load the people first.');
+  if (days.length > 31) throw new Error('That is more than 31 days, and every day costs readings. Choose 31 days or fewer, then do the next part.');
+  if (!people) throw new Error('There are no people in the app yet, so there are no hours. Open the part People and load them first.');
   const real = realDays(people), left = days.filter((d) => !real.includes(d)); days.splice(0, days.length, ...days.filter((d) => real.includes(d)));
   if (!days.length) { shown = null; $('ht').hidden = $('csv').hidden = true; return say('s6', 'None of these dates is a duty day. Practice records have no hours.', 'warn'); }
   const all = {}, notes = {}; let n = 0;
@@ -636,9 +637,9 @@ act('hand', 's13', async () => {
   say('s13', 'The file is in your Downloads folder.\n• Scans: ' + c.scans + '\n• Walk-ins: ' + c.walkins + '\n• Changed walk-in details: ' + c.updates + '\n• Spare ID cards: ' + c.links + '\n• Corrections: ' + c.fixes + '\nNext: open the tracker, then Tracker > Bring in records from Sinulog Duty. The file has names, so do not post or share it.', 'ok');
 });
 $('cmp').onclick = () => {
-  if (!shown) return say('s7', 'Press Show hours first.', 'bad');
+  if (!shown) return say('s7', 'There are no hours on this page to compare with yet. Press Show hours first.', 'bad');
   const real = {}; $('paste').value.split(/\r?\n/).forEach((l) => { const c = l.split('\t'); const id = String(c[0] || '').replace(/^'/, '').trim().toUpperCase(), h = parseFloat(c[c.length - 1]); if (/^@/.test(id) && !isNaN(h)) real[id] = h; });
-  if (!Object.keys(real).length) return say('s7', 'No hours found. Copy the rows from Volunteer ID to Hours on Duty.', 'bad');
+  if (!Object.keys(real).length) return say('s7', 'No hours were found in what you pasted. In the tracker, copy the rows from the column Volunteer ID to the column Hours on Duty, then paste them here.', 'bad');
   const mine = {}, names = {}; shown.rows.forEach((r) => { mine[r[0]] = r[r.length - 1]; names[r[0]] = r[1]; });
   const ids = [...new Set([...Object.keys(real).filter((k) => real[k]), ...Object.keys(mine)])], off = ids.filter((k) => Math.abs((real[k] || 0) - (mine[k] || 0)) > 0.05);
   say('s7', off.length ? off.length + ' of ' + ids.length + ' people differ:\n' + off.slice(0, 40).map((k) => '• ' + (names[k] || k) + ': tracker ' + (real[k] || 0) + ', this app ' + (mine[k] || 0)).join('\n') + (off.length > 40 ? '\n• and ' + (off.length - 40) + ' more' : '') : count(ids.length, 'person has', 'people have') + ' the same hours in both.', off.length ? 'bad' : 'ok');

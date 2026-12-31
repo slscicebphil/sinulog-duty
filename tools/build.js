@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), acorn = require('acorn');
 const from = process.argv[2], root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(from, f), 'utf8');
 const out = (f, t) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); t = t.replace(/\bFritz\b/g, 'the maintainer'); fs.writeFileSync(path.join(root, f), /^lib\/fb/.test(f) ? t : words(t)); };   // these files are public: no names
 const { words } = require('./words.js');                              // "maintainer" is "Admin" for everyone who reads it
-const PAGE = '0.19.0';                                                // raise with every change to scanner, dashboard or lib
+const PAGE = '0.20.0';                                                // raise with every change to scanner, dashboard or lib
 
 // ---------- 1. The rules: only the functions that are really used, without comments ----------
 const PRESET = JSON.parse(fs.readFileSync(__dirname + '/preset.json', 'utf8')), PRESET_DAY = '2026-12-26';   // the locked layout, and the day it starts from here
@@ -33,8 +33,10 @@ const logistics = require('./logistics.js');                          // the Log
 const patients = require('./patients.js');                           // the patient module: the Scribe role, and patients/index.html
 const control = require('./control.js');                             // who can change the duty map, and the Incident Commander's rules
 const home = require('./home.js');                                   // the Home button, and one sign-in for everything
+const offline = require('./offline.js');                             // the sign that says what works with no internet
 const excused = require('./excused.js');                             // one time in and out a day, and Excused
-out('lib/rules.js', control.rules(patients.rules(excused.rules('// Made by tools/build.js from the tracker\'s own rules (back end ' + release + '). Don\'t edit by hand.\n' + head + body.join('\n') + tail.replace('__RULES__', release), swap), swap), swap));
+const blocks = require('./blocks.js');                               // what is said when a rule stops an action: why, and what to do
+out('lib/rules.js', blocks.rules(control.rules(patients.rules(excused.rules('// Made by tools/build.js from the tracker\'s own rules (back end ' + release + '). Don\'t edit by hand.\n' + head + body.join('\n') + tail.replace('__RULES__', release), swap), swap), swap), swap));
 
 // ---------- Firebase's own files, kept here so the pages can start with no signal ----------
 const FB = ['app', 'auth', 'firestore'], fbDir = path.dirname(require.resolve('firebase/package.json'));
@@ -263,6 +265,8 @@ s = withYear(s, '<script src="jsQR.js"></script>');
 s = home.scanner(s, swap);
 s = require('./flags.js').scanner(s, swap);
 s = require('./details.js').scanner(s, swap);                          // missing details can be filled in by an officer
+s = offline.scanner(s, swap);
+s = blocks.scanner(s, swap);
 s = modules(s, 'scanner');
 out('scanner/index.html', s);
 out('scanner/manifest.webmanifest', manifest(read('web-pages/manifest.webmanifest'), 'Sinulog Duty Scanner'));
@@ -324,6 +328,8 @@ d = require('./details.js').dashboard(d, swap);
 d = require('./note-alert.js').dashboard(d, swap);                     // the alert about private notes, in the bell
 d = require('./reports.js').dashboard(d, swap);                        // the daily report and the Tour of Duty report
 d = require('./phone.js').dashboard(require('./roles.js').dashboard(d, swap), swap);                 // the full dashboard on a phone; the order of the roles on a place's card
+d = require('./summary.js').dashboard(d, swap);                        // the page Summary: the results of the whole Tour of Duty
+d = offline.dashboard(d, swap);
 // 0.14: a scan that was just sent stays on the screen until the next picture has it. Before, that person looked not timed in for a second or two.
 d = swap(d, 'function peopleNow() {\n', 'let lately = [];                                  // scans sent, not yet in the picture\nfunction peopleNow() {\n');
 d = swap(d, '  queue.scans.map(x => [x.time, 0, x]).concat(', '  lately = lately.filter(x => Date.now() - x.sent < 20000 && !queue.scans.some(s => s.scanId === x.scanId));\n  lately.concat(queue.scans).map(x => [x.time, 0, x]).concat(');
@@ -332,12 +338,13 @@ d = swap(d, "  data = Object.assign(data, now, { fetchedAt: Date.now() });", "  
 d = swap(d, "    data = Object.assign(data || {}, res, { fetchedAt: Date.now() }", "    lately = []; data = Object.assign(data || {}, res, { fetchedAt: Date.now() }");
 d = swap(d, "keeps today's pins in the tracker, and can", "keeps today's pins for everyone, and can");
 d = swap(d, 'The tracker fills in the volunteers, hours and places; you type the patients, incidents, supplies and expenses.', 'The app fills in the volunteers, hours, places, patients and supplies; you type the incidents and expenses. Everyone can open what is saved.');
+d = blocks.dashboard(d, swap);                                        // after everything that changes the page's texts
 d = modules(d, 'dashboard');
 out('dashboard/index.html', d);
 out('dashboard/manifest.webmanifest', manifest(read('web-pages/dashboard/manifest.webmanifest'), 'Sinulog Duty Dashboard').split('../icon-').join('../scanner/icon-'));
-out('dashboard/sw.js', worker('dash', ['./', 'index.html', 'map.svg', 'manifest.webmanifest', '../scanner/logo.png', '../scanner/icon-192.png', '../scanner/icon-512.png', '../lib/reports.js', '../lib/reports-page.js'].concat(LIB)));
+out('dashboard/sw.js', worker('dash', ['./', 'index.html', 'map.svg', 'manifest.webmanifest', '../scanner/logo.png', '../scanner/icon-192.png', '../scanner/icon-512.png', '../lib/reports.js', '../lib/reports-page.js', '../lib/summary-page.js'].concat(LIB)));
 fs.copyFileSync(path.join(from, 'web-pages/dashboard/map.svg'), path.join(root, 'dashboard/map.svg'));
-out('patients/index.html', fs.readFileSync(__dirname + '/patients-page.html', 'utf8').split('__PAGE__').join(PAGE));       // since 0.12 the page has its own source here; tools/patients.js page() is only history
+out('patients/index.html', offline.patients(blocks.patients(require('./guides.js').patients(fs.readFileSync(__dirname + '/patients-page.html', 'utf8'), swap, PAGE), swap).split('__PAGE__').join(PAGE), swap)); out('logistics/offline-sign.js', offline.own());       // since 0.12 the page has its own source here; tools/patients.js page() is only history
 out('patients/scribe-qr.svg', patients.qr(new Function(fs.readFileSync(path.join(root, 'lib/qrcode.js'), 'utf8') + '\nreturn qrcode;')(), 'https://slscicebphil.github.io/sinulog-duty/patients/'));
 // ---------- The Admin page: every part with its version in the address, so that a browser never mixes an old part with a new one after an update ----------
 for (const page of ['index.html', 'confirm.html']) { const f = path.join(root, page), files = fs.readdirSync(path.join(root, 'lib')).filter((x) => x.endsWith('.js')).map((x) => './lib/' + x).concat(FB.map((n) => './lib/fb/firebase-' + n + '.js'));

@@ -1,6 +1,6 @@
 # Sinulog Duty
 
-Volunteer attendance and deployment for the Sinulog Tour of Duty of Surf Life Saving Cebu. Plain JavaScript pages on GitHub Pages, with Firebase (free plan) behind them. This file is for 0.14.0.
+Volunteer attendance and deployment for the Sinulog Tour of Duty of Surf Life Saving Cebu. Plain JavaScript pages on GitHub Pages, with Firebase (free plan) behind them. This file is for 0.20.0. How to set up a new computer: `workshop/README.md`.
 
 | Part | What it is |
 | --- | --- |
@@ -39,6 +39,8 @@ Each `tools/<name>.js` is one feature. Its first comment says what it does and h
 - `tools/practice.js`: the practice bar
 - `tools/patients.js`: patient records
 - `tools/logistics.js`: Logistics
+- `tools/details.js`: missing details, Check their ID
+- `tools/note-alert.js`: alerts about notes
 
 ## Change and publish
 1. Edit. Raise the version in `tools/build.js` (PAGE) and `lib/bridge.js` (VERSION).

@@ -106,7 +106,7 @@
   const byPid = (b) => db.out[db.find(b.dataset.p)];
   Object.assign(ACT, {
     hLook: async () => {
-      let r; try { r = await Host_.ask('history', {}); } catch (e) { return toast(e.code ? e.message : 'No signal. Try again.'); }
+      let r; try { r = await Host_.ask('history', {}); } catch (e) { return blocked(e.code ? e.message : 'There is no signal, so this could not be opened. Nothing was changed. Try again when it is back.'); }
       if (!r.n) { H.old = []; H.oldPid = null; H.at = Date.now(); await refresh(); draw(); return toast('There are no records of earlier days yet.'); }
       openSheet({ title: 'Look in earlier days and years?', label: 'Look now', body: '<p><b>' + nice(r.n) + (r.n === 1 ? ' record' : ' records') + '</b> of earlier days will be read.</p><p style="margin-top:8px">The free plan allows 50,000 reads each day for the whole app. This uses ' + nice(r.n) + ' of them.</p><p style="margin-top:8px">They stay on this screen until the dashboard is closed. Nothing is kept on this laptop.</p>',
         save: async () => { try { const a = await Host_.ask('history', { go: true }); H.old = a.entries.filter(goodEntry); H.oldPid = null; H.real = new Set(a.real); H.n = a.n; H.at = Date.now(); } catch (e) { say_(why(e)); return; } await refresh(); closeSheet(); draw(); const p = cur(), n = p ? (H.hits[p.pid] || []).length : 0; toast(n ? 'Someone looks the same. Please decide.' : 'Nobody new looks the same.'); if (n) $('right').scrollIntoView({ block: 'start' }); } });
@@ -125,7 +125,7 @@
     hAsked: (b) => { const p = byPid(b); commit(unasked(p).map((e) => entry('confirm', p.pid, { of: e.id })), 'Saved'); },
     hUndo: (b) => { const e = entries.find((x) => x.id === b.dataset.e); if (e) { const c = e.kind === 'visit' ? entries.filter((x) => x.kind === 'set' && x.pid === e.pid && x.data.from && x.data.from.pid === e.data.other && !gone().has(x.id)) : []; ask('Undo this decision?', 'The app will ask again if it is the same person.' + (c.length ? ' The details that were used from that visit are taken out too.' : ''), 'Undo it', () => commit([e].concat(c).map((x) => entry('undo', e.pid, { entry: x.id })), 'Undone')); } },
     hRead: async (b) => {
-      const p = byPid(b); let r; try { r = await Host_.ask('note', { do: 'read', keys: keysOf(p) }); } catch (e) { if (e.code === 'NOTE_NO') { H.may = false; draw(); } return toast(e.code ? e.message : 'No signal. Try again.'); }
+      const p = byPid(b); let r; try { r = await Host_.ask('note', { do: 'read', keys: keysOf(p) }); } catch (e) { if (e.code === 'NOTE_NO') { H.may = false; draw(); } return blocked(e.code ? e.message : 'There is no signal, so this could not be opened. Nothing was changed. Try again when it is back.'); }
       openSheet({ title: 'Private notes, ' + esc(p.no), wide: true, body: '<p class="hint">Only Admins and the main Incident Commander can read this. Close it before you leave the laptop.</p>' + r.notes.map((n) => '<div class="box" data-n><p style="white-space:pre-line">' + esc(n.text) + '</p>' + (n.tags.length ? '<ul style="margin:8px 0 0;padding-left:20px">' + n.tags.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '') + '<p class="hint" style="margin-top:8px">' + esc(n.by) + '<br>' + esc(full(n.at)) + '</p></div>').join('') + (r.notes.length ? '' : '<p>No note is left.</p>'), foot: '<button type="button" data-act="hWrite" data-p="' + p.pid + '">Write another note</button>' });
     },
     hWrite: (b) => {
