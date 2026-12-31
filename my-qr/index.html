@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1b2a5c">
+<link rel="icon" href="../scanner/icon-192.png">
+<title>My QR code · Sinulog Duty</title>
+<!--
+  A volunteer gets their own QR code (0.19, asked for by the maintainer, 31 December 2026: the ID cards of the Basilica may come late).
+  They sign in with Google, with the email of their registration. Firebase gives only the record with the fingerprint of that email: scribemail/<sha256> = { vid, name }.
+  So nobody can look up someone else here, and no list of people is on this page. The QR code holds the ID number only, the same as the printed labels.
+  The ID and the name are kept on this phone, so the page also shows them with no signal. The Google sign-in is not kept.
+-->
+<style>
+  :root { --navy:#1b2a5c; } * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.5 Roboto, system-ui, "Segoe UI", Arial, sans-serif; color:#1f2937; background:#eef1f5; }
+  header { background:var(--navy); color:#fff; padding:14px 16px; border-bottom:5px solid #f78c1e; display:flex; gap:12px; align-items:center; } header img { width:44px; height:44px; border-radius:50%; background:#fff; } h1 { font-size:20px; margin:0; } header p { margin:0; font-size:14px; }
+  main { max-width:520px; margin:0 auto; padding:14px 12px 40px; } section { background:#fff; border-radius:12px; padding:18px 16px; margin-bottom:12px; }
+  h2 { font-size:20px; margin:0 0 6px; } p { margin:6px 0; overflow-wrap:anywhere; } ol, ul { margin:8px 0 0; padding-left:22px; } li { margin:6px 0; } .muted { color:#5b6779; font-size:15px; }
+  button, .btn { font:inherit; font-weight:600; width:100%; min-height:54px; padding:12px 18px; border-radius:10px; border:1px solid #94a3b8; background:#fff; color:inherit; margin-top:10px; cursor:pointer; text-decoration:none; display:flex; align-items:center; justify-content:center; }
+  .main { background:var(--navy); color:#fff; border-color:var(--navy); } button:disabled { opacity:.5; }
+  .st { padding:10px 12px; border-radius:8px; background:#fef3c7; color:#713f12; margin-top:10px; overflow-wrap:anywhere; } .st:empty { display:none; }
+  #pic { display:block; width:100%; max-width:360px; height:auto; margin:4px auto 6px; border:1px solid #cbd5e1; border-radius:12px; }
+  :focus-visible { outline:3px solid #f78c1e; outline-offset:2px; } [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header><img src="../scanner/logo.png" alt=""><div><h1>My QR code</h1><p>Sinulog Tour of Duty · Surf Life Saving Cebu</p></div></header>
+<main>
+  <section id="inapp" hidden><h2>Open this in Chrome or Safari</h2><p>Google sign-in doesn’t work inside Messenger, Facebook or Instagram. Press the three dots, then “Open in browser”.</p><a class="btn main" id="chrome" hidden>Open in Chrome</a><button id="copy">Copy the link</button></section>
+  <section id="mine" hidden>
+    <img id="pic" alt="">
+    <button class="main" id="save">Save the picture</button><p class="muted" id="how">Or press and hold the picture, then save it.</p>
+    <h2 style="margin-top:18px">On duty</h2>
+    <ol><li>Open the picture and turn up the brightness.</li><li>Show it to the officer, together with any ID. A school ID counts.</li><li>Show it again when you go home.</li></ol>
+    <p><b>Do you have your ID card from the Basilica already?</b> Then always bring that too.</p>
+    <p class="muted">Don’t share your QR code. The officer checks that the name is yours.</p>
+    <button id="other">This is not me</button>
+  </section>
+  <section id="sign">
+    <h2>Get your QR code</h2><p>Sign in with the <b>email you registered with</b>. You see only your own QR code.</p>
+    <button class="main" id="in" disabled>Sign in with Google</button><div class="st" id="s1" role="status"></div>
+    <div id="none" hidden><h2 style="margin-top:16px">What now?</h2><ul><li>Did you register with another email? Press the button again and choose that one.</li><li>Still nothing? Come on duty anyway, with any ID. The officer finds your name.</li><li>Ask the officer to add your email. After that, this page works for you too.</li></ul></div>
+  </section>
+</main>
+<script src="../lib/qrcode.js"></script>
+<script type="module">
+const $ = (id) => document.getElementById(id), say = (t) => { $('s1').textContent = t; }, KEY = 'duty.myqr';
+const kept = () => { try { const x = JSON.parse(localStorage.getItem(KEY)); return x && /^@\d{4}-SLVD?\d+$/.test(x.id) ? x : null; } catch (e) { return null; } }, keep = (x) => { try { if (x) localStorage.setItem(KEY, JSON.stringify(x)); else localStorage.removeItem(KEY); } catch (e) { /* the page still works */ } };
+if (/FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\//i.test(navigator.userAgent)) { $('inapp').hidden = false; if (/Android/.test(navigator.userAgent)) { $('chrome').hidden = false; $('chrome').href = 'intent://' + location.host + location.pathname + '#Intent;scheme=https;package=com.android.chrome;end'; } }
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(location.origin + location.pathname); $('copy').textContent = 'Copied. Paste it in your browser'; } catch (e) { prompt('Copy this link:', location.origin + location.pathname); } };
+let file = null;
+/** The picture: the QR code with the name and the ID, on white, big enough to scan from a screen. */
+function draw({ id, name }) {
+  const c = document.createElement('canvas'), W = 1080, H = 1500; c.width = W; c.height = H; const g = c.getContext('2d'), F = 'Roboto, "Segoe UI", Arial, sans-serif';
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#1b2a5c'; g.fillRect(0, 0, W, 150); g.fillStyle = '#f78c1e'; g.fillRect(0, 150, W, 14); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 54px ' + F; g.fillText('Sinulog Tour of Duty ' + id.slice(1, 5), W / 2, 97);
+  const q = qrcode(0, 'Q'); q.addData(id); q.make(); const n = q.getModuleCount(), m = Math.floor(840 / (n + 2)), s = n * m, x = Math.round((W - s) / 2), y = 230; g.fillStyle = '#000'; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(x + k * m, y + r * m, m, m);
+  g.fillStyle = '#111827'; let z = 72; const nm = name || ''; do { g.font = '700 ' + z + 'px ' + F; z -= 4; } while (g.measureText(nm).width > W - 100 && z > 30); g.fillText(nm, W / 2, 1190);
+  g.font = '600 60px ' + F; g.fillText(id, W / 2, 1285); g.fillStyle = '#5b6779'; g.font = '400 40px ' + F; g.fillText('Show this with an ID', W / 2, 1385); g.fillText('Surf Life Saving Cebu', W / 2, 1440); return c;
+}
+async function show(x) {
+  const c = draw(x); $('pic').src = c.toDataURL('image/png'); $('pic').alt = 'QR code of ' + (x.name || x.id) + ', ID ' + x.id; $('mine').hidden = false; $('sign').hidden = true; $('inapp').hidden = true;
+  const b = await new Promise((ok) => c.toBlob(ok, 'image/png')); file = new File([b], 'Sinulog QR ' + x.id.slice(1) + '.png', { type: 'image/png' });
+}
+$('save').onclick = async () => {
+  if (!file) return;
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))) { try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; } } catch (e) { if (e.name === 'AbortError') return; } }      // an iPhone saves to Photos from here
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); $('how').textContent = 'Saved. Look in your Downloads or your gallery. Or press and hold the picture, then save it.';
+};
+$('other').onclick = () => { keep(null); file = null; $('mine').hidden = true; $('sign').hidden = false; say(''); $('none').hidden = true; };
+const have = kept(); if (have) show(have);
+let local = false, A = null, FS = null, auth = null, db = null;
+async function ready() {
+  const [app, au, fs, cf] = await Promise.all([import('../lib/fb/firebase-app.js'), import('../lib/fb/firebase-auth.js'), import('../lib/fb/firebase-firestore.js'), import('../lib/config.js')]);
+  const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), a = app.initializeApp(LOCAL ? { apiKey: 'demo', projectId: 'demo-sinulog-duty', authDomain: 'demo.invalid' } : cf.FIREBASE, 'myqr'); A = au; FS = fs; auth = au.getAuth(a); auth.languageCode = 'en'; db = fs.initializeFirestore(a, { localCache: fs.memoryLocalCache() });
+  if (LOCAL) { au.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); fs.connectFirestoreEmulator(db, '127.0.0.1', 8088); } else await au.setPersistence(auth, au.inMemoryPersistence);
+  local = LOCAL; $('in').disabled = false;
+}
+const start = () => ready().catch(() => { say('No internet. Connect, then open this page again.'); });
+start(); addEventListener('online', () => { if (!A) start(); });
+$('in').onclick = async () => {
+  $('in').disabled = true; say('One moment…'); $('none').hidden = true;
+  try {
+    if (local) { const who = window.TEST_AS || 'ana'; await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(JSON.stringify({ sub: 'q-' + who, email: who + '@example.com', email_verified: true }))); }
+    else { const p = new A.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); await A.signInWithPopup(auth, p); }
+    const mail = String(auth.currentUser.email || '').toLowerCase(), mark = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(mail)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    const s = await FS.getDocFromServer(FS.doc(db, 'scribemail', mark)), d = s.exists() ? s.data() : null; A.signOut(auth).catch(() => {});
+    if (!d) { say(mail + ' is not on our list.'); $('none').hidden = false; }
+    else if (!/^@\d{4}-SLVD?\d+$/.test(d.vid)) { say('You signed up as a walk-in, so you use a Spare ID card. The officer gives it to you when you come.'); }
+    else { const x = { id: d.vid, name: d.name || '' }; keep(x); say(''); await show(x); $('mine').scrollIntoView({ block: 'start' }); }
+  } catch (e) {
+    const c = String((e && e.code) || ''); say(/popup-closed|cancelled-popup/.test(c) ? 'The Google window was closed. Press the button again.' : /popup-blocked/.test(c) ? 'Your browser blocked the Google window. Allow pop-ups for this page, then try again.' : /resource-exhausted/.test(c) ? 'Too many people today. Try again after 4 PM, or show any ID to the officer.' : 'That did not work. Check your internet and try again.');
+  } finally { $('in').disabled = false; }
+};
+</script>
+</body>
+</html>

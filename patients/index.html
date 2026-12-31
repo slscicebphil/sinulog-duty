@@ -13,7 +13,7 @@
 </script>
 <link rel="icon" href="../scanner/icon-192.png">
 <!--
-  Patient records, a module of Sinulog Duty v0.18.0. Made by tools/build.js from tools/patients-page.html: change that file.
+  Patient records, a module of Sinulog Duty v0.19.0. Made by tools/build.js from tools/patients-page.html: change that file.
   Nothing about a patient is kept on the device: it is on the screen only while the page is open.
 -->
 <style>
@@ -140,12 +140,16 @@ let VOLUNTEERS = [['@TEST-001', 'Sample, Ana', 'Registered Nurse'], ['@TEST-002'
 /** Stations the tracker says were active, by day: { '2027-01-09': ['S1', 'S2'] }. Empty when the app runs alone. */
 let ACTIVE = {};
 /** Takes the tracker's own lists. Anything missing or in the wrong shape is ignored and the present list stays. */
+/** Stations that have a Scribe now: { S3: ['Name'] }. Only they add and change its patients of today (lib/patients.js, notTheirs). */
+let WRITERS = {};
+const writersNote = () => { const l = Object.keys(WRITERS).sort(); return SCRIBE || !l.length ? '' : '<div class="note" id="wr"><b>A Scribe is writing at ' + esc(l.map(k => stationName(k) + ' (' + WRITERS[k].join(', ') + ')').join(', ')) + '.</b> Only they add and change today’s patients there. You can read everything. Their phone is not working? Call them back on the duty map.</div>'; };
 function useContext(c) {
   const rows = (l, n) => Array.isArray(l) && l.length && l.every(r => Array.isArray(r) && r.length >= n && r.slice(0, n).every(x => typeof x === 'string' && x));
   if (rows(c.places, 3) && new Set(c.places.map(p => p[0])).size === c.places.length && c.places.every(p => /^\w+$/.test(p[0])) && c.places.some(p => p[2] === 'Station')) { PLACES = c.places; STATIONS = PLACES.filter(p => p[2] === 'Station'); }
   if (rows(c.days, 2) && c.days.every(d => /^\d{4}-\d\d-\d\d$/.test(d[0]))) DUTY_DAYS = c.days;
   if (rows(c.volunteers, 2)) VOLUNTEERS = c.volunteers.map(v => [v[0], v[1], v[2] || '']);
   if (c.active && typeof c.active === 'object') ACTIVE = c.active;
+  if (c.scribes && typeof c.scribes === 'object') WRITERS = c.scribes;
 }
 
 // ---------- 1B. The setup: everything the group can change on screen (More > Setup). Nothing below is a constant. ----------
@@ -1053,7 +1057,7 @@ const Host_ = (() => {
 
 /** Places that patients/history.js fills in: earlier days and years, and private notes. It is loaded on the Base laptop only, never on a Scribe's phone. */
 const MORE = { fresh: async () => {}, context: () => {}, tags: () => '', top: () => '', box: () => '', form: () => '', has: () => false, src: () => '', hand: () => [] };
-if (!SCRIBE) { const s = document.createElement('script'); s.src = 'history.js?v=0.18.0'; document.head.append(s); }
+if (!SCRIBE) { const s = document.createElement('script'); s.src = 'history.js?v=0.19.0'; document.head.append(s); }
 
 // ---------- Saving (every screen saves through these three) ----------
 let setups = [], setupKey = null;
@@ -1193,7 +1197,8 @@ function shown() {
 }
 function drawList() {
   const now = Date.now(), l = shown(), dec = db.pairs.length + db.all.filter(p => p.two.length || p.sameNo).length;
-  if (!$('q')) $('left').innerHTML = '<div id="dec"></div><h2>Patients</h2><div id="now"></div><div class="filters"><input id="q" type="search" placeholder="Search number, complaint or name" aria-label="Search" autocomplete="off"><select id="fs" aria-label="Station"></select><select id="fo" aria-label="Status"><option value="open">In care now</option><option value="closed">Care ended</option><option value="all">All patients</option></select></div><div class="hint" id="cnt" style="margin-bottom:6px"></div><div class="items" id="items"></div>';
+  if (!$('q')) $('left').innerHTML = '<div id="wrs"></div><div id="dec"></div><h2>Patients</h2><div id="now"></div><div class="filters"><input id="q" type="search" placeholder="Search number, complaint or name" aria-label="Search" autocomplete="off"><select id="fs" aria-label="Station"></select><select id="fo" aria-label="Status"><option value="open">In care now</option><option value="closed">Care ended</option><option value="all">All patients</option></select></div><div class="hint" id="cnt" style="margin-bottom:6px"></div><div class="items" id="items"></div>';
+  $('wrs').innerHTML = writersNote();
   $('fs').innerHTML = '<option value="">All stations</option>' + stationOpts().map(s => '<option value="' + s[0] + '"' + (s[0] === filt.station ? ' selected' : '') + '>' + esc(s[1]) + '</option>').join(''); $('fo').value = filt.status;
   $('dec').innerHTML = dec ? '<div class="decide"><b>Someone needs to decide</b>' + db.pairs.slice(0, 4).map((x, i) => '<button class="ghost" data-act="compare" data-a="' + x.a.pid + '" data-b="' + x.b.pid + '">' + esc(x.a.no + ' and ' + x.b.no) + ': same person?</button>').join('') + (db.pairs.length > 4 ? '<p style="margin-top:8px">and ' + (db.pairs.length - 4) + ' more pairs</p>' : '') +
     db.all.filter(p => p.two.length).slice(0, 4).map(p => '<button class="ghost" data-act="open" data-p="' + p.pid + '">' + esc(p.no + ': two answers for ' + p.two.map(f => fld(f).label.toLowerCase()).join(' and ')) + '</button>').join('') +
@@ -1316,6 +1321,7 @@ function checkNew(v) {
 }
 async function saveNew(v, force) {
   if (SCRIBE) { v.station = me.station; if (!v.group) v.group = suggestGroup(v.complaint); }
+  if (!SCRIBE && WRITERS[v.station] && (v.cday || ymd(Date.now())) === ymd(Date.now())) return say_('<b>' + esc(WRITERS[v.station].join(' and ')) + ' writes at ' + esc(stationName(v.station)) + ' now.</b> Only a Scribe adds today’s patients there. Is their phone not working? Call them back on the duty map, then save again.');
   if (!checkNew(v)) return;
   if ('live' in v) { const now = Date.now(), at = T(v.arrived), c = copyRead(Object.assign({}, v, { cday: ymd(at), carr: clock(at), cend: 'Not on the paper', cendt: '' }), now); if (c.err) return say_(esc(c.err)); const ask = c.ask.filter(x => !/^No vitals|before the arrival/.test(x)); if (ask.length && !force) return say_('<b>Please check:</b><ul>' + ask.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>', true); v.cp = Object.assign(c, { live: true, gaps: [] }); v.arrived = String(at); }
   else if ('cday' in v) { const c = copyRead(v, Date.now()); if (c.err) return say_(esc(c.err)); if (c.ask.length && !force) return say_('<b>Please check:</b><ul>' + c.ask.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>', true); v.arrived = String(c.arrived); v.cp = c; Storage_.set('copy.day', v.cday); Storage_.set('copy.st', v.station); }
@@ -1765,7 +1771,7 @@ document.addEventListener('change', (e) => { const t = e.target; if (t.id === 'p
 const Scribe_ = (() => {
   const CHECK = 20000, STALE = 10 * MIN; let stillIn = [], okAt = 0, asking = null, stale = false, said = '', C = null, cN = 0, timer = 0;
   /** The connection (scribe.js). A failed start is tried again under another name, because a browser remembers a failed file. */
-  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.18.0' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
+  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.19.0' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
   /** Moved: who is still marked as here at the station before. While a form is open it waits until the form closes. */
   let left = []; const movedNote = () => { const l = left; left = []; if (!me || !l.length) return; openSheet({ title: 'You are now at ' + esc(stationName(me.station)), body: l.map(x => '<div class="note"><b>Still marked as here at ' + esc(x[1]) + ':</b><ul>' + x[2].map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>Tell the next Scribe there, or Base.</div>').join('') }); };
   /** Takes the tracker's answer: who, which station now, and today's patients there. */

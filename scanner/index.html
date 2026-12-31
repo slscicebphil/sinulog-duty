@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <title>SLSCI Sinulog ToD</title>
 <!--
-  Sinulog Duty scanner v0.18.0. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty scanner v0.19.0. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -244,7 +244,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these two lines at handover) ----------------
-const APP_VERSION = 'Duty 0.18.0';
+const APP_VERSION = 'Duty 0.19.0';
 const TEST = false;
 const PREFIX = 'duty.scan.';
 let bridgeP = null, bridgeN = 0;
@@ -315,16 +315,59 @@ const LEGEND = `<table class="legend">
 
 // ---------------- Roster on this phone ----------------
 let byId = {};
+/** Missing details of someone on the list (tools/details.js). */
+const FILL = { 'email': [['Email', 'Email (for the certificate and their QR code)', 'email']], 'mobile number': [['Phone', 'Mobile number', 'tel']], 'emergency contact': [['Emergency Name', 'Emergency contact: name', 'text'], ['Emergency Relationship', 'Emergency contact: who it is, for example Mother', 'text'], ['Emergency Phone', 'Emergency contact: number', 'tel']], 'birth date': [['Birth Date', 'Birth date', 'date']] };
+const canFill = (p) => !!p && !p.walkin && /^@\d{4}-SLVD?\d+$/.test(p.id || '') && (p.missing || []).length > 0 && !(typeof isPass === 'function' && isPass());
+const hasNow = (p, k) => { const v = String({ 'Emergency Name': p.emergencyName, 'Emergency Relationship': p.emergencyRelationship, 'Emergency Phone': p.emergencyPhone }[k] || ''); return !!v && !/^Not shown/.test(v); };
+/** What was typed here and not sent yet. */
+function filled(p, f) {
+  const q = Object.assign({}, p); if (f.Phone && !p.mobile) q.mobile = f.Phone;
+  [['emergencyName', 'Emergency Name'], ['emergencyRelationship', 'Emergency Relationship'], ['emergencyPhone', 'Emergency Phone']].forEach(([a, k]) => { if (f[k] && !hasNow(p, k)) q[a] = f[k]; });
+  q.missing = (p.missing || []).filter(m => m === 'email' ? !f.Email : m === 'mobile number' ? !f.Phone : m === 'birth date' ? !f['Birth Date'] : !(hasNow(q, 'Emergency Name') && hasNow(q, 'Emergency Phone')));
+  return q;
+}
+/** Sent a moment ago, and not in the list of this device yet: still shown as filled in. */
+let justSent = [];
+const lateFill = () => { justSent = justSent.filter(u => Date.now() - u.t < 60000); justSent.forEach(u => { if (byId[u.id] && (byId[u.id].missing || []).length) byId[u.id] = filled(byId[u.id], u.fields); }); };
+/** After sending: what was refused is said at once, not only in the list of problems. */
+function fillSent(list, res) { list.forEach((u, i) => { if (!u.fill) return; const r = (Array.isArray(res) && res[i]) || {}; if (r.ok === false) toast(((byId[u.id] || {}).name || u.id) + ', not saved: ' + r.error); else justSent.push({ id: u.id, fields: u.fields, t: Date.now() }); }); }
+const fillButton = (p) => canFill(p) ? ' <button type="button" data-fill="' + esc(p.id) + '" style="margin-top:8px">Update details</button>' : '';
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-fill]'); if (b) fillForm(b.dataset.fill); });
+function fillForm(id) {
+  const p = byId[id]; if (!canFill(p)) { toast('Nothing is missing any more.'); return; }
+  const rows = (p.missing || []).flatMap(m => FILL[m] || []).filter(([k]) => !hasNow(p, k)), today = ymd(Date.now());
+  openSheet(`<h2>Update details</h2><p><b>${esc(p.name)}</b></p><p class="hint muted">Only what is missing. You can leave a box empty. Something here is wrong already? An Admin corrects it.</p>
+    ${rows.map(([k, l, t], i) => `<label for="fl-${i}">${l}</label><input id="fl-${i}" data-k="${k}" type="${t === 'date' ? 'date' : t === 'email' ? 'email' : 'text'}"${t === 'date' ? ' min="1920-01-01" max="' + today + '"' : t === 'tel' ? ' inputmode="tel"' : t === 'email' ? ' autocapitalize="none"' : ''} autocomplete="off" maxlength="120">`).join('')}
+    <label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px"><input type="checkbox" id="fl-ok" style="width:22px;height:22px;flex:none;min-height:0;margin:0"><span>They agree that we keep this, as the Privacy Notice says.</span></label>
+    <p class="err hidden" id="fl-err" role="alert"></p>
+    <div class="actions"><button ${''} id="fl-save">Save</button><button class="ghost" id="fl-x">Cancel</button></div>`);
+  const bad = (t) => { $('fl-err').textContent = t; $('fl-err').classList.remove('hidden'); };
+  $('fl-x').onclick = () => openPerson(id);
+  $('fl-save').onclick = () => {
+    const f = {}; $('sheet').querySelectorAll('[data-k]').forEach(x => { const v = x.value.trim(); if (v) f[x.dataset.k] = v; });
+    if (!Object.keys(f).length) return bad('Type at least one detail, or press Cancel.');
+    if (f.Email) { f.Email = f.Email.toLowerCase(); if (!/^[^\s@\/]+@[^\s@\/]+\.[a-z]{2,}$/.test(f.Email)) return bad('Type the complete email, for example ana@example.com.'); }
+    if (f.Phone) { if (!normMobile(f.Phone)) return bad('Type a valid mobile number (09XXXXXXXXX).'); f.Phone = normMobile(f.Phone); }
+    if (f['Emergency Phone'] && f['Emergency Phone'].replace(/\D/g, '').length < 7) return bad('Type the complete number of the emergency contact.');
+    if (f['Birth Date'] && !(f['Birth Date'] >= '1920-01-01' && f['Birth Date'] < today)) return bad('Look at the birth date again.');
+    if (!$('fl-ok').checked) return bad('Ask them first, then tick that they agree.');
+    queue.updates.push({ changeId: 'C-' + dev.code + '-' + uid(), id, fields: f, fill: true, at: new Date().toISOString() }); saveQueue(); rebuild(); drawList(); soonSync();
+    toast(navigator.onLine ? 'Saved.' : 'Saved here. It is sent when there is signal.'); openPerson(id);
+  };
+}
+const ID_CHECK = '<p class="hint muted idcheck"><b>Check their ID.</b> A school ID counts, or an officer who knows them.</p>';
 function rebuild() {
   byId = {};
   ((data && data.roster) || []).forEach(p => { byId[p.id] = Object.assign({}, p); });
   queue.walkins.forEach(w => { byId[w.id] = walkinToPerson(w.id, w.fields, w.consent ? (data && data.dutyYear) : '', true); });
   queue.updates.forEach(u => {
     const p = byId[u.id];
+    if (p && u.fill) { byId[u.id] = filled(p, u.fields); return; }
     if (!p || !p.walkin) return;
     Object.assign(p.walkin, u.fields);
     Object.assign(p, walkinToPerson(u.id, p.walkin, u.consent ? data.dutyYear : p.walkin['Consent Year'], p.pending));
   });
+  lateFill();
   // v1.3.1: people timed in today who aren't on the roster yet (TEST volunteers, walk-ins from another phone or the laptop)
   if (data && data.date === ymd(Date.now())) (data.people || []).forEach(x => {
     if (!byId[x.id] && !isSpare(x.id)) byId[x.id] = { id: x.id, name: nameOf(x.id), category: /^@TEST-/.test(x.id) ? 'TEST' : '', type: '', clearance: '', notOnRoster: true };
@@ -471,7 +514,7 @@ function decide(scanned, holder, t, link) {
     // an old copy may not know they are already on duty, so the officer can always say they are leaving (asked for by an Admin, 29 December)
     const old = noNews();
     feedback(card.warnings.length ? 'warn' : 'ok');
-    openSheet(`<h2>Time in?</h2>${who(card)}
+    openSheet(`<h2>Time in?</h2>${who(card)}${ID_CHECK}
       <div class="actions"><button id="ti-yes">Time in now</button><button class="ghost" id="ti-leave">Time out: they are leaving</button><button class="ghost" id="ti-no">Cancel (don't record)</button></div>
       ${old ? '<p class="hint"><b>This phone may not have the newest records</b> (last update ' + ago(syncedAt()) + '). If they are already on duty and are going home, choose the time out.</p>' : '<p class="hint">This phone knows no time in for them today. Choose the time out only if they are going home.' + (oneOut() ? ' A time out is final.' : '') + '</p>'}`);
     $('ti-yes').onclick = sure(t, () => { record(scanned, holder, t, 'In', saveLink(link)); showResult(card, 'Time in · ' + hhmm(t), card.warnings.length > 0, true); });
@@ -566,7 +609,7 @@ function cardOf(p) {
 /** v1.8: a note beside a time in when details are missing. It never stops or changes the time in. */
 function missingNote(c, line) {
   if (!/^Time in/.test(line) || !(c.missing || []).length) return '';
-  return `<div class="note" id="missing"><b>Missing: ${esc(c.missing.join(', '))}.</b> ${c.missing.includes('email') ? 'We need the email to send the certificate. ' : ''}Please ask for it, then ${c.walkin ? 'press Details > Update details' : 'give it to Base'}.</div>`;
+  return `<div class="note" id="missing"><b>Missing: ${esc(c.missing.join(', '))}.</b> ${c.missing.includes('email') ? 'We need the email to send the certificate. ' : ''}Please ask for it, then press ${c.walkin ? 'Details > Update details' : 'Update details'}.${fillButton(byId[c.id])}</div>`;
 }
 /** answered = the officer just answered a question, so the camera goes on at once. The same card counts again only after it was out of view for 4 seconds. */
 function showResult(c, line, warn, answered) {
@@ -788,7 +831,7 @@ function updateForm(id) {
 }
 
 // ---------------- Lookup ----------------
-const FILTERS = [['all', 'All'], ['in', 'Timed in'], ['notin', 'Not timed in'], ['out', 'Timed out'], ['notcleared', 'Not cleared'], ['minor', 'Minor'], ['walkin', 'Walk-ins'], ['doctor', 'Doctors'], ['spare', 'Spare IDs']];
+const FILTERS = [['all', 'All'], ['in', 'Timed in'], ['notin', 'Not timed in'], ['out', 'Timed out'], ['notcleared', 'Not cleared'], ['minor', 'Minor'], ['missing', 'Missing details'], ['walkin', 'Walk-ins'], ['doctor', 'Doctors'], ['spare', 'Spare IDs']];
 let filter = 'all';
 $('chips').innerHTML = FILTERS.map(([k, l]) => `<button data-f="${k}"${k === 'all' ? ' class="on"' : ''}>${l}</button>`).join('');
 $('chips').querySelectorAll('button').forEach(b => b.onclick = () => { filter = b.dataset.f; $('chips').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); drawList(); });
@@ -806,6 +849,7 @@ function drawList() {
     if (filter === 'out') return !!st.out;
     if (filter === 'notcleared') return p.clearance && !/^Cleared/.test(p.clearance);
     if (filter === 'minor') return p.minor === 'Yes';
+    if (filter === 'missing') return (p.missing || []).length > 0;
     if (filter === 'walkin') return isWalkin(p);
     if (filter === 'doctor') return isDoctor(p);
     return true;
@@ -818,7 +862,7 @@ function drawList() {
       : st.out ? 'Timed out' + (st.outAt ? ' at ' + hhmm(st.outAt) : '') : st.tin ? 'In since ' + hhmm(st.tin) : '';
     return `<div class="item" data-id="${esc(p.id)}"><div class="name">${esc(p.name)}</div>
       <div class="hint">${esc(p.id)}${p.category ? ' · ' + esc(p.category) : ''}${isWalkin(p) ? ' · Walk-in' : ''}${p.pending ? ' · waiting to sync' : ''}</div>
-      <div>${s ? '<span class="badge' + (st.tin && !st.out ? ' in' : '') + '">' + esc(s) + '</span>' : ''}${p.minor === 'Yes' ? '<span class="badge minor">Minor</span>' : ''}${p.clearance && !/^Cleared/.test(p.clearance) ? '<span class="badge warn">Not cleared</span>' : ''}</div></div>`;
+      <div>${s ? '<span class="badge' + (st.tin && !st.out ? ' in' : '') + '">' + esc(s) + '</span>' : ''}${p.minor === 'Yes' ? '<span class="badge minor">Minor</span>' : ''}${p.clearance && !/^Cleared/.test(p.clearance) ? '<span class="badge warn">Not cleared</span>' : ''}${(p.missing || []).length ? '<span class="badge warn">Missing details</span>' : ''}</div></div>`;
   }).join('') + (all.length > 150 ? '<div class="item hint">Showing the first 150: type to narrow down.</div>' : '');
   $('list').querySelectorAll('[data-id]').forEach(el => el.onclick = () => openPerson(el.dataset.id));
 }
@@ -835,12 +879,12 @@ function openPerson(id) {
   openSheet(`<div class="big">${esc(p.name)}</div>
     <div class="hint">${esc(p.id)}${p.category ? ' · ' + esc(p.category) : ''}${isWalkin(p) ? ' · Walk-in' : ''}</div>
     <p>${esc(p.clearance || '')}${p.reason ? ' (' + esc(p.reason) + ')' : ''}<br>${hasSex() ? 'Sex: ' + esc(p.sex || 'N/A') + '<br>' : ''}<b>${esc(status)}</b></p>
-    <div>${p.minor === 'Yes' ? '<span class="badge minor">Minor</span>' : ''}</div>
-    <div id="pp-sens"></div>
+    <div>${p.minor === 'Yes' ? '<span class="badge minor">Minor</span>' : ''}${(p.missing || []).length ? '<span class="badge warn">Missing: ' + esc(p.missing.join(', ')) + '</span>' : ''}</div>
+    ${st.tin || st.out ? '' : ID_CHECK}<div id="pp-sens"></div>
     <div class="actions">
       ${st.out && hasBack() ? '<button id="pp-back">Back on duty…</button>' : st.exc || (st.out && oneOut()) ? '<p class="hint">Only the Base laptop can change this.</p>' : '<button id="pp-in">Manual Time In</button><button id="pp-out">Manual Time Out</button>'}
       <button class="ghost" id="pp-show">Show sensitive details</button>
-      ${isWalkin(p) ? '<button class="ghost" id="pp-upd">Update details</button>' : ''}
+      ${isWalkin(p) ? '<button class="ghost" id="pp-upd">Update details</button>' : canFill(p) ? '<button class="ghost" data-fill="' + esc(p.id) + '">Update details</button>' : ''}
       <button class="ghost" id="pp-x">Close</button></div>`);
   $('pp-x').onclick = closeSheet;
   $('pp-show').onclick = () => {
@@ -977,6 +1021,7 @@ async function uploadOnce() {
     queue[kind] = queue[kind].filter(x => !sent[JSON.stringify(x)]);
   };
   drop('walkins', w => 'Walk-in ' + w.fields['Family Name'] + ', ' + w.fields['First Name']);
+  fillSent(take.updates, res.updates);
   drop('updates', u => 'Update for ' + nameOf(u.id));
   drop('links', l => 'Link ' + l.card + ' to ' + nameOf(l.holder));
   const sentViews = {}; take.views.forEach(v => sentViews[v.viewId] = true);

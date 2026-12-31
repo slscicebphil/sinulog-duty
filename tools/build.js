@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), acorn = require('acorn');
 const from = process.argv[2], root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(from, f), 'utf8');
 const out = (f, t) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); t = t.replace(/\bFritz\b/g, 'the maintainer'); fs.writeFileSync(path.join(root, f), /^lib\/fb/.test(f) ? t : words(t)); };   // these files are public: no names
 const { words } = require('./words.js');                              // "maintainer" is "Admin" for everyone who reads it
-const PAGE = '0.18.0';                                                // raise with every change to scanner, dashboard or lib
+const PAGE = '0.19.0';                                                // raise with every change to scanner, dashboard or lib
 
 // ---------- 1. The rules: only the functions that are really used, without comments ----------
 const PRESET = JSON.parse(fs.readFileSync(__dirname + '/preset.json', 'utf8')), PRESET_DAY = '2026-12-26';   // the locked layout, and the day it starts from here
@@ -262,6 +262,7 @@ s = practice.scanner(excused.scanner(askFirst(s), swap), swap);
 s = withYear(s, '<script src="jsQR.js"></script>');
 s = home.scanner(s, swap);
 s = require('./flags.js').scanner(s, swap);
+s = require('./details.js').scanner(s, swap);                          // missing details can be filled in by an officer
 s = modules(s, 'scanner');
 out('scanner/index.html', s);
 out('scanner/manifest.webmanifest', manifest(read('web-pages/manifest.webmanifest'), 'Sinulog Duty Scanner'));
@@ -319,6 +320,7 @@ d = withYear(d, "<script>\n'use strict';");
 d = home.dashboard(d, swap);
 d = control.dashboard(d, swap);
 d = require('./flags.js').dashboard(d, swap);
+d = require('./details.js').dashboard(d, swap);
 d = require('./note-alert.js').dashboard(d, swap);                     // the alert about private notes, in the bell
 d = require('./reports.js').dashboard(d, swap);                        // the daily report and the Tour of Duty report
 d = require('./phone.js').dashboard(require('./roles.js').dashboard(d, swap), swap);                 // the full dashboard on a phone; the order of the roles on a place's card

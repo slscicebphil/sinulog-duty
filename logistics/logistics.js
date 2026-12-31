@@ -179,10 +179,20 @@ export function connect(D) {
   /** A family of pieces keeps the letters it started with, also after the item gets another name. */
   const nextCodes = (i, n) => { const p = Object.values(S.piece).filter((x) => x.item === i).map((x) => String(x.code).match(/^(.*)-\d+$/)).filter(Boolean)[0]; if (!p) return codes(name(S, i), n); const have = new Set(Object.values(S.piece).map((x) => String(x.code).toUpperCase())), out = []; for (let k = 1; out.length < n; k++) { const c = p[1] + '-' + String(k).padStart(2, '0'); if (!have.has(c.toUpperCase())) out.push(c); } return out; };
   const newPieces = (i, n, p, list) => (list || nextCodes(i, n)).map((c, x) => ['set', { what: 'piece', key: uid() + x, v: { item: i, code: c, at: p } }]);
+  /** The same item and the same number came in less than 30 minutes ago: two people may be typing one delivery. Asks once; they can still say yes. */
+  function sameCame(got) {
+    for (const g of entries(S)) {
+      if (Date.now() - g.t > 1800000) continue; const n = {};
+      g.list.forEach((e) => { if (e.undone) return; if (e.kind === 'move' && e.d.from === 'new') (e.d.lines || []).forEach((y) => { n[y.i] = (n[y.i] || 0) + y.n; }); if (e.kind === 'set' && e.d.what === 'piece' && e.d.v && e.d.v.item && e.d.v.code) n[e.d.v.item] = (n[e.d.v.item] || 0) + 1; });
+      const hit = got.filter((y) => n[y.i] === y.n); if (hit.length) { const m = Math.max(1, Math.round((Date.now() - g.t) / 60000)); return (g.by || 'Someone') + ' added ' + hit.map((y) => y.n + ' ' + name(S, y.i)).join(', ') + ' ' + m + (m === 1 ? ' minute' : ' minutes') + ' ago. Is this another delivery? Then press the button. Is it the same one? Press Cancel.'; }
+    }
+    return '';
+  }
   function arrived(i) {
     const l = alive(S, 'item').filter((x) => !i || x.key === i); if (!l.length) return itemNew(); const where = i ? shelves(S).filter((p) => amount(S, p, i) > 0).sort((a, b) => amount(S, b, i) - amount(S, a, i))[0] || '' : '';
     form({}, `<h2>New supplies arrived</h2><p>Bought or given. Type how many came in.</p>${i ? '' : `<div class="bar">${btn('itemnew', 'It is something new')}</div>`}${filter(l.length)}<div class="ls">${l.map((x) => line(x.key, 'In the stockpile now: ' + stockOf(S, x.key), null, '0')).join('')}</div>${boxSelect('f-b', where, 'Where did you put it?')}<p class="muted">Different containers? Save the first ones, then do the next.</p>${note()}`, () => {
       const x = typed(), p = $('f-b').value; if (x.wrong) return bad(WHOLE); const got = x.lines.filter((y) => y.n > 0); if (!got.length) return bad('Type how many first.'); if (!p) return bad('Choose where you put it first.'); const d = { from: 'new', to: p, lines: clean(got.filter((y) => !S.item[y.i].one)) }, n = noteOf(); if (n) d.note = n; const tools = got.filter((y) => S.item[y.i].one); if (tools.reduce((a, y) => a + y.n, 0) > 50) return bad('At most 50 with a code in one save.');
+      const same = sameCame(got), k = JSON.stringify(got); if (same && F.sure !== k) { F.sure = k; bad(same); const b = $('lg-save'); b.textContent = b.dataset.t = 'Yes, another delivery'; return; }
       const more = tools.flatMap((y) => newPieces(y.i, y.n, p)); save((d.lines.length ? [['move', d]] : []).concat(more), () => { shut(); toast(more.length ? 'Saved. Write the codes on them: ' + more.map((y) => y[1].v.code).join(', ') : 'Saved.'); });
     });
   }

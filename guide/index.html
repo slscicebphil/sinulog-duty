@@ -73,11 +73,13 @@ const GUIDE = [
     ['It says you have no access', 'Ask an Admin to check the exact email of your Google Account.']]],
   ['Scan people', [
     ['Before you leave for duty', 'Open the scanner once with signal, so the newest list of people is on your phone.'],
-    ['Time in', 'Tap <b>Start scanning</b> and point at the QR code. The phone shows the name and asks. Check that it is really them, then tap <b>Time in now</b>. Nothing is saved before you tap. The earliest time in counts.'],
+    ['Time in', 'Tap <b>Start scanning</b> and point at the QR code, on the card or on the volunteer’s phone. The phone shows the name and asks. Check their ID: the name must match. A school ID counts, or an officer who knows them. Then tap <b>Time in now</b>. Nothing is saved before you tap. The earliest time in counts.'],
     ['Time out', 'Scan the same card again. The phone asks before it records a time out. <b>One time out a day: it is final.</b> Ask first if they are really going home.'],
     ['The phone doesn’t know they are on duty', 'This happens when another phone timed them in. If they are going home, tap <b>Time out: they are leaving</b>, not Time in now. It counts when their time in arrives from the other phone.'],
     ['Someone leaves for a while', 'Don’t time them out. Send them to Base: they are marked <b>Excused</b> on the duty map, and put back on duty there when they return. The scanner can’t do either.'],
     ['No card, or a walk-in', 'Give them a Spare ID card and scan it. The phone asks who is using it.'],
+    ['No QR code, or an empty phone', 'Tap <b>Lookup</b>, type the name, check their ID, then tap <b>Manual Time In</b>.'],
+    ['Missing details', 'Someone with a missing email, mobile number, emergency contact or birth date has a tag. Ask them, press <b>Update details</b>, type it, and tick that they agree. You can only fill in what is empty; an Admin corrects the rest. With the email they can also get their QR code.'],
     ['No signal', 'Keep scanning. Everything stays on the phone with its real time, and goes out when the signal is back. Keep the phone’s clock on automatic. The first sign-in needs internet.'],
     ['Before you go home', 'Before midnight, connect to the internet, open <b>Sync</b> and wait for <b>Everything is sent</b>.']]],
   ['Run the Base laptop', [
@@ -120,6 +122,7 @@ const GUIDE = [
     ['Someone can’t say who they are', 'Tap <b>Can’t give details</b>. A number is saved at once. Care comes first: add clothing, where they were found and who brought them later.'],
     ['More vital signs', 'Tap the patient, then <b>Add vital signs</b>. A new line comes by itself when the last one is used. All times are in 24 hours: 2:45 PM is 14:45.'],
     ['The patient goes', 'Tap <b>Patient left</b> and say where they went. If nothing was noted for 30 minutes, the page asks <b>Still here?</b>'],
+    ['One writer', 'While a Scribe is deployed at a station, only they add and change today’s patients there. Officers can read everything. Is the Scribe’s phone not working? Call them back on the map, and Base can type again.'],
     ['Copy a paper', 'Tap <b>Copy a paper</b> and type what is on it, with the times on the paper. Write the number on the paper: no number means not copied yet.'],
     ['Seen before', 'On the dashboard, open <b>Menu</b> > <b>Patients and papers</b>, then the patient. <b>Look in earlier days and years</b> shows visits that may be the same person. Check with the patient, then press <b>Same person</b> or <b>Not the same</b>. You can undo it.'],
     ['Use the details from last time', 'After <b>Same person</b>, press <b>Use the details from last time</b> and untick what you don’t want. Only empty boxes are filled. Each detail is marked <b>Not asked yet</b> with the day and time it is from. Ask the patient, then press <b>Asked: all still right</b>, or correct it. Allergies from before always show in red. The complaint, vitals and care always start new.'],
