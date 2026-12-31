@@ -36,12 +36,15 @@ Everything else: refused. "Officer" = signed in, email verified, `officers/<emai
 - The actions: `ids` (finalize the IDs), `admin` (add or remove an Admin), `restore` (a backup), `real` (allow real patients), `patients` (delete patient records or notes).
 - An Admin starts. The second person signs in on the same device, only to confirm: another Admin, or the main Incident Commander.
 - They have 15 minutes to confirm. Firebase then accepts the action for 30 minutes at most. The page ends the permission as soon as the work is done or cancelled, so a confirming counts once.
+- **On another phone (0.16):** `real`, `ids` and `admin` only (`FAR` in `lib/two.js`). `pair/<action>` then has `far: true` and `tell` (what the second person reads). They open `confirm.html`, which shows everything that waits; one press can say yes to all. They have 24 hours to answer (`no` = they said no), and after a yes there are 24 hours to finish. When the second person is an Admin, their phone does the work at once (`runFar`): nobody presses Finish. Otherwise, and always for `ids`, the Admin who asked finishes it: the list with names stays only on that device (`localStorage`, `duty.ids.wait`, two days at most), and the words that were confirmed hold a code of the list. For `real`, Firebase saves only the name and date that were confirmed.
 - For `admin` and for one patient, the confirming is good only for the email or patient that was named.
 
 ## Get ready for duty and final IDs (0.11)
 `lib/ready.js` (six steps), `lib/final.js` (matching and numbering), `lib/names.js` (names out of a file), `lib/labels.js` (the PDF of QR labels).
 - What is done is kept in `settings/main` (`ready`), for the Duty Year. The usual dates are worked out: the 10 days before the third Sunday of January, that Sunday, and the Friday after.
-- Everyone on the final list gets an ID, in alphabetical order. After the first duty day has started, only new numbers are added, and a number is never given to somebody else in the same year.
+- Everyone on the final list gets an ID, in alphabetical order. When the IDs are already final, adding new people at the end is the first choice, and the page says how many labels become wrong otherwise. After the first duty day has started, only new numbers are added, and a number is never given to somebody else in the same year.
+- Every line of the list ends as one person or one answered question (`match`, `settle`): namesakes, nearly the same names, a name that is there twice, one person on two lines. Hidden sheets, rows and columns are not read, and the page says so.
+- The order of the numbers: family name, first name, initial, suffix, then the ID or key from before. Never the order of the list. In `settings/final`, a row without email, or with an email that a family shares, has the key `email|name`.
 - Not in the tracker, not cleared, or not on the final list but kept: the person has a flag. A flag stays for the whole year.
 - The final IDs win over the numbers in the tracker, in the same year. The tracker gets them from a file (Tracker > Bring in the final IDs from Sinulog Duty).
 - **The practice lock:** from 6 PM on the day before the first duty day until midnight, no practice scan is kept. No button opens or closes it.

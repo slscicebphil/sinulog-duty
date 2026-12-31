@@ -13,7 +13,7 @@
 </script>
 <link rel="icon" href="../scanner/icon-192.png">
 <!--
-  Patient records, a module of Sinulog Duty v0.15.0. Made by tools/build.js from tools/patients-page.html: change that file.
+  Patient records, a module of Sinulog Duty v0.16.0. Made by tools/build.js from tools/patients-page.html: change that file.
   Nothing about a patient is kept on the device: it is on the screen only while the page is open.
 -->
 <style>
@@ -852,8 +852,8 @@ function patientReport(st, entries, day, o) {
     return rows.concat(other).map(r => ({ id: r.id, label: r.label, app: r.app, paper: r.paper, all: r.app + r.paper, off: r.off })).filter(r => r.all || (r.id && !r.off)).map(({ off, ...r }) => r); };
   const add = (key) => paper.reduce((a, d) => { Object.keys(d[key] || {}).forEach(k => { a[k] = (a[k] || 0) + (Number(d[key][k]) || 0); }); return a; }, Object.create(null));
   // groups: chosen by a person, or suggested by the words
-  let sorted = 0; const groupOf = (p) => { const g = p.val('group'); if (g) return g; const s = suggestGroup(p.get('complaint').join(' ')); if (s) sorted++; return s; };
-  const groups = table(fld('group').options, v.map(groupOf), add('groups')), ends = table(S.endings, v.filter(p => !p.open).map(p => p.end.outcome), add('endings')).filter(r => r.id || r.all);
+  let sorted = 0, fits = 0; const groupOf = (p) => { const g = p.val('group'); if (g) return g; const s = suggestGroup(p.get('complaint').join(' ')); if (s) { sorted++; return s; } if (!real_(p.get('complaint')).some(x => !/^\W*$|^can.?t give details$/i.test(String(x).trim()))) return ''; fits++; return 'other'; };          // a complaint that fits no group is Other. Not recorded = no complaint at all, or the patient can't give details
+  const gl = fld('group').options || [], groups = table(gl.some(x => x.id === 'other') ? gl : gl.concat({ id: 'other', label: 'Other', off: true }), v.map(groupOf), add('groups')), ends = table(S.endings, v.filter(p => !p.open).map(p => p.end.outcome), add('endings')).filter(r => r.id || r.all);
   const kinds = {}; Object.keys(ENDINGS).forEach(k => { kinds[k] = { app: 0, paper: 0, all: 0 }; }); ends.forEach(r => { const k = kinds[ending(r.id).kind] || kinds.other; if (!r.id) return; ['app', 'paper', 'all'].forEach(x => { k[x] += r[x]; }); });
   const stp = Object.create(null); paper.forEach(d => { stp[d.station] = (stp[d.station] || 0) + d.patients; });
   const inList = (c) => STATIONS.some(s => s[0] === c), known = STATIONS.map(s => [s[0], s[1]]); if (v.some(p => !inList(p.stations[0])) || Object.keys(stp).some(c => !inList(c))) known.push(['', 'Other station']);      // a station the tracker no longer lists still counts
@@ -875,7 +875,8 @@ function patientReport(st, entries, day, o) {
   paper.forEach(d => tallyProblems(d).forEach(t => check(true, 'Tally card ' + (inList(d.station) ? stationName(d.station) : 'Other station') + ', ' + (S.shifts.includes(d.shift) ? d.shift : 'other shift') + (days.length > 1 ? ', ' + dayText(d.day) : '') + ': ' + t)));
   const both = [...new Set(paper.filter(d => v.some(p => p.stations[0] === d.station && ymd(p.arrived) === d.day)).map(d => inList(d.station) ? stationName(d.station) : 'Other station'))]; if (both.length) check(false, both.join(' · ') + ' used the app and paper on the same day. Check that no patient is on both');
   if (sorted) check(false, many(sorted, 'complaint was', 'complaints were') + ' sorted by the words, because nobody chose a group');
-  const none = groups.find(g => !g.id); if (none) check(false, many(none.all, 'visit has', 'visits have') + ' no complaint group');
+  const none = groups.find(g => !g.id); if (none) check(false, many(none.all, 'visit has', 'visits have') + ' no complaint written');
+  if (fits) check(false, many(fits, 'complaint fits', 'complaints fit') + ' no group. They count as Other');
   const nov = v.filter(p => !p.sets.length).length; if (nov) check(false, many(nov, 'visit has', 'visits have') + ' no vitals');
   const nt = v.filter(p => p.noTime).length; if (nt) check(false, 'For ' + many(nt, 'patient', 'patients') + ' nobody noted when they left. They count as patients, but not in the average stay');
   const nend = v.filter(p => !p.open && p.end.outcome === 'Not on the paper').length; if (nend) check(false, 'For ' + many(nend, 'visit', 'visits') + ' the paper does not say how care ended');
@@ -1041,6 +1042,8 @@ const Host_ = (() => {
     if (m.type === 'answer' && asks[m.n]) asks[m.n].ok(m.data);
     if (m.type === 'saved' && asks[m.n]) asks[m.n].ok(m);
     if (m.type === 'failed' && asks[m.n]) asks[m.n].no(Object.assign(new Error(String(m.error || 'Not saved')), { code: m.code || '' }));
+    // The alert on the dashboard opens one record. It may not have arrived here yet
+    if (m.type === 'go' && okText(m.pid)) { const t0 = Date.now(), f = () => { const p = db.out[db.find(m.pid)]; if (!p) { if (Date.now() - t0 < 20000) setTimeout(f, 300); else toast('This record is not on the list.'); return; } if (sheet && !sheet.save) closeSheet(); go(p.pid); if (sheet) toast('Close this form to see the record.'); }; f(); }
     if (m.type === 'askReport' && [].concat(m.day).every(d => /^\d{4}-\d\d-\d\d$/.test(d))) h.report(m.day);
   });
   return h;
@@ -1048,7 +1051,7 @@ const Host_ = (() => {
 
 /** Places that patients/history.js fills in: earlier days and years, and private notes. It is loaded on the Base laptop only, never on a Scribe's phone. */
 const MORE = { fresh: async () => {}, context: () => {}, tags: () => '', top: () => '', box: () => '', form: () => '', has: () => false };
-if (!SCRIBE) { const s = document.createElement('script'); s.src = 'history.js?v=0.15.0'; document.head.append(s); }
+if (!SCRIBE) { const s = document.createElement('script'); s.src = 'history.js?v=0.16.0'; document.head.append(s); }
 
 // ---------- Saving (every screen saves through these three) ----------
 let setups = [], setupKey = null;
@@ -1143,7 +1146,9 @@ function openSheet(o) {
   ageShow(); bdShow();
   $('st').focus();
 }
-function closeSheet(keep) { if (!sheet) return; if (!keep && sheet.key) Storage_.set('draft', null); const l = sheet.last; sheet = null; $('modal').classList.add('hidden'); $('modal').innerHTML = ''; document.body.style.overflow = ''; if (l && l.isConnected) l.focus(); }
+/** Something to show as soon as no form or pop-up is open any more (the Scribe was moved while typing). */
+let afterForm = null;
+function closeSheet(keep) { if (!sheet) return; if (!keep && sheet.key) Storage_.set('draft', null); const l = sheet.last; sheet = null; $('modal').classList.add('hidden'); $('modal').innerHTML = ''; document.body.style.overflow = ''; if (l && l.isConnected) l.focus(); if (afterForm) setTimeout(() => { if (sheet || !afterForm) return; const f = afterForm; afterForm = null; f(); }, 0); }
 function keepDraft() { if (sheet && sheet.key) { sheet.dirty = true; Storage_.set('draft', { key: sheet.key, pid: sheet.pid || '', arg: sheet.arg || '', id: sheet.id, v: values() }); } }
 async function submit(force) {
   if (!sheet || !sheet.save || busy) return;                    // busy: a second tap while saving does nothing
@@ -1755,16 +1760,18 @@ document.addEventListener('change', (e) => { const t = e.target; if (t.id === 'p
 const Scribe_ = (() => {
   const CHECK = 20000, STALE = 10 * MIN; let stillIn = [], okAt = 0, asking = null, stale = false, said = '', C = null, cN = 0, timer = 0;
   /** The connection (scribe.js). A failed start is tried again under another name, because a browser remembers a failed file. */
-  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.15.0' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
+  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.16.0' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
+  /** Moved: who is still marked as here at the station before. While a form is open it waits until the form closes. */
+  let left = []; const movedNote = () => { const l = left; left = []; if (!me || !l.length) return; openSheet({ title: 'You are now at ' + esc(stationName(me.station)), body: l.map(x => '<div class="note"><b>Still marked as here at ' + esc(x[1]) + ':</b><ul>' + x[2].map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>Tell the next Scribe there, or Base.</div>').join('') }); };
   /** Takes the tracker's answer: who, which station now, and today's patients there. */
   async function take(d) {
-    const was = me && me.station; setReal(d.real); useContext({ places: d.places, days: [[d.day, d.dayName || 'Duty day']], volunteers: [[d.who.id, d.who.name, 'Scribe']] });
+    const was = me && me.station, wasName = was && stationName(was); setReal(d.real); useContext({ places: d.places, days: [[d.day, d.dayName || 'Duty day']], volunteers: [[d.who.id, d.who.name, 'Scribe']] });
     me = { id: d.who.id, station: d.station, letter: 'A' }; Storage_.receive(d.entries.filter(goodEntry), true); okAt = Date.now(); stale = false; await refresh();
     const h = $('modal').querySelector('input[type=hidden][name=station]'); if (h) h.value = me.station; const f = $('modal').querySelector('.fixst'); if (f) f.textContent = stationName(me.station);
-    if (was && was !== me.station) { const l = stillIn; stillIn = []; if (l.length && !sheet) openSheet({ title: 'You are now at ' + esc(stationName(me.station)), body: '<div class="note"><b>Still marked as here at ' + esc(stationName(was)) + ':</b><ul>' + l.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>Tell the next Scribe there, or Base.</div>' }); else if (!sheet) toast('You are now at ' + stationName(me.station)); } stillIn = hereNow(me.station).map(p => p.no); draw();
+    if (was && was !== me.station) { const l = stillIn; stillIn = []; left = left.filter(x => x[0] !== me.station && x[0] !== was); if (l.length) left.push([was, wasName, l]); if (left.length) { if (sheet) afterForm = movedNote; else movedNote(); } else if (!sheet) toast('You are now at ' + stationName(me.station)); } stillIn = hereNow(me.station).map(p => p.no); draw();
   }
   const load = () => asking || (asking = conn().then(c => c.load()).then(take).finally(() => { asking = null; }));
-  function out(m) { if (C) C.leave(); if (stillIn.length && !/signed out/.test(m)) m += ' Still marked as here: ' + stillIn.join(' · ') + '. Tell the next Scribe or Base.'; stillIn = []; me = null; stale = false; open_ = null; Storage_.forget(); entries = []; db = build([]); sheet = null; $('modal').classList.add('hidden'); $('modal').innerHTML = ''; document.body.style.overflow = ''; gate(m); }
+  function out(m) { if (C) C.leave(); stillIn = [].concat(...left.map(x => x[2]), stillIn); left = []; afterForm = null; if (stillIn.length && !/signed out/.test(m)) m += ' Still marked as here: ' + stillIn.join(' · ') + '. Tell the next Scribe or Base.'; stillIn = []; me = null; stale = false; open_ = null; Storage_.forget(); entries = []; db = build([]); sheet = null; $('modal').classList.add('hidden'); $('modal').innerHTML = ''; document.body.style.overflow = ''; gate(m); }
   const ENDS = ['SCRIBE_ENDED', 'SCRIBE_NO', 'SIGN_IN', 'OFF', 'PATIENT_SETUP'];
   const s = {
     async start() {

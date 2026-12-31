@@ -50,7 +50,7 @@
   const ways = (p) => { const l = new Set(), q = H.db && H.db.out[H.db.find(p.pid)]; [p].concat(p.visits || [], q ? q.visits : []).forEach((x) => { x.pids.forEach((i) => l.add(i)); if (H.marks[x.pid]) l.add(H.marks[x.pid]); });
     entries.forEach((e) => { if (e.kind === 'visit' && l.has(e.pid) && !gone().has(e.id)) l.add(e.data.other); }); return [...l]; };
   const keysOf = (p) => [...new Set(ways(p).map((w) => H.noted[w]).filter(Boolean))];
-  const ask1 = () => Host_.ask('note', { do: 'may' }).then((r) => { if (H.may !== r.may) { H.may = r.may; if (me && !sheet) draw(); } }).catch(() => {});
+  const ask1 = (left = 3) => Host_.ask('note', { do: 'may' }).then((r) => { if (H.may !== r.may) { H.may = r.may; if (me && !sheet) draw(); } }).catch(() => { if (left > 0) setTimeout(() => ask1(left - 1), 2000); });          // asked again when the answer did not come
   MORE.context = (m) => { H.noted = m.noted && typeof m.noted === 'object' ? m.noted : {}; if (m.store === true) ask1(); };
   const noteLine = (p) => (!keysOf(p).length ? '' : '<div class="note" data-pnote><b>There is a private note.</b> ' + (H.may ? '<br><button class="ghost" data-act="hRead" data-p="' + p.pid + '">Read the private note</button>' : 'Ask an Admin or the Incident Commander.') + '</div>');
 

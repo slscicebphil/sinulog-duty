@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.15.0. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.16.0. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -561,7 +561,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.15.0';
+const APP_VERSION = 'Duty 0.16.0';
 const TEST = false;
 const VIEW = /[?&]view\b/.test(location.search), FULL = /[?&]full\b/.test(location.search), TV = VIEW || /[?&]tv\b/.test(location.search); let phoneOn = false, resting = false;        // VIEW: for officers who only look (tools/control.js)
 const PREFIX = VIEW ? 'duty.view.' : 'duty.dash.';
@@ -3720,7 +3720,10 @@ function note(key, text, action) {
   noteHist.unshift({ day: notes.day, text, at: n.at, ack: 0, key, id: 'N-' + (dev ? dev.code : 'X') + '-' + uid() }); noteHist = noteHist.slice(0, 300); store.set('noteHist', noteHist);
   popNote(n);
 }
+/** Everything in the bell: the notifications, and the alerts about private notes of patients while that module is on. */
+const bellAll = () => notes.items.concat(window.SLSCIDash && !isPass() ? window.SLSCIDash.lines() : []).sort((a, b) => b.at - a.at);
 function ackNote(key) {
+  if (/^pnote:/.test(key)) { if (window.SLSCIDash) window.SLSCIDash.read(key); return; }
   const n = notes.items.find(x => x.key === key); if (!n || n.ack) return;
   n.ack = Date.now(); store.set('notes', notes);
   const h = noteHist.find(x => x.key === key && x.day === notes.day); if (h) { h.ack = n.ack; h.sent = 0; store.set('noteHist', noteHist); }
@@ -3744,7 +3747,7 @@ function noteButtons(n) {
 }
 function wireNotes(box) {
   box.querySelectorAll('[data-ack]').forEach(b => b.onclick = (e) => { e.stopPropagation(); ackNote(b.dataset.ack); const pop = b.closest('.np'); if (pop) pop.remove(); if ($('bellbox')) openBell(); });
-  box.querySelectorAll('[data-nact]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const n = notes.items.find(x => x.key === b.dataset.nact); ackNote(n.key); const pop = b.closest('.np'); if (pop) pop.remove(); closeBell(); NOTE_ACTIONS[n.action][1](); });
+  box.querySelectorAll('[data-nact]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const n = bellAll().find(x => x.key === b.dataset.nact); if (!n) return; ackNote(n.key); const pop = b.closest('.np'); if (pop) pop.remove(); closeBell(); NOTE_ACTIONS[n.action][1](n); });
 }
 function popNote(n) {
   let host = $('notepop'); if (!host) { host = document.createElement('div'); host.id = 'notepop'; document.body.appendChild(host); }
@@ -3755,7 +3758,7 @@ function popNote(n) {
 function renderBell() {
   if (TV || !$('bell-n')) return;
   if (notes.day !== noteDay()) notes = { day: noteDay(), items: [] };
-  const n = notes.items.filter(x => !x.ack).length;
+  const n = bellAll().filter(x => !x.ack).length;
   $('bell-n').textContent = n; $('bell-n').classList.toggle('hidden', !n);
 }
 async function loadNoteAll() {
@@ -3767,7 +3770,7 @@ function closeBell() { const b = $('bellbox'); if (b) b.remove(); }
 function openBell(history) {
   closeBell();
   const box = document.createElement('div'); box.id = 'bellbox';
-  const unread = notes.items.filter(x => !x.ack), read = notes.items.filter(x => x.ack);
+  const unread = bellAll().filter(x => !x.ack), read = bellAll().filter(x => x.ack);
   const item = (n, cls) => `<div class="nt ${cls}">${esc(n.text)}<small>${hhmm(n.at)}${n.ack ? ' · acknowledged ' + hhmm(n.ack) : ''}</small>${noteButtons(n)}</div>`;
   box.innerHTML = history
     ? `<div style="display:flex;justify-content:space-between;align-items:center"><b>History</b><button id="bl-back">Back</button></div>` +

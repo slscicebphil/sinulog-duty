@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), acorn = require('acorn');
 const from = process.argv[2], root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(from, f), 'utf8');
 const out = (f, t) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); t = t.replace(/\bFritz\b/g, 'the maintainer'); fs.writeFileSync(path.join(root, f), /^lib\/fb/.test(f) ? t : words(t)); };   // these files are public: no names
 const { words } = require('./words.js');                              // "maintainer" is "Admin" for everyone who reads it
-const PAGE = '0.15.0';                                                // raise with every change to scanner, dashboard or lib
+const PAGE = '0.16.0';                                                // raise with every change to scanner, dashboard or lib
 
 // ---------- 1. The rules: only the functions that are really used, without comments ----------
 const PRESET = JSON.parse(fs.readFileSync(__dirname + '/preset.json', 'utf8')), PRESET_DAY = '2026-12-26';   // the locked layout, and the day it starts from here
@@ -319,6 +319,7 @@ d = withYear(d, "<script>\n'use strict';");
 d = home.dashboard(d, swap);
 d = control.dashboard(d, swap);
 d = require('./flags.js').dashboard(d, swap);
+d = require('./note-alert.js').dashboard(d, swap);                     // the alert about private notes, in the bell
 d = require('./reports.js').dashboard(d, swap);                        // the daily report and the Tour of Duty report
 d = require('./phone.js').dashboard(require('./roles.js').dashboard(d, swap), swap);                 // the full dashboard on a phone; the order of the roles on a place's card
 // 0.14: a scan that was just sent stays on the screen until the next picture has it. Before, that person looked not timed in for a second or two.
@@ -337,6 +338,6 @@ fs.copyFileSync(path.join(from, 'web-pages/dashboard/map.svg'), path.join(root, 
 out('patients/index.html', fs.readFileSync(__dirname + '/patients-page.html', 'utf8').split('__PAGE__').join(PAGE));       // since 0.12 the page has its own source here; tools/patients.js page() is only history
 out('patients/scribe-qr.svg', patients.qr(new Function(fs.readFileSync(path.join(root, 'lib/qrcode.js'), 'utf8') + '\nreturn qrcode;')(), 'https://slscicebphil.github.io/sinulog-duty/patients/'));
 // ---------- The Admin page: every part with its version in the address, so that a browser never mixes an old part with a new one after an update ----------
-{ const f = path.join(root, 'index.html'), files = fs.readdirSync(path.join(root, 'lib')).filter((x) => x.endsWith('.js')).map((x) => './lib/' + x).concat(FB.map((n) => './lib/fb/firebase-' + n + '.js'));
+for (const page of ['index.html', 'confirm.html']) { const f = path.join(root, page), files = fs.readdirSync(path.join(root, 'lib')).filter((x) => x.endsWith('.js')).map((x) => './lib/' + x).concat(FB.map((n) => './lib/fb/firebase-' + n + '.js'));
   fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/<script type="importmap">[^<]*<\/script>/, () => '<script type="importmap">' + JSON.stringify({ imports: Object.fromEntries(files.map((x) => [x, x + '?v=' + PAGE])) }) + '</script>')); }
 console.log('Built. Rules from back end', release + ',', keep.size, 'parts,', fs.statSync(path.join(root, 'lib/rules.js')).size, 'bytes');

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1b2a5c">
+<link rel="icon" href="scanner/icon-192.png">
+<title>Confirm · Sinulog Duty</title>
+<!--
+  The second person confirms on their own phone, anywhere: only for real patients, the final IDs and Admins (FAR in lib/two.js). They get the link from the Admin who asks.
+  This page decides nothing: Firebase takes a yes only from another Admin or the main Incident Commander, for one day, and only for the words shown here (firestore.rules, "Two people").
+  v0.16  31 Dec 2026  First version.
+-->
+<style>
+  :root { --navy:#1b2a5c; } * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.5 Roboto, system-ui, "Segoe UI", Arial, sans-serif; color:#1f2937; background:#eef1f5; }
+  header { background:var(--navy); color:#fff; padding:14px 16px; border-bottom:5px solid #f78c1e; } h1 { font-size:20px; margin:0; } header p { margin:2px 0 0; font-size:14px; }
+  main { max-width:560px; margin:0 auto; padding:14px 12px 40px; } section { background:#fff; border-radius:12px; padding:16px; margin-bottom:12px; }
+  h2 { font-size:19px; margin:0 0 6px; } p { margin:6px 0; overflow-wrap:anywhere; } .muted { color:#5b6779; font-size:15px; }
+  button, .btn { font:inherit; font-weight:600; width:100%; min-height:54px; padding:12px 18px; border-radius:10px; border:1px solid #94a3b8; background:#fff; color:inherit; margin-top:10px; cursor:pointer; text-decoration:none; display:flex; align-items:center; justify-content:center; }
+  .main { background:var(--navy); color:#fff; border-color:var(--navy); } button:disabled { opacity:.5; }
+  .what { border-left:5px solid #f78c1e; padding:8px 12px; background:#f8fafc; font-weight:600; }
+  .st { padding:10px 12px; border-radius:8px; background:#f1f5f9; margin-top:10px; overflow-wrap:anywhere; } .st:empty { display:none; } .st.ok { background:#dcf5e3; color:#14532d; } .st.bad { background:#fde2e2; color:#7f1d1d; } .st.warn { background:#fef3c7; color:#713f12; }
+  :focus-visible { outline:3px solid #f78c1e; outline-offset:2px; } [hidden] { display:none !important; }
+</style>
+<script type="importmap">{"imports":{"./lib/backup.js":"./lib/backup.js?v=0.16.0","./lib/bridge.js":"./lib/bridge.js?v=0.16.0","./lib/config.js":"./lib/config.js?v=0.16.0","./lib/final.js":"./lib/final.js?v=0.16.0","./lib/handback.js":"./lib/handback.js?v=0.16.0","./lib/labels.js":"./lib/labels.js?v=0.16.0","./lib/logistics-page.js":"./lib/logistics-page.js?v=0.16.0","./lib/logistics.js":"./lib/logistics.js?v=0.16.0","./lib/modpanel.js":"./lib/modpanel.js?v=0.16.0","./lib/mods.js":"./lib/mods.js?v=0.16.0","./lib/names.js":"./lib/names.js?v=0.16.0","./lib/patients-alert.js":"./lib/patients-alert.js?v=0.16.0","./lib/patients-history.js":"./lib/patients-history.js?v=0.16.0","./lib/patients-page.js":"./lib/patients-page.js?v=0.16.0","./lib/patients-store.js":"./lib/patients-store.js?v=0.16.0","./lib/patients.js":"./lib/patients.js?v=0.16.0","./lib/people.js":"./lib/people.js?v=0.16.0","./lib/practice.js":"./lib/practice.js?v=0.16.0","./lib/qrcode.js":"./lib/qrcode.js?v=0.16.0","./lib/ready.js":"./lib/ready.js?v=0.16.0","./lib/reports-page.js":"./lib/reports-page.js?v=0.16.0","./lib/reports.js":"./lib/reports.js?v=0.16.0","./lib/rules.js":"./lib/rules.js?v=0.16.0","./lib/stats.js":"./lib/stats.js?v=0.16.0","./lib/two.js":"./lib/two.js?v=0.16.0","./lib/year.js":"./lib/year.js?v=0.16.0","./lib/fb/firebase-app.js":"./lib/fb/firebase-app.js?v=0.16.0","./lib/fb/firebase-auth.js":"./lib/fb/firebase-auth.js?v=0.16.0","./lib/fb/firebase-firestore.js":"./lib/fb/firebase-firestore.js?v=0.16.0"}}</script>
+</head>
+<body>
+<header><h1>Sinulog Duty</h1><p>A second person is needed</p></header>
+<main>
+  <section id="inapp" hidden><h2>Open this in Chrome or Safari</h2><p>Google sign-in doesn’t work inside Messenger, Facebook or Instagram. Press the three dots at the top, then “Open in browser”.</p><a class="btn main" id="chrome" hidden>Open in Chrome</a></section>
+  <section id="sign"><p id="who">Sign in with your own Google account. You only confirm; nothing else changes on this phone.</p><button class="main" id="in" disabled>Sign in with Google</button><button id="out" hidden>Use another account</button><div class="st" id="s1" role="status"></div></section>
+  <div id="list"></div>
+</main>
+<script type="module">
+import * as B from './lib/bridge.js';
+import { ACTIONS, FAR, runFar } from './lib/two.js';
+const $ = (id) => document.getElementById(id), el = (t, x, c) => { const n = document.createElement(t); if (c) n.className = c; if (x !== undefined) n.textContent = x; return n; };
+const say = (t, k) => { $('s1').textContent = t; $('s1').className = 'st' + (k ? ' ' + k : ''); }, one = new URLSearchParams(location.search).get('a'), WANT = FAR.includes(one) ? [one] : FAR;
+if (/FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\//i.test(navigator.userAgent)) { $('inapp').hidden = false; if (/Android/.test(navigator.userAgent)) { $('chrome').hidden = false; $('chrome').href = 'intent://' + location.host + location.pathname + location.search + '#Intent;scheme=https;package=com.android.chrome;end'; } }
+/** What can still be answered here. With two or more, one press says yes to all of them. */
+const open = new Map(), all = () => { const old = $('all'); if (old) old.remove(); if (open.size < 2) return; const s = el('section'), b = el('button', 'Yes, I confirm all ' + open.size, 'main'); s.id = 'all'; b.id = 'yes-all'; b.onclick = async () => { b.disabled = true; for (const f of [...open.values()]) await f(); }; s.append(el('p', 'Read each one above first. Only say yes if you agree with all of them.'), b); $('list').append(s); };
+const at = (t) => new Date(t + 28800000).toLocaleString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+/** One thing that is asked. */
+function card(action, p) {
+  const s = el('section'); s.id = 'ask-' + action; s.append(el('h2', ACTIONS[action]), el('p', p.by + ' asks you to confirm this:'), el('p', p.tell || p.what, 'what'), el('p', 'Asked ' + at(p.at) + '. Your name and the time are kept in a log.', 'muted'));
+  if (p.mine) { s.append(el('p', 'You asked for this yourself. Someone else must confirm it, on their own phone with their own account.', 'st warn')); return s; }
+  if (p.second) { s.append(el('p', 'Confirmed by ' + p.second + '. Nothing more to do here.', 'st ok')); return s; }
+  if (p.no) { s.append(el('p', p.no + ' said no. Nothing more to do here.', 'st')); return s; }
+  const yes = el('button', 'Yes, I confirm this', 'main'), no = el('button', 'No'), st = el('div', '', 'st'); yes.className = 'main'; yes.id = 'yes-' + action; no.id = 'no-' + action; st.id = 'st-' + action; st.setAttribute('role', 'status');
+  const go = (v) => async () => { yes.disabled = no.disabled = true; st.className = 'st'; st.textContent = 'Saving…'; const end = (t) => { st.className = 'st ok'; st.textContent = t; yes.remove(); no.remove(); open.delete(action); all(); };
+    try { await B.pairAnswer(action, p, v); if (!v) return end('You said no. Nothing is changed. You can close this page.');
+      // An Admin finishes it here at once. The main Incident Commander who is no Admin can't, and the final IDs are on the other device: then the one who asked does it.
+      const did = await runFar(B, action, p).catch(() => false); end(did ? 'Confirmed and done. Thank you. You can close this page.' : 'Confirmed. Thank you. ' + p.by + ' finishes it on their own device. You can close this page.'); }
+    catch (e) { st.className = 'st bad'; st.textContent = B.why(e); yes.disabled = no.disabled = false; } };
+  yes.onclick = go(true); no.onclick = go(false); open.set(action, go(true)); s.append(el('p', 'Only say yes if you know about this and agree with it.'), yes, no, st); return s;
+}
+async function show() {
+  open.clear(); $('list').replaceChildren(); const u = await B.signedIn(); $('in').hidden = !!u; $('in').disabled = false; $('out').hidden = !u; if (!u) return;
+  $('who').textContent = 'Signed in as ' + u.email; say('Looking…');
+  try { await B.access(); const got = (await Promise.all(WANT.map(async (a) => [a, await B.pairGet(a)]))).filter(([, p]) => p); say('');
+    $('list').replaceChildren(...(got.length ? got.map(([a, p]) => card(a, p)) : [el('section', 'Nothing is waiting for an answer. It may have been taken back, or its day is over. Ask the Admin who sent you the link.')])); all(); }
+  catch (e) { say(e.code === 'NOT_OFFICER' ? 'This account has no access. Use the Google account that an Admin added for you.' : B.why(e), 'bad'); }
+}
+$('in').onclick = async () => { $('in').disabled = true; say('Waiting for the Google window…'); try { await B.signIn(new URLSearchParams(location.search).get('as') || undefined); say(''); await show(); } catch (e) { say(B.why(e), 'bad'); $('in').disabled = false; } };
+$('out').onclick = async () => { await B.signOut(); $('who').textContent = 'Sign in with your own Google account.'; say(''); await show(); };
+show();
+</script>
+</body>
+</html>

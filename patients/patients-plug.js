@@ -49,6 +49,8 @@
     }
     const api = {
       open() { start(); if (box.style.display === 'none') { was = [document.body.style.overflow]; document.body.style.overflow = 'hidden'; } box.style.display = 'flex'; return ready; },
+      /** Opens one record. For the alert about a private note. */
+      go(pid) { const r = api.open(); r.then(() => post('go', { pid })); return r; },
       close() { if (!box) return; box.style.display = 'none'; document.body.style.overflow = was[0] || ''; if (o.onClose) o.onClose(); },
       /** The patient section for one day, or for a list of days. Works while the app is hidden. Rejects after 40 seconds without an answer. */
       async report(day) { let t; const late = new Promise((_, no) => { t = setTimeout(() => no(new Error('The patient app did not answer')), 40000); }); try { return await Promise.race([late, (async () => { await start(); if (o.store) post('entries', { entries: ((a) => Array.isArray(a) ? a : a.entries)(await o.store.load(day)), all: true }); return new Promise(ok => { const k = JSON.stringify(day); waits.set(k, (waits.get(k) || []).concat(ok)); post('askReport', { day }); }); })()]); } finally { clearTimeout(t); } },
