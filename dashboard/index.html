@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.14.0. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.15.0. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -561,7 +561,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.14.0';
+const APP_VERSION = 'Duty 0.15.0';
 const TEST = false;
 const VIEW = /[?&]view\b/.test(location.search), FULL = /[?&]full\b/.test(location.search), TV = VIEW || /[?&]tv\b/.test(location.search); let phoneOn = false, resting = false;        // VIEW: for officers who only look (tools/control.js)
 const PREFIX = VIEW ? 'duty.view.' : 'duty.dash.';
@@ -4885,7 +4885,7 @@ function guide() {
     or click it and then click the spot. Drag a pin to move it; click a pin to change its level or take it off the map.
     On bleachers, end-block decks, the courtyard terrace and the planter ledge you are asked <i>On top or underneath?</i>;
     on buildings, <i>Ground floor or upstairs?</i>. Each day starts with the last saved pins. <b>Save and lock</b> (needs internet)
-    keeps today's pins in the tracker, and can also keep them as a named layout for a repeat day; <b>Load a layout</b> puts a named
+    keeps today's pins for everyone, and can also keep them as a named layout for a repeat day; <b>Load a layout</b> puts a named
     layout's pins back on the map.</p>
     <p><b>Deploy</b>: on a place's card, <b>Deploy here</b> (tick people At Base, give each a role), <b>Move all</b> or <b>Return all to Base</b>. <b>Edit roles</b> on the card changes who is Station Team Leader, Medical Team Leader or Member (the Center Aisle has one Team Leader; picking a role someone has swaps the two). The <b>⋯</b> beside a name: Move, Change role, Return to Base, Time out. You can also <b>drag a name</b> (from Find, a card or Base) onto a pin. After a deploy or move, <b>Undo</b> shows for 10 seconds.
     Click any name for that person's card: Deploy, Move, Call back, Time out, Update details (walk-ins).
@@ -4897,7 +4897,7 @@ function guide() {
     With no internet it simply waits. Same as yesterday, Places… and saving pins need internet.
     Anything refused later is listed under Menu > Problems.</p>
     <p><b>Admin page</b> (Menu): Admins load people, give officers access, make backups and see the hours there.</p>
-    <p><b>Daily report…</b> (Menu, needs internet): one A4 page about a duty day. The tracker fills in the volunteers, hours and places; you type the patients, incidents, supplies and expenses. An empty box prints “Not recorded”.
+    <p><b>Daily report…</b> (Menu, needs internet): one A4 page about a duty day. The app fills in the volunteers, hours, places, patients and supplies; you type the incidents and expenses. Everyone can open what is saved. An empty box prints “Not recorded”.
     Never type a patient's name. Then <b>Print or save as PDF</b>.</p>
     <p><b>One-day laptop pass…</b> (Menu, needs internet): lets someone who is not an officer run this laptop for today. Only the Incident Commander and people with <b>Can Give Pass</b> can give it.
     The person needs an ID, must be timed in, and signs in with their own Google account. They get the Base role <b>Dashboard Manager</b>, see no health details and can't open Manage, Edit Mode or the Summary.

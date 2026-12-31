@@ -37,13 +37,14 @@
       if (m.type === 'report') { const k = JSON.stringify(m.day), w = waits.get(k); waits.delete(k); if (w) w.forEach(f => f(m)); if (o.onReport) o.onReport(m); }
       if (o.store) try {
         if (m.type === 'load') { const a = await o.store.load(m.all === true ? 'all' : ''); send(); post('entries', { n: m.n, entries: Array.isArray(a) ? a : a.entries, all: !Array.isArray(a) && a.all === true }); if (o.store.watch && !stop) stop = o.store.watch((l, all) => post('entries', { entries: l, all: all === true })); }
+        if ((m.type === 'history' || m.type === 'note') && o.store[m.type]) post('answer', { n: m.n, data: await o.store[m.type](m.ask || {}) });          // history and private notes
         if (m.type === 'save') { const a = await o.store.save(m.entries); post('saved', Array.isArray(a) ? { n: m.n, ids: a } : { n: m.n, ids: (a && a.ids) || [], nos: (a && a.nos) || {} }); }
       } catch (e) { post('failed', { n: m.n, error: String(e && e.message || e), code: (e && e.code) || '' }); if (o.onProblem) o.onProblem(e); }
     }
     function start() {
       if (frame) return ready; ready = new Promise(ok => { isReady = ok; }); addEventListener('message', hear);
       box = document.createElement('div'); box.id = 'slsci-patients'; box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#fff;display:none;flex-direction:column';
-      const bar = document.createElement('div'); bar.style.cssText = 'display:flex;align-items:center;gap:10px;background:#1b2a5c;color:#fff;padding:6px 12px;font:600 15px Roboto,Arial,sans-serif'; bar.innerHTML = '<span style="flex:1">Patients</span><button type="button" style="font:inherit;min-height:40px;padding:6px 16px;border:0;border-radius:8px;background:#fff;color:#1b2a5c;cursor:pointer">Back to the tracker</button>'; bar.querySelector('button').onclick = () => api.close();
+      const bar = document.createElement('div'); bar.style.cssText = 'display:flex;align-items:center;gap:10px;background:#1b2a5c;color:#fff;padding:6px 12px;font:600 15px Roboto,Arial,sans-serif'; bar.innerHTML = '<span style="flex:1">Patients</span><button type="button" style="font:inherit;min-height:40px;padding:6px 16px;border:0;border-radius:8px;background:#fff;color:#1b2a5c;cursor:pointer">Back to the duty map</button>'; bar.querySelector('button').onclick = () => api.close();
       frame = document.createElement('iframe'); frame.title = 'Patient Records'; frame.allow = 'clipboard-write'; frame.style.cssText = 'flex:1;border:0;width:100%'; frame.src = url.href; box.append(bar, frame); document.body.append(box); return ready;
     }
     const api = {

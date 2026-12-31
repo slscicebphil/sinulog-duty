@@ -13,7 +13,7 @@
 </script>
 <link rel="icon" href="../scanner/icon-192.png">
 <!--
-  Patient records, a module of Sinulog Duty v0.14.0. Made by tools/build.js from tools/patients-page.html: change that file.
+  Patient records, a module of Sinulog Duty v0.15.0. Made by tools/build.js from tools/patients-page.html: change that file.
   Nothing about a patient is kept on the device: it is on the screen only while the page is open.
 -->
 <style>
@@ -513,7 +513,7 @@ function ageRange(a) {
  * Puts all entries together into records. The order in which they arrived does not matter.
  * An answer stays current until another entry says it replaces it ("over"). Two current answers that differ = "two answers".
  */
-function build(entries) {
+function build(entries, noPairs) {
   const seen = new Set(), list = entries.filter(e => e && e.id && !seen.has(e.id) && seen.add(e.id)).sort((a, b) => a.entered - b.entered || (a.id < b.id ? -1 : 1));
   const byPid = {}, root = {}, undone = new Set(), apart = new Set(), linkList = [];
   list.forEach(e => {
@@ -550,7 +550,7 @@ function build(entries) {
   const st = { list, out, all, find, people: Object.values(people), apartHas: (a, b) => false };
   const apartRoots = new Set([...apart].map(k => k.split('|').map(find).sort().join('|')));
   st.apartHas = (a, b) => apartRoots.has([a, b].sort().join('|'));
-  st.pairs = pairs_(st);
+  st.pairs = noPairs ? [] : pairs_(st);
   return st;
 }
 
@@ -1021,6 +1021,8 @@ const Host_ = (() => {
     on: false, canSetup: true, crowd: {},
     /** Gets everything from the shared file again. */
     reload: (all) => store ? askHost('load', { all: !!all }).catch(e => toast('Could not get the newest papers. ' + e.message)) : null,
+    /** Asks for earlier days or private notes (patients/history.js). */
+    ask: (type, x) => store ? askHost(type, { ask: x }) : Promise.reject(new Error('No answer')),
     hello() { if (other) other.postMessage({ p: P, type: 'hello', version: APP_VERSION }, '*'); },     // says only that the app is open; nothing about patients
     wait: (ms) => other ? Promise.race([first, new Promise(ok => setTimeout(ok, ms))]) : null,
     report(day) { const days = [].concat(day), r = patientReport(db, entries, days, { crowd: crowd[days.length > 1 ? 'all' : days[0]] || h.crowd[days.join()] }); post('report', { day, report: r, words: reportWords(r), parts: reportParts(r), text: reportText(r), papers: days.every(papersDone) }); }
@@ -1029,13 +1031,14 @@ const Host_ = (() => {
     const m = ev.data; if (ev.source !== other || !from.includes(ev.origin) || !m || m.p !== P) return; to = ev.origin;
     if (m.type === 'context') {
       if (m.store === true) Storage_.useRemote({ save: (list) => askHost('save', { entries: list }), load: () => askHost('load', {}) });
-      setReal(m.real); useContext(m); h.on = true; h.canSetup = m.canSetup === true; store = m.store === true; if (m.crowd && typeof m.crowd === 'object') h.crowd = m.crowd;
+      setReal(m.real); useContext(m); MORE.context(m); h.on = true; h.canSetup = m.canSetup === true; store = m.store === true; if (m.crowd && typeof m.crowd === 'object') h.crowd = m.crowd;
       const known = (id) => VOLUNTEERS.some(v => v[0] === id), who = m.volunteer ? (known(m.volunteer) ? m.volunteer : '') : me && known(me.id) ? me.id : '', st = isStation(m.station) ? m.station : me ? me.station : '';
       if (who) { me = Object.assign({ id: who, station: st, letter: store ? 'A' : me ? me.letter : freeLetter() }, m.any === true ? { any: true } : {}); Storage_.set('me', me); } else { me = null; Storage_.set('me', null); }
       await refresh(); ready(); draw(); if (store) { if (!told) askHost('load', {}).catch(e => toast('The records could not be loaded. ' + e.message)); } else post('ready', { version: APP_VERSION });
       if (!me && h.started) { $('left').innerHTML = $('right').innerHTML = ''; closeSheet(true); device(true); }
     }
     if (m.type === 'entries' && store && Array.isArray(m.entries)) { const good = m.entries.filter(goodEntry); Storage_.receive(good, m.all === true); await refresh(); draw(); if (asks[m.n]) asks[m.n].ok({}); if (!told) { told = true; post('ready', { version: APP_VERSION }); } if (good.length < m.entries.length) toast((m.entries.length - good.length) + ' entries could not be read'); }
+    if (m.type === 'answer' && asks[m.n]) asks[m.n].ok(m.data);
     if (m.type === 'saved' && asks[m.n]) asks[m.n].ok(m);
     if (m.type === 'failed' && asks[m.n]) asks[m.n].no(Object.assign(new Error(String(m.error || 'Not saved')), { code: m.code || '' }));
     if (m.type === 'askReport' && [].concat(m.day).every(d => /^\d{4}-\d\d-\d\d$/.test(d))) h.report(m.day);
@@ -1043,11 +1046,15 @@ const Host_ = (() => {
   return h;
 })();
 
+/** Places that patients/history.js fills in: earlier days and years, and private notes. It is loaded on the Base laptop only, never on a Scribe's phone. */
+const MORE = { fresh: async () => {}, context: () => {}, tags: () => '', top: () => '', box: () => '', form: () => '', has: () => false };
+if (!SCRIBE) { const s = document.createElement('script'); s.src = 'history.js?v=0.15.0'; document.head.append(s); }
+
 // ---------- Saving (every screen saves through these three) ----------
 let setups = [], setupKey = null;
 async function refresh() {
   entries = (await Storage_.load()).filter(goodEntry); const k = entries.filter(e => e.kind === 'setup').map(e => e.id).join(); if (k !== setupKey) { setupKey = k; setups = setupFrom(entries); }
-  db = build(entries);
+  db = build(entries); await MORE.fresh();
 }
 /** Makes one entry. at = when it happened; entered = now. */
 function entry(kind, pid, data, at, id) {
@@ -1168,7 +1175,7 @@ function device(first) {
 // ---------- List ----------
 const statusTags = (p) => [p.get('priority').map(v => tag(optSay(fld('priority').options, v), 'c-' + ((optOf(fld('priority').options, v) || {}).color || ''))).join(''),
   p.open && Object.keys(p.review).length ? tag('Needs review now', 'red') : '', p.two.length ? tag('Check: two answers', 'amb') : '', p.sameNo ? tag('Same number twice', 'amb') : '',
-  db.pairs.some(x => x.a === p || x.b === p) ? tag('Seen before?', 'amb') : '', p.visits.length > 1 ? tag('Visit ' + p.visit + ' of ' + p.visits.length) : ''].join('');
+  db.pairs.some(x => x.a === p || x.b === p) ? tag('Seen before?', 'amb') : '', p.visits.length > 1 ? tag('Visit ' + p.visit + ' of ' + p.visits.length) : '', MORE.tags(p)].join('');
 function dueText(p, now) { if (!p.open) return p.get('end').map(x => ending(x.outcome).label).join(' / '); if (!p.last) return 'First vitals not taken'; const d = p.due - now; return d <= -MIN ? 'Overdue ' + span(d) : d <= 0 ? 'Recheck now' : 'Recheck in ' + (d < MIN ? 'under 1 min' : span(d)); }
 const isOver = (p, now) => p.open && p.due <= now;
 function shown() {
@@ -1184,7 +1191,7 @@ function drawList() {
   $('dec').innerHTML = dec ? '<div class="decide"><b>Someone needs to decide</b>' + db.pairs.slice(0, 4).map((x, i) => '<button class="ghost" data-act="compare" data-a="' + x.a.pid + '" data-b="' + x.b.pid + '">' + esc(x.a.no + ' and ' + x.b.no) + ': same person?</button>').join('') + (db.pairs.length > 4 ? '<p style="margin-top:8px">and ' + (db.pairs.length - 4) + ' more pairs</p>' : '') +
     db.all.filter(p => p.two.length).slice(0, 4).map(p => '<button class="ghost" data-act="open" data-p="' + p.pid + '">' + esc(p.no + ': two answers for ' + p.two.map(f => fld(f).label.toLowerCase()).join(' and ')) + '</button>').join('') +
     db.all.filter(p => p.sameNo).slice(0, 4).map(p => '<button class="ghost" data-act="open" data-p="' + p.pid + '">' + esc(p.no + ': number used twice') + '</button>').join('') + '</div>' : '';
-  { const h = hereNow(), n = {}; h.forEach(p => p.stations.forEach(s => { n[s] = (n[s] || 0) + 1; })); $('now').innerHTML = '<div class="box" id="here"><b>Here now: ' + h.length + '</b>' + (h.length ? '<ul>' + STATIONS.filter(s => n[s[0]]).map(s => '<li>' + esc(s[1]) + ': ' + n[s[0]] + '</li>').join('') + '</ul><button class="ghost" data-act="several">Several have left</button>' : '') + '</div>'; }
+  { const h = hereNow(), n = {}; h.forEach(p => p.stations.forEach(s => { n[s] = (n[s] || 0) + 1; })); $('now').innerHTML = '<div class="box" id="here"><b>Here now: ' + h.length + '</b>' + (h.length ? '<ul>' + STATIONS.filter(s => n[s[0]]).map(s => '<li>' + esc(s[1]) + ': ' + n[s[0]] + '</li>').join('') + '</ul><button class="ghost" data-act="several">Several have left</button>' : '') + '<button class="ghost" data-act="newLive" style="margin-top:8px">New patient, here now</button></div>'; }
   $('cnt').textContent = l.length + (l.length === 1 ? ' patient' : ' patients') + (l.length > 200 ? ', showing the first 200. Search to narrow down.' : '');
   $('items').innerHTML = l.length ? l.slice(0, 200).map(p => { const a = p.get('age').map(x => say('age', x)).join(' or '); return '<button class="it" data-act="open" data-p="' + p.pid + '" aria-current="' + (open_ === p.pid) + '"><b>' + esc(p.no) + '</b><span><span style="font-weight:600">' + esc(p.get('complaint').join(' / ')) + '</span><br><span class="hint">' + esc(a + ', ' + p.get('sex').map(x => say('sex', x)).join(' or ')) + '</span></span><span class="tags">' + tag(dueText(p, now), isOver(p, now) ? 'red' : '') + statusTags(p) + '</span></button>'; }).join('') :
     '<div class="empty">' + (db.all.length ? 'No patients match. Change the search or filters.' : 'No patients yet. Tap New patient.') + '</div>';
@@ -1195,7 +1202,7 @@ function drawRecord() {
   const p = db.out[db.find(open_)], R = $('right'); if (!p) { R.innerHTML = '<div class="box empty">Choose a patient from the list, or add a new one.</div>'; return; }
   const now = Date.now(), dl = (fs) => '<dl class="kv">' + fs.map(f => '<dt>' + esc(fld(f).label) + '</dt><dd>' + (p.two.includes(f) ? tag('Check: two answers', 'amb') + '<ul>' + p.fields[f].shown.map(i => '<li>' + bullets(say(f, i.v)) + ' <span class="hint">' + esc(volName(i.e.by)) + ', ' + when(i.e.entered) + '</span></li>').join('') + '</ul><button class="ghost" data-act="pick" data-f="' + f + '">Choose the right answer</button>' : p.get(f).length ? bullets(say(f, p.val(f))) : '<span class="no">' + say(f, null) + '</span>') + '</dd>').join('') + '</dl>';
   const box = (t, act, btn, body, x) => '<section class="box"><div class="hd"><h2>' + t + '</h2>' + (btn ? '<button class="ghost" data-act="' + act + '" ' + (x || '') + '>' + btn + '</button>' : '') + '</div>' + body + '</section>';
-  const pairs = db.pairs.filter(x => x.a === p || x.b === p), rv = Object.keys(p.review), rc = p.get('recheck');
+  const pairs = db.pairs.filter(x => (x.a === p || x.b === p) && !MORE.has(p, x.a === p ? x.b : x.a)), rv = Object.keys(p.review), rc = p.get('recheck');
   const others = p.visits.filter(q => q !== p), alg = others.filter(q => q.get('allergies').length && norm(q.text('allergies')) !== norm(p.text('allergies')));
   R.innerHTML = nb('<button class="link back" data-act="back">Back to the list</button><div class="num">' + esc(p.no) + '</div>' + (p.nos.length > 1 ? '<p class="hint" style="margin-top:4px">Also ' + esc(p.nos.slice(1).join(', ')) + ' (same visit, entered twice)</p>' : '') +
     '<p style="font-size:19px;font-weight:600;margin-top:8px">' + esc(p.get('complaint').join(' / ')) + '</p><p>' + esc(p.text('age') + ', ' + p.text('sex')) + '</p><p class="hint">' + esc(p.stations.map(s => stationName(s)).join(' / ') + ', arrived ' + when(p.arrived) + (dutyName(ymd(p.arrived)) ? ', ' + dutyName(ymd(p.arrived)) : '')) + (SET.copy && p.log.length ? '<br>' + esc('Typed in ' + full(p.log[0].e.entered) + ', by ' + volName(p.log[0].e.by)) : '') + '</p><div class="row" style="margin-top:8px;gap:6px"><div>' + statusTags(p).replace(/<\/span></g, '</span> <') + '</div></div>' +
@@ -1204,6 +1211,7 @@ function drawRecord() {
     (p.two.includes('end') ? '<div class="note"><b>Two answers for how care ended.</b> The record stays open until someone picks.<br><button class="ghost" data-act="pick" data-f="end">Choose the right answer</button></div>' : '') +
     (p.carriedFrom && !p.confirmed ? '<div class="note"><b>Details were copied from the earlier visit, ' + esc(p.carriedFrom.no) + '.</b> Ask the patient if anything changed.<br><button class="ghost" data-act="confirmed">Asked, nothing changed</button></div>' : '') +
     alg.map(q => '<div class="note"><b>Allergies on visit ' + q.visit + ' (' + esc(q.no) + '):</b> ' + bullets(q.text('allergies')) + '</div>').join('') +
+    MORE.top(p) +
     (p.open ? '<section class="box"><div class="due ' + (isOver(p, now) ? 'over' : '') + '" id="due">' + esc(dueText(p, now)) + '</div><p class="hint">' + (rc.length ? esc(rc.map(r => say('recheck', r)).join(' OR ')) : 'Every ' + p.interval + ' min until someone chooses') + (p.last ? '. Last vitals ' + when(p.last.at) : '') + '</p>' + (rv.length ? '<div class="note red"><b>Needs review now</b><ul>' + rv.map(k => '<li>' + esc(vital(k)[1] + ' ' + p.review[k].why + ', ' + when(p.review[k].at)) + '</li>').join('') + '</ul></div>' : '') +
       '<div class="row" style="margin-top:12px"><button data-act="vitals" style="flex:2 1 180px">Add vitals</button><button class="ghost" data-act="recheck">Recheck time</button></div><div class="row" style="margin-top:8px"><button class="ghost" data-act="care">Add care given</button><button class="ghost" data-act="move">Move station</button><button class="ghost" data-act="handover">Handover</button><button class="ghost" data-act="end">End care</button></div></section>'
       : '<section class="box"><div class="due">Care ended</div><p>' + esc(say('end', p.end)) + '</p><p class="hint">Closed by ' + esc(volName(p.fields.end.shown[0].e.by)) + '</p><div class="stackb"><button data-act="cameBack">Patient came back<small>Starts a new visit with its own number, linked to this one</small></button><button class="ghost" data-act="reopen">Closed by mistake<small>The patient never left. Continue this record</small></button><button class="ghost" data-act="handover">Handover summary</button></div></section>') +
@@ -1212,6 +1220,7 @@ function drawRecord() {
     box('Care given', 'care', p.open ? 'Add' : 'Add late', p.care.length ? '<ul class="log">' + p.care.map(r => '<li' + (r.struck ? ' class="no"' : '') + '><b>' + when(r.at) + '</b> ' + esc(careText(r.d)) + (r.struck ? ' (entered by mistake)' : '') + ' <button class="link" data-act="row" data-r="' + r.id + '">Correct</button></li>').join('') + '</ul>' : '<p class="no">None yet</p>') +
     (others.length || p.merges.length ? box('Same person, other records', '', '', others.map(q => '<p style="margin:6px 0">Visit ' + q.visit + ': <button class="link" data-act="open" data-p="' + q.pid + '">' + esc(q.no) + '</button> ' + esc(when(q.arrived) + ', ' + (q.open ? 'still in care' : ending(q.end.outcome).label.toLowerCase())) + '</p>').join('') + p.links.map(l => { const o = db.out[l.a === p.pid ? l.b : l.a]; return '<button class="ghost" style="margin-top:6px" data-act="undo" data-e="' + l.id + '" data-w="visit">Undo: ' + esc(o.no) + ' is not an earlier or later visit</button>'; }).join('') +
       p.merges.map(m => '<p style="margin-top:8px">Joined as one visit by ' + esc(volName(m.by)) + ', ' + when(m.entered) + '</p><button class="ghost" style="margin-top:6px" data-act="undo" data-e="' + m.id + '" data-w="merge">Undo: separate them again</button>').join('')) : '') +
+    MORE.box(p, box) +
     box('History', '', '', '<ul class="log">' + p.log.slice().reverse().slice(0, 12).map(logLine).join('') + '</ul>' + (p.log.length > 12 ? '<button class="ghost" style="margin-top:8px" data-act="allLog">Show all ' + p.log.length + '</button>' : '')) +
     '<button class="link" data-act="findSame" style="margin-top:10px">Same person as another record?</button>');
   drawTrend(p);
@@ -1285,7 +1294,7 @@ const formFacts = (v) => ({ name: real_([v.name || '']), phone: [], age: [readAg
 function matches(v) { const f = formFacts(v); if (!f.age.length && !v.name) return []; return db.all.filter(p => !skip[p.pid] && !nobody(p)).map(p => ({ p, r: alike(f, facts(p)) })).filter(x => x.r).sort((a, b) => b.r.n - a.r.n || b.p.arrived - a.p.arrived); }
 function lookAlike() {
   const L = $('like'); if (!L || !sheet || sheet.key !== 'new') return; const v = values(), m = matches(v)[0];
-  L.innerHTML = m ? '<div class="note"><b>Seen before? Looks like ' + esc(m.p.no) + '</b> (' + esc(m.r.why.join(', ')) + ')<br>' + esc(clueFor(formFacts(v), facts(m.p)).text) + '<br><button type="button" data-act="cmpNew" data-p="' + m.p.pid + '">Compare and decide</button></div>' : '';
+  L.innerHTML = m ? '<div class="note"><b>Seen before? Looks like ' + esc(m.p.no) + '</b> (' + esc(m.r.why.join(', ')) + ')<br>' + esc(clueFor(formFacts(v), facts(m.p)).text) + '<br><button type="button" data-act="cmpNew" data-p="' + m.p.pid + '">Compare and decide</button></div>' : MORE.form(v);
 }
 const num = (x) => x === '' || x == null ? NaN : +String(x).replace(',', '.');
 /** Questions that are required and are not copied from the earlier visit. */
@@ -1746,7 +1755,7 @@ document.addEventListener('change', (e) => { const t = e.target; if (t.id === 'p
 const Scribe_ = (() => {
   const CHECK = 20000, STALE = 10 * MIN; let stillIn = [], okAt = 0, asking = null, stale = false, said = '', C = null, cN = 0, timer = 0;
   /** The connection (scribe.js). A failed start is tried again under another name, because a browser remembers a failed file. */
-  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.14.0' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
+  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.15.0' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
   /** Takes the tracker's answer: who, which station now, and today's patients there. */
   async function take(d) {
     const was = me && me.station; setReal(d.real); useContext({ places: d.places, days: [[d.day, d.dayName || 'Duty day']], volunteers: [[d.who.id, d.who.name, 'Scribe']] });

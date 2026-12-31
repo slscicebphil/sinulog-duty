@@ -92,7 +92,7 @@
   <section id="apps" hidden>
     <h2>Open the apps</h2>
     <div class="row open"><a class="btn main" href="scanner/">Phone scanner</a><a class="btn main" href="dashboard/">Map dashboard</a></div>
-    <p class="muted">Use the scanner on phones and the dashboard on the laptop. Sign in with this same account.</p>
+    <p class="muted">Use the scanner on phones, and the dashboard on the laptop, a tablet or a phone. Sign in with this same account.</p>
     <div class="row links"><a class="btn" href="guide/">How-to guide</a><a class="btn" href="privacy.html">Privacy notice</a></div>
   </section>
 
@@ -112,7 +112,7 @@
     <input class="wide" id="sheet" type="url" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/…">
     <p class="muted">Remembered after the first load. Google asks to let this page view your Google Sheets. It cannot change them.</p>
     <div class="row"><button id="load" class="main">Load people from the tracker</button><button id="pick">Load from files (CSV)</button><input type="file" id="files" accept=".csv,text/csv,text/plain" multiple hidden></div>
-    <p class="muted">Nothing is saved until you have seen what changes. Home addresses, birthdays, medication and email addresses of volunteers are never saved.</p>
+    <p class="muted">Nothing is saved until you have seen what changes. Home addresses, birthdays and medication are never saved. Emails are kept only with the final IDs, where only Admins can see them.</p>
     <div id="s2" class="st" role="status"></div>
     <div id="pv" class="box" hidden></div>
   </details>
@@ -235,7 +235,7 @@
   <p class="muted" id="ver"></p>
 </main>
 <script src="lib/year.js"></script>
-<script type="importmap">{"imports":{"./lib/backup.js":"./lib/backup.js?v=0.14.0","./lib/bridge.js":"./lib/bridge.js?v=0.14.0","./lib/config.js":"./lib/config.js?v=0.14.0","./lib/final.js":"./lib/final.js?v=0.14.0","./lib/handback.js":"./lib/handback.js?v=0.14.0","./lib/labels.js":"./lib/labels.js?v=0.14.0","./lib/logistics-page.js":"./lib/logistics-page.js?v=0.14.0","./lib/logistics.js":"./lib/logistics.js?v=0.14.0","./lib/modpanel.js":"./lib/modpanel.js?v=0.14.0","./lib/mods.js":"./lib/mods.js?v=0.14.0","./lib/names.js":"./lib/names.js?v=0.14.0","./lib/patients-page.js":"./lib/patients-page.js?v=0.14.0","./lib/patients-store.js":"./lib/patients-store.js?v=0.14.0","./lib/patients.js":"./lib/patients.js?v=0.14.0","./lib/people.js":"./lib/people.js?v=0.14.0","./lib/practice.js":"./lib/practice.js?v=0.14.0","./lib/qrcode.js":"./lib/qrcode.js?v=0.14.0","./lib/ready.js":"./lib/ready.js?v=0.14.0","./lib/reports-page.js":"./lib/reports-page.js?v=0.14.0","./lib/reports.js":"./lib/reports.js?v=0.14.0","./lib/rules.js":"./lib/rules.js?v=0.14.0","./lib/stats.js":"./lib/stats.js?v=0.14.0","./lib/two.js":"./lib/two.js?v=0.14.0","./lib/year.js":"./lib/year.js?v=0.14.0","./lib/fb/firebase-app.js":"./lib/fb/firebase-app.js?v=0.14.0","./lib/fb/firebase-auth.js":"./lib/fb/firebase-auth.js?v=0.14.0","./lib/fb/firebase-firestore.js":"./lib/fb/firebase-firestore.js?v=0.14.0"}}</script>
+<script type="importmap">{"imports":{"./lib/backup.js":"./lib/backup.js?v=0.15.0","./lib/bridge.js":"./lib/bridge.js?v=0.15.0","./lib/config.js":"./lib/config.js?v=0.15.0","./lib/final.js":"./lib/final.js?v=0.15.0","./lib/handback.js":"./lib/handback.js?v=0.15.0","./lib/labels.js":"./lib/labels.js?v=0.15.0","./lib/logistics-page.js":"./lib/logistics-page.js?v=0.15.0","./lib/logistics.js":"./lib/logistics.js?v=0.15.0","./lib/modpanel.js":"./lib/modpanel.js?v=0.15.0","./lib/mods.js":"./lib/mods.js?v=0.15.0","./lib/names.js":"./lib/names.js?v=0.15.0","./lib/patients-history.js":"./lib/patients-history.js?v=0.15.0","./lib/patients-page.js":"./lib/patients-page.js?v=0.15.0","./lib/patients-store.js":"./lib/patients-store.js?v=0.15.0","./lib/patients.js":"./lib/patients.js?v=0.15.0","./lib/people.js":"./lib/people.js?v=0.15.0","./lib/practice.js":"./lib/practice.js?v=0.15.0","./lib/qrcode.js":"./lib/qrcode.js?v=0.15.0","./lib/ready.js":"./lib/ready.js?v=0.15.0","./lib/reports-page.js":"./lib/reports-page.js?v=0.15.0","./lib/reports.js":"./lib/reports.js?v=0.15.0","./lib/rules.js":"./lib/rules.js?v=0.15.0","./lib/stats.js":"./lib/stats.js?v=0.15.0","./lib/two.js":"./lib/two.js?v=0.15.0","./lib/year.js":"./lib/year.js?v=0.15.0","./lib/fb/firebase-app.js":"./lib/fb/firebase-app.js?v=0.15.0","./lib/fb/firebase-auth.js":"./lib/fb/firebase-auth.js?v=0.15.0","./lib/fb/firebase-firestore.js":"./lib/fb/firebase-firestore.js?v=0.15.0"}}</script>
 <script type="module">
 import * as B from './lib/bridge.js';
 import { summary, together, TASKS, COUNTS } from './lib/stats.js';

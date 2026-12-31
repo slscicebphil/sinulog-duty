@@ -1,23 +1,54 @@
 # Sinulog Duty
 
-The Firebase version of the Sinulog Tour of Duty Tracker of Surf Life Saving Cebu, for real duty. Tester is a separate copy, for practice.
+Volunteer attendance and deployment for the Sinulog Tour of Duty of Surf Life Saving Cebu. Plain JavaScript pages on GitHub Pages, with Firebase (free plan) behind them. This file is for 0.14.0.
 
-- `index.html`: the maintainer page (people, officers, hours, backups). `scanner/`: phones. `dashboard/`: the Base laptop and TV. `guide/`: how to use it, with QR codes.
-- `DESIGN.md`: what Firestore holds, and who may read or write each part.
-- `firestore.rules`: the access rules. Put the owner's email in with `tools/rules.sh`, then paste the result in the Firebase console (Firestore Database > Rules).
-- `lib/config.js`: the Firebase project's settings. They are meant to be public; the access rules protect the data.
-- `scanner/`, `dashboard/` and `lib/rules.js` are made by `tools/build.js` from a copy of the tracker's code. Change the build, not those files.
-- `checks/`: the tests, with pretend people and a pretend Firebase. See `checks/README.md`.
+| Part | What it is |
+| --- | --- |
+| `index.html` | the Admin page: get ready for duty, people, officers, hours, backups, modules |
+| `scanner/` | the phone scanner, also with no signal |
+| `dashboard/` | the duty map: Base laptop, TV, phone and tablet |
+| `patients/` | the page of the Scribes, and the patient screens of the dashboard |
+| `logistics/` | the Logistics screens |
+| `guide/` | how to use it, with QR codes |
+| `privacy.html` | the Privacy Notice |
+| `lib/` | the shared parts. `lib/bridge.js` is the only way to Firebase |
+| `mods/` | extra features, each with its own switch |
+| `tools/` | the build |
+| `checks/` | the tests, with pretend people and a pretend Firebase. See `checks/README.md` |
+| `firestore.rules` | who may read and write what. This is the real lock |
+| `DESIGN.md` | what Firebase holds, and the rules in words |
 
-**Practice or real (0.6).** Records on the duty days are real, records on any other day are practice. `lib/practice.js` has the rules, `tools/practice.js` the orange bar and tags, and `firestore.rules` refuses to delete anything of a duty day. After changing `firestore.rules`, publish the rules first and the pages after.
+**The complete source is in the group's private copy.** The public copy has no `checks/` and only a few files of `tools/`, so it can't be built from the public copy alone.
 
-**Patient records (0.7).** A module that starts OFF. `lib/patients.js` (Base laptop), `patients/` (the page of the Scribes and of the Base laptop), `lib/patients-store.js` (how a save becomes a record), `lib/patients-page.js` (maintainer page), `tools/patients.js` (the build). `patients/index.html` and `scribe-qr.svg` are made by the build. The first comment of `lib/patients.js` says how to turn it off and how to take it out.
+## What not to edit by hand
+`tools/build.js` makes these from the tracker's code and from the other files in `tools/`:
+- `scanner/index.html` and `scanner/sw.js`
+- `dashboard/index.html` and `dashboard/sw.js`
+- `lib/rules.js`
+- `patients/index.html`: change `tools/patients-page.html`, the source of that page
 
-**Logistics (0.8).** A module that starts OFF and blank. `lib/logistics.js` (Firebase), `logistics/book.js` (what is where, worked out from the records), `logistics/logistics.js` (the screens on the Base laptop), `lib/logistics-page.js` (maintainer page), `tools/logistics.js` (the build). The first comment of `lib/logistics.js` says how to turn it off and how to take it out.
+Each `tools/<name>.js` is one feature. Its first comment says what it does and how to take it out:
+- `tools/control.js`: who can change the duty map, Incident Commander
+- `tools/care.js`: small safety steps
+- `tools/excused.js`: one time out a day, Excused
+- `tools/flags.js`: flags on a person's card, words of the practice lock
+- `tools/home.js`: Home button, one sign-in
+- `tools/phone.js`: the full dashboard on a phone or tablet
+- `tools/roles.js`: order of the roles on a place's card
+- `tools/reports.js`: daily report and Tour of Duty report
+- `tools/practice.js`: the practice bar
+- `tools/patients.js`: patient records
+- `tools/logistics.js`: Logistics
 
-`lib/handback.js` makes the file that brings the hours back to the tracker (Tracker > Bring in records from Sinulog Duty).
+## Change and publish
+1. Edit. Raise the version in `tools/build.js` (PAGE) and `lib/bridge.js` (VERSION).
+2. Build: see `checks/README.md`. The build puts the same version in `index.html`: check that all three are the same.
+3. Run the checks.
+4. Were the rules changed? Fill in the owner's email with `tools/rules.sh`, saved outside this folder. Paste the result in Firebase console > Firestore Database > Rules, and press Publish. **Rules first, pages after.**
+5. Upload the pages. Every device must then show the same version.
 
-To change something: edit, raise the version in `tools/build.js` (PAGE), `lib/bridge.js` (VERSION) and `index.html`, build, run the checks, publish. Then every device must show the same version.
-To undo: go back to the earlier files and raise the version again. Never lower it.
+To undo: put the earlier files back and raise the version again. Never lower it.
 
-Never put names, ID lists, spreadsheet addresses, health details, passwords or service account keys here.
+`lib/config.js` holds the Firebase project's settings. They are meant to be public; the access rules protect the data.
+
+Never put names, emails of people, ID lists, spreadsheet addresses, health details, passwords or service account keys here.

@@ -6,19 +6,21 @@
  */
 window.SLSCIDash = (() => {
   const VER = '?v=' + encodeURIComponent(APP_VERSION);
-  let app = null, on = false, last = 0, file = '', active = {}, timer = 0, busy = '';
+  let app = null, on = false, last = 0, file = '', active = {}, noted = {}, timer = 0, busy = '';
   const script = new Promise((ok, no) => { const s = document.createElement('script'); s.src = '../patients/patients-plug.js' + VER; s.onload = ok; s.onerror = no; document.head.append(s); });
+  const least = (d) => (d === 'all' ? '' : [].concat(d || []).sort()[0] || '');
   const early = (d) => d === 'all' || [].concat(d || []).some(x => x < ymd(Date.now() - 86400000));      // an earlier day: every record is needed
-  const get = async (all, days) => { const a = await call('patientLoad', all ? { all: early(days) } : { after: last, file }, 60000); last = a.last; file = a.file; active = a.active || {}; return a; };
+  const get = async (all, days) => { const a = await call('patientLoad', all ? { all: early(days), from: least(days) } : { after: last, file }, 60000); last = a.last; file = a.file; active = a.active || {}; const nw = a.noted || {}, moved = JSON.stringify(nw) !== JSON.stringify(noted); noted = nw; if (moved && app) app.refresh(); return a; };
   const store = {
     load: async (days) => { const a = await get(true, days); return { entries: a.entries, all: true }; },
     save: async (entries) => { const a = await call('patientSave', { entries }, 60000); return { ids: a.ids, nos: a.nos }; },
+    history: (d) => call('patientHistory', d, 60000), note: (d) => call('patientNote', d, 60000),
     watch: (fn) => { clearInterval(timer); timer = setInterval(async () => { if (!on || document.hidden || !online()) return; try { const a = await get(false); if (a.fresh || a.entries.length) fn(a.entries, a.fresh); } catch (e) { /* tried again */ } }, 3000); return () => clearInterval(timer); }
   };
   const context = () => {
     const today = todayYmd(), days = (data.dutyDays || []).filter(d => !d.test).map(d => [d.ymd, d.title || d.ymd]);
     if (!days.some(d => d[0] === today)) days.push([today, 'Practice day']);
-    return { places: Object.values(places()).filter(p => p.active).map(p => [p.code, p.name, p.type]), days, active, real: data.patients.real === true, any: true, canSetup: true, volunteer: 'BASE',
+    return { places: Object.values(places()).filter(p => p.active).map(p => [p.code, p.name, p.type]), days, active, noted, real: data.patients.real === true, any: true, canSetup: true, volunteer: 'BASE',
       station: (Object.values(places()).filter(p => p.active && p.type === 'Station').map(p => p.code).sort()[0]) || '',
       volunteers: [['BASE', 'Base laptop, ' + ((who && who.email) || data.officer || 'officer'), 'Officer']].concat(Object.values(byId).filter(p => !/^Spare/.test(p.type || '')).map(p => [p.id, p.name, p.category || ''])) };
   };
@@ -55,7 +57,7 @@ window.SLSCIDash = (() => {
     show(yes) {
       if (yes === on) return; on = yes;
       if (on) { item('m-qr', 'Scribe QR code…', qr); item('m-pat', 'Patients and papers…', open); }
-      else { ['m-pat', 'm-qr'].forEach(i => { if ($(i)) $(i).remove(); }); clearInterval(timer); if (app) { app.remove(); app = null; } last = 0; file = ''; active = {}; }
+      else { ['m-pat', 'm-qr'].forEach(i => { if ($(i)) $(i).remove(); }); clearInterval(timer); if (app) { app.remove(); app = null; } last = 0; file = ''; active = {}; noted = {}; }
     }, report, open
   };
   return api;
