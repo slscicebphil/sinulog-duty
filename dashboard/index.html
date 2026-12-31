@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.13.0. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.14.0. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -340,6 +340,64 @@
     body.view .pcard .x { min-width:46px; min-height:46px; font-size:20px; } body.view table.lineup td:first-child { width:118px; } body.view .pcard .ca { display:none; }
     body.view #gate { padding:24px 18px; }
   }
+  .ro-row { display:flex; align-items:center; gap:8px; padding:6px 4px; border-bottom:1px solid var(--line); background:#fff; } .ro-row .nm { flex:1; font-weight:600; } .ro-row button { min-width:46px; min-height:46px; font-size:18px; } .ro-row.over, tr.ro-over td { box-shadow:inset 0 3px 0 #f78c1e; }
+  .phonly, #phnav, #ph-people, #phpick, #ph-open { display:none; } #m-open { padding:6px 8px; font-size:12px; color:var(--muted); } #m-open:empty { display:none; }
+  body.phone { --sab:env(safe-area-inset-bottom, 0px); display:flex; flex-direction:column; height:100dvh; overflow:hidden; font-size:16px; -webkit-text-size-adjust:100%; }
+  body.phone > header, body.phone > #banners, body.phone > .md-ban { flex:none; }
+  body.phone header { height:auto; min-height:56px; flex-wrap:wrap; gap:8px; padding:calc(5px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 5px max(10px, env(safe-area-inset-left, 0px)); }
+  body.phone header > * { display:none; }
+  body.phone header > .homebtn, body.phone header > #btn-bell, body.phone header > #btn-menu, body.phone header > #net, body.phone header > #day { display:inline-flex; align-items:center; }
+  body.phone header > #btn-bell, body.phone header > #btn-menu { justify-content:center; font-size:16px; font-weight:600; }
+  body.phone header > .homebtn { min-width:46px; min-height:46px; justify-content:center; } body.phone .homebtn span { display:none; }
+  body.phone header > #day { display:block; flex:1 1 0; min-width:0; font-size:13px; line-height:1.25; white-space:normal; max-height:2.5em; overflow:hidden; } body.phone header > #net { font-size:13px; }
+  body.phone header > #waiting:not(.hidden), body.phone header > #pass-pill:not(.hidden) { display:block; order:9; flex:1 0 100%; white-space:normal; font-size:14px; padding:9px 12px; max-width:none; }
+  body.phone #banners { margin-top:5px; } body.phone #banners > div { flex-wrap:wrap; font-size:14px; }
+  body.phone .main, body.phone .main.with-banner { flex:1 1 0; min-height:0; height:auto; display:flex; margin-top:0; }
+  body.phone .main.hidden ~ #phnav, body.phone .main.hidden ~ #phpick { display:none; }
+  body.phone #gate { margin:24px 14px auto; padding:24px 18px; overflow:auto; }
+  body.phone .left, body.phone .right { width:100%; border:0; overflow:auto; overscroll-behavior:contain; padding:12px max(14px, calc((100vw - 900px) / 2)) 20px; } body.phone .left { display:block; }
+  body.phone[data-p="people"] .mapwrap, body.phone[data-p="people"] .right, body.phone[data-p="map"] .left, body.phone[data-p="map"] .right, body.phone[data-p="places"] .left, body.phone[data-p="places"] .mapwrap { display:none; }
+  body.phone .left > h3, body.phone .left > .ltabs, body.phone .left > .llist, body.phone .right > .tvhide, body.phone #btn-tv, body.phone .legend, body.phone .layoutbox { display:none; }
+  body.phone button, body.phone select { min-height:46px; } body.phone button { min-width:46px; touch-action:manipulation; font-size:16px; } body.phone input, body.phone select, body.phone textarea { font-size:16px !important; min-height:46px; }
+  body.phone input[type=checkbox], body.phone input[type=radio] { width:24px !important; height:24px; min-height:24px; flex:none; }
+  body.phone h3 { font-size:14px; } body.phone .muted { font-size:15px !important; } body.phone .tag, body.phone .practice, body.phone .pend { font-size:12.5px; } body.phone .note, body.phone .alert, body.phone .err, body.phone .sens { font-size:15px; } body.phone .alert { padding:12px; }
+  body.phone .pill, body.phone .status { font-size:14px; }
+  /* People */
+  body.phone .tio-wrap { position:sticky; top:-12px; z-index:6; background:#fff; padding:12px 0 6px; margin-top:-12px; } body.phone #tio-res { max-height:52vh; } body.phone #tio-res .row { padding:4px 0; min-height:54px; font-size:16px; } body.phone #tio-res .row small { font-size:14px; }
+  body.phone #tio-msg { font-size:16px; margin-bottom:8px; } body.phone .left > .btns { margin:6px 0; } body.phone .left > .btns button { flex:1; } body.phone #spare-count a { display:inline-block; padding:0 8px; min-height:30px; }
+  body.phone #chips { display:flex; gap:6px; overflow-x:auto; margin:8px -14px; padding:0 14px; } body.phone .chip { font-size:15px; padding:9px 14px; border-radius:22px; margin:0; white-space:nowrap; min-height:42px; }
+  body.phone #ph-open:not(:empty) { display:block; font-size:14px; color:#475569; margin:2px 0 8px; }
+  body.phone #ph-people { display:block; } #ph-tabs { display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; border-bottom:2px solid var(--slate); } #ph-tabs button { min-width:0 !important; padding:6px 2px; border-radius:10px 10px 0 0; border-bottom:0; background:var(--band); font-size:14px !important; line-height:1.2; min-height:54px !important; } #ph-tabs b { display:block; font-size:19px; } #ph-tabs button.on { background:var(--slate); color:#fff; }
+  .phr { display:flex; align-items:stretch; border-bottom:1px solid var(--line); } .phr button { border:0; background:none; border-radius:0; color:#1e293b; } .phr .pk { width:52px; flex:none; display:grid; place-items:center; padding:0; } .phr .pk i { width:28px; height:28px; border:2px solid #64748b; border-radius:50%; display:grid; place-items:center; font-style:normal; font-weight:700; color:transparent; } .phr .pk[aria-pressed=true] i { background:#1f9d55; border-color:#1f9d55; color:#fff; } .phr .who { flex:1; text-align:left; padding:9px 4px; min-width:0; overflow-wrap:anywhere; } .phr .who small { display:block; font-size:14px; color:#475569; } .phr.on { background:#f0faf4; }
+  .phg { background:var(--band); font-weight:700; padding:8px 10px; margin-top:10px; border-radius:8px; font-size:15px; }
+  /* Picked people, and the bar at the bottom */
+  body.phone #phpick:not(:empty) { flex:none; display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:#1b2a5c; color:#fff; padding:8px 12px; } #phpick b { flex:1 1 120px; font-size:16px; line-height:1.25; } #phpick .go { background:#fdc82e; border:0; color:#1b1b1b; font-weight:700; }
+  body.phone #phnav { flex:none; display:grid; grid-template-columns:repeat(3, 1fr); background:#fff; border-top:1px solid var(--line2); padding:0 env(safe-area-inset-right, 0px) var(--sab) env(safe-area-inset-left, 0px); } #phnav button { min-height:58px; border:0; border-radius:0; background:#fff; color:#475569; font-size:16px; font-weight:600; } #phnav button.on { color:var(--navy); box-shadow:inset 0 4px 0 #f78c1e; }
+  /* Map and places */
+  body.phone .zoom button { width:46px; font-size:18px; } body.phone.ph-leg .legend { display:flex; right:72px; max-width:none; font-size:14px; } body.phone .legend span[data-lg] { padding:8px; } body.phone #daycheck { font-size:15px; right:72px; max-width:none; }
+  body.phone #counts { grid-template-columns:repeat(4, 1fr); gap:6px; margin-bottom:14px; } body.phone #counts .card { padding:6px 2px; text-align:center; } body.phone #counts .card b { font-size:19px; } body.phone #counts .card span { font-size:12.5px; line-height:1.2; display:block; color:#475569; }
+  body.phone .places td { font-size:16px; padding:13px 4px; } body.phone .places td .muted { font-size:15px; } body.phone .places tr:first-child td { font-size:13px !important; } body.phone .places td:nth-child(n+3) { font-size:15px; } body.phone .places .status { font-size:13px; padding:2px 7px; }
+  body.phone:not(.ph-leg) #z-leg { background:#fff; color:var(--slate); }
+  body.phone .pcard { position:fixed; left:0 !important; right:0; top:auto !important; bottom:0; width:auto; max-width:720px; margin:0 auto; max-height:84dvh; z-index:15 !important; border-radius:16px 16px 0 0; outline:0; overscroll-behavior:contain; padding:0 14px calc(18px + var(--sab)); box-shadow:0 -8px 30px rgba(0,0,0,.35); font-size:16px; }
+  body.phone .pcard .pc-head { touch-action:auto; cursor:default; } body.phone .pcard .pc-head h2 { font-size:18px; } body.phone .pcard .x { font-size:22px; } body.phone .pcard .ca { display:none; }
+  body.phone table.lineup { font-size:16px; } body.phone table.lineup td { vertical-align:middle; padding:5px 2px; } body.phone table.lineup td:first-child { width:112px; } body.phone table.lineup a { display:inline-flex; align-items:center; min-height:46px; padding-right:8px; } body.phone table.lineup button { padding:0 12px !important; font-size:15px !important; }
+  body.phone .btns { gap:8px; } body.phone .btns button { padding:8px 14px; font-size:16px; }
+  /* Pop-ups: from the bottom, they scroll, and the keyboard never covers their buttons */
+  body.phone .modal { align-items:flex-end; bottom:auto; top:var(--vvt, 0px); height:var(--vvh, 100dvh); } body.phone .sheet { width:100%; max-width:720px; max-height:calc(var(--vvh, 100dvh) - 20px); border-radius:16px 16px 0 0; padding:18px 16px 0; font-size:16px; overscroll-behavior:contain; } body.phone .sheet h2 { font-size:20px; }
+  body.phone .sheet .actions { position:sticky; bottom:0; z-index:2; background:#fff; margin:14px -16px 0; padding:10px 16px calc(12px + var(--sab)); border-top:1px solid var(--line); } body.phone.kb .sheet .actions { padding-bottom:10px; } body.phone .sheet .actions button { flex:1 1 auto; font-weight:600; }
+  body.phone .sheet label { font-size:16px; } body.phone .sheet label.check { font-size:16px; padding:8px 0; } body.phone .sheet .pick { max-height:none; overflow:visible; } body.phone .pick .row { min-height:54px; padding:4px 6px; } body.phone .pick .row label { min-height:46px; } body.phone .pick .row select { max-width:46%; font-size:16px; } body.phone .pick .cat { font-size:14px; }
+  body.phone .lvl button { padding:12px 14px; } body.phone .sheet #dh-q, body.phone .sheet #fr-q, body.phone .sheet #at-q, body.phone .sheet #br-q, body.phone .sheet #pk-q { position:sticky; top:-18px; z-index:1; }
+  .phs { display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--line); padding:5px 0; } .phs span { flex:1; min-width:0; overflow-wrap:anywhere; font-weight:600; } .phs small { display:block; font-size:14px; color:#475569; font-weight:400; } .phs select { width:46%; }
+  /* Menu, notifications, full lists */
+  body.phone #menu:not(.hidden) { position:fixed; top:auto; bottom:0; left:0; right:0; max-width:720px; margin:0 auto; max-height:86dvh; overflow:auto; z-index:16; border-radius:16px 16px 0 0; box-shadow:0 0 0 100vmax rgba(15,23,42,.45); padding:10px 12px calc(14px + var(--sab)); } body.phone #menu button { padding:12px; border-bottom:1px solid var(--line); border-radius:0; font-size:17px; flex:none; } body.phone .phonly { display:block; }
+  body.phone #m-about, body.phone #m-open { font-size:14px !important; }
+  body.phone #bellbox { left:8px; right:8px; width:auto; top:calc(66px + env(safe-area-inset-top, 0px)); max-height:78dvh; } body.phone #notepop { left:12px; right:12px; top:calc(70px + env(safe-area-inset-top, 0px)); max-width:none; } body.phone #bellbox .nt, body.phone #notepop .np { font-size:15px; } body.phone #bl-hist { display:inline-block; padding:12px 8px; }
+  body.phone #undo { bottom:calc(74px + var(--sab)) !important; width:calc(100vw - 24px); max-width:520px; justify-content:space-between; font-size:15px !important; } body.phone #toast { bottom:auto !important; top:calc(68px + env(safe-area-inset-top, 0px)); text-align:center; width:max-content; max-width:92vw !important; font-size:16px !important; } body.phone .dotmenu button { padding:12px 18px; }
+  body.phone #vols .vtop, body.phone #rep .vtop, body.phone #sum .vtop { flex-wrap:wrap; gap:8px; } body.phone #vols .vtop input { width:100%; max-width:none; order:5; } body.phone #vols .vtop .muted[style] { display:none; } body.phone #v-chips { display:flex; gap:6px; overflow-x:auto; margin:0 -16px 8px; padding:0 16px; flex:none; } body.phone #v-chips .chip { flex:none; }
+  body.phone #vols thead { display:block; overflow-x:auto; } body.phone #vols thead tr { display:flex; } body.phone #vols table, body.phone #vols tbody { display:block; } body.phone #vols tbody tr { display:flex; flex-wrap:wrap; gap:2px 10px; padding:9px 10px; border-left:4px solid #94a3b8; border-bottom:1px solid var(--line); font-size:15px; } body.phone #vols tbody tr.in { border-left-color:var(--active); } body.phone #vols tbody td { border:0 !important; padding:0; } body.phone #vols tbody td:first-child { flex:1 0 100%; font-size:16px; font-weight:600; } body.phone #vols tbody td:empty { display:none; }
+  body.phone #md-panel { width:100%; } body.phone #rep-body { display:block; overflow:auto; } body.phone #rep-side { width:auto; } body.phone #rep-view { overflow-x:auto; }
+  @media (max-width:380px) { body.phone header { gap:5px; } body.phone header > #day { font-size:12.5px; } body.phone header > #net { padding:4px 7px; } }
+  @media (max-height:520px) { body.phone #phnav button { min-height:46px; } body.phone .zoom { flex-direction:row; } }
   .homebtn { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:6px 10px; border:1px solid rgba(255,255,255,.45); border-radius:10px; color:#fff; text-decoration:none; font-weight:600; font-size:14px; white-space:nowrap; }
   @media (min-width:700px) and (max-width:1600px) { .homebtn span { display:none; } }
   .homebtn:focus-visible { outline:3px solid #f78c1e; outline-offset:2px; }
@@ -389,6 +447,9 @@
   <div class="float hidden tvonly" id="tvbar"></div>
 </header>
 <div id="menu" class="hidden">
+  <button id="m-ph-vols" class="phonly">Volunteers: the full list</button>
+  <button id="m-ph-field" class="phonly">Field: roll call, requests, messages</button>
+  <button id="m-ph-scan" class="phonly">Scan ID cards with the camera</button>
   <button id="m-sync">Refresh now</button>
   <button id="m-same">Same as yesterday (place statuses)</button>
   <button id="m-cards">Spare ID cards…</button>
@@ -399,7 +460,8 @@
   <button id="m-problems">Problems</button>
   <button id="m-guide">How this works</button>
   <button id="m-signout">Sign out</button>
-  <button id="m-erase">Erase this laptop's copy</button>
+  <button id="m-ph-edit" class="phonly">Edit Mode: only on a laptop</button>
+  <div id="m-open"></div>
   <div class="muted" id="m-about" style="padding:6px 8px;font-size:12px"></div>
 </div>
 <div id="banners"></div>
@@ -433,11 +495,13 @@
     <div class="tio-wrap"><input id="tio" placeholder="Scan a card, or type an ID or name" autocomplete="off">
     <div id="tio-res"></div></div>
     <div id="tio-msg" class="hidden"></div>
+    <div id="ph-open"></div>
     <div class="btns"><button id="btn-walkin">+ Walk-in (Spare ID)</button></div>
     <div id="spare-count" class="note"></div>
     <div class="cards" id="counts" aria-label="Counts"></div>
     <h3>Filter <span class="muted" style="text-transform:none;letter-spacing:0">(list and map)</span></h3>
     <div id="chips"></div>
+    <div id="ph-people"></div>
     <div class="ltabs" role="tablist"><button role="tab" id="base-title" data-lt="base">At Base</button><button role="tab" id="standby-title" data-lt="standby">On standby</button></div>
     <div class="llist" id="base-list" role="tabpanel" aria-labelledby="base-title"></div>
     <div class="llist hidden" id="standby-list" role="tabpanel" aria-labelledby="standby-title"></div>
@@ -477,6 +541,8 @@
   </div>
 </div>
 
+<div id="phpick" role="status"></div>
+<nav id="phnav" aria-label="Screens"><button data-p="people">People</button><button data-p="map">Map</button><button data-p="places">Places</button></nav>
 <nav class="vtabs" aria-label="View"><button data-v="map" class="on">Map</button><button data-v="list">Places</button></nav>
 <div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
 
@@ -495,9 +561,9 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.13.0';
+const APP_VERSION = 'Duty 0.14.0';
 const TEST = false;
-const VIEW = /[?&]view\b/.test(location.search), FULL = /[?&]full\b/.test(location.search), TV = VIEW || /[?&]tv\b/.test(location.search);        // VIEW: for officers who only look (tools/control.js)
+const VIEW = /[?&]view\b/.test(location.search), FULL = /[?&]full\b/.test(location.search), TV = VIEW || /[?&]tv\b/.test(location.search); let phoneOn = false, resting = false;        // VIEW: for officers who only look (tools/control.js)
 const PREFIX = VIEW ? 'duty.view.' : 'duty.dash.';
 let bridgeP = null, bridgeN = 0;
 const bridge = () => bridgeP || (bridgeP = import('../lib/bridge.js' + (bridgeN ? '?again=' + bridgeN : '')).then(m => { m.onChange(() => liveChange()); return m; }).catch(e => { bridgeP = null; bridgeN++; throw new Error('Could not reach Firebase'); }));
@@ -542,7 +608,7 @@ if (TV) {
 function saveUi() { store.set(UI_KEY, ui); if (!TV && typeof broadcast === 'function') broadcast(); }
 let dev = store.get('dev', null);
 if (!dev) { dev = { code: Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X') }; store.set('dev', dev); }
-const devName = () => 'Base laptop (' + dev.code + ')';
+const devName = () => 'Base ' + (phoneOn && matchMedia('(pointer:coarse)').matches ? (Math.min(innerWidth, innerHeight) < 600 ? 'phone' : 'tablet') : 'laptop') + ' (' + dev.code + ')';
 
 // ---------------- Helpers ----------------
 const $ = (id) => document.getElementById(id);
@@ -553,12 +619,13 @@ const hhmm = (t) => new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'nume
 const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' day(s) ago'; };
 let toastTimer;
 function toast(msg) {
+  msg = phoneWords(msg);
   let t = $('toast');
   if (!t) { t = document.createElement('div'); t.id = 'toast'; t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#121d42;color:#fff;padding:10px 14px;border-radius:10px;z-index:30;max-width:90%;font-size:14px'; document.body.appendChild(t); }
   t.textContent = msg; t.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', 3500);
 }
 let sheetLocked = false;   // a choice that must be made (no closing by clicking outside or Esc)
-function openSheet(html, locked) { sheetLocked = !!locked; $('sheet').innerHTML = html; $('modal').classList.remove('hidden'); }
+function openSheet(html, locked) { sheetLocked = !!locked; $('sheet').innerHTML = phoneWords(html); $('modal').classList.remove('hidden'); if (phoneOn) $('sheet').scrollTop = 0; }
 function closeSheet() { sheetLocked = false; $('modal').classList.add('hidden'); $('sheet').innerHTML = ''; }
 $('modal').addEventListener('click', (e) => { if (e.target === $('modal') && !sheetLocked) closeSheet(); });
 /** The dashboard's own yes/no pop-up, always in English (golden rule: no browser pop-ups). */
@@ -626,6 +693,7 @@ function groupOf(cat) {
 const passes = (id) => ui.filter === 'all' || groupOf(person(id).category) === ui.filter;
 const BASE_STATE = 'At Base (Deployable)';
 /** Today's people as the tracker last sent them, plus what this laptop did since (shown at once, marked "waiting"). */
+let lately = [];                                  // scans sent, not yet in the picture
 function peopleNow() {
   const list = ((data && data.people) || []).map(p => Object.assign({}, p));
   const find = (id) => list.find(p => p.id === id);
@@ -693,7 +761,8 @@ function peopleNow() {
       list.filter(p => p.state === 'On Standby' && p.team === d.team).forEach(p => set(p.id, { state: 'Deployed', place: tp, team: '' }));
     }
   };
-  queue.scans.map(x => [x.time, 0, x]).concat(queue.ops.map(x => [x.at || '', 1, x])).map((e, i) => e.concat(i))
+  lately = lately.filter(x => Date.now() - x.sent < 20000 && !queue.scans.some(s => s.scanId === x.scanId));
+  lately.concat(queue.scans).map(x => [x.time, 0, x]).concat(queue.ops.map(x => [x.at || '', 1, x])).map((e, i) => e.concat(i))
     .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1] || a[3] - b[3]))
     .forEach(e => { if (e[1]) { set = setOp; doOp(e[2]); } else { set = setAny; doScan(e[2]); } });
   set = setAny;
@@ -810,7 +879,7 @@ async function loadMap() {
   if (full.length === 4 && full.every(n => !isNaN(n))) mapBox = { w: full[2], h: full[3] };
   const c = (svg.getAttribute('data-core') || '').split(/\s+/).map(Number);
   if (c.length === 4 && c.every(n => !isNaN(n))) core = { x: c[0], y: c[1], w: c[2], h: c[3] };
-  vb = Object.assign({}, core);
+  phCore(); vb = Object.assign({}, core);
   if (TV && ui.view && +ui.view.w > 0 && !isNaN(+ui.view.x)) vb = { x: +ui.view.x, y: +ui.view.y, w: +ui.view.w, h: +ui.view.h };
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   mkLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');   // markups sit under the pins (v0.4)
@@ -891,6 +960,7 @@ function wirePanZoom() {
     if (!wasTap) return;
     if (TV) { if (downPin) openCard(downPin.dataset.code); return; }   // the TV opens a read-only card (v0.4)
     if (edit && edit.armed) { const p = toSvg(e.clientX, e.clientY); placePin(edit.armed, p.x, p.y); return; }
+    if (phoneOn) { downPin = downPin || phNear(e.clientX, e.clientY); phOneTap(e.clientX, e.clientY); }
     if (downPin) openCard(downPin.dataset.code);
   });
   el.addEventListener('pointercancel', up);
@@ -987,7 +1057,7 @@ function drawPins() {
   drawMarkups();
   const lay = edit ? { name: 'Edit Mode', pins: edit.pins } : currentLayout();
   const pl = places();
-  const s = Math.max(vb.w / core.w, 0.25) * 0.8;     // pins keep their size on screen as you zoom (v0.4.3: about 15% bigger than v0.3.1)
+  const s = Math.max(vb.w / core.w, 0.25) * (phoneOn ? 1.15 : 0.8);     // pins keep their size on screen as you zoom (v0.4.3: about 15% bigger than v0.3.1)
   const r = 13 * s;
   const items = [];
   ((lay && lay.pins) || []).forEach(pin => {
@@ -1093,6 +1163,62 @@ function drawPins() {
   if (TV) renderTvBar();
 }
 
+// ---------------- The order of the roles on a place's card (tools/roles.js) ----------------
+let roleSaved = store.get('roles', {}), rolesOff = null;
+const roleList = (code) => ((TV && !VIEW ? store.get('roles', {}) : roleSaved) || {})[code] || [];
+/** Hears of a new order at once: one reading when it opens, one more for each change. */
+function followRoles(b) {
+  if (rolesOff || (TV && !VIEW)) return; rolesOff = () => {};
+  try { rolesOff = b.followRoles((d) => { const o = {}; Object.keys(d).forEach((k) => { if (Array.isArray(d[k])) o[k] = d[k].map(String); }); if (JSON.stringify(o) === JSON.stringify(roleSaved)) return; roleSaved = o; store.set('roles', o); broadcast(); render(); }, () => { rolesOff = null; }); } catch (e) { rolesOff = null; }
+}
+/** All roles of a place, in the chosen order; new ones at the end. */
+function rolesOf(code) { const all = placeRoles(places()[code]), want = roleList(code).filter((r) => all.indexOf(r) !== -1); return want.concat(all.filter((r) => want.indexOf(r) === -1)); }
+const lineRole = (l) => { const m = l.match(/^<tr[^>]*><td[^>]*>([\s\S]*?)<\/td>/); return m ? m[1] : ''; };
+/** The lines of a card, in the chosen order. Nothing chosen: untouched. */
+function inOrder(code, lines) {
+  if (!roleList(code).length || (places()[code] || {}).type === 'Base') return lines;
+  const want = rolesOf(code).map(esc), at = (l) => { const i = want.indexOf(lineRole(l)); return i === -1 ? 99 : i; };
+  return lines.map((l, i) => [at(l), i, l]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
+}
+const mayOrder = (code) => !isPass() && !TV && (places()[code] || {}).type !== 'Base' && placeRoles(places()[code]).length > 1;
+async function saveOrder(code, list) {
+  if (!online()) { toast('Changing the order needs internet. Nothing was changed.'); return false; }
+  const was = roleSaved; roleSaved = Object.assign({}, roleSaved, { [code]: list }); render();
+  try { await (await bridge()).saveRoles(code, list); store.set('roles', roleSaved); broadcast(); toast('Saved. Everyone sees this order at ' + places()[code].name + '.'); return true; }
+  catch (e) { roleSaved = was; render(); toast('Not saved. ' + e.message); return false; }
+}
+/** The dragged role takes the place of the one it is dropped on. */
+const moveRole = (list, role, to) => { const l = list.filter((r) => r !== role); l.splice(list.indexOf(to), 0, role); return l; };
+function orderSheet(code) {
+  let list = rolesOf(code), drag = '';
+  openSheet('<h2>Order of the roles · ' + esc(places()[code].name) + '</h2><p class="muted">The card of this place lists the roles in this order, for everyone. It does not change who has which role.</p><div id="ro-list"></div><div class="actions"><button class="dark" id="ro-go">Save the order</button><button id="ro-x">Cancel</button></div>');
+  const draw = () => {
+    $('ro-list').innerHTML = list.map((r, i) => '<div class="ro-row" draggable="true" data-r="' + i + '"><span class="nm">' + esc(r) + '</span><button data-up="' + i + '" aria-label="Move ' + esc(r) + ' up"' + (i ? '' : ' disabled') + '>↑</button><button data-dn="' + i + '" aria-label="Move ' + esc(r) + ' down"' + (i < list.length - 1 ? '' : ' disabled') + '>↓</button></div>').join('');
+    const step = (i, d) => { const l = list.slice(), x = l.splice(i, 1)[0]; l.splice(i + d, 0, x); list = l; draw(); };
+    $('ro-list').querySelectorAll('[data-up]').forEach((b) => { b.onclick = () => step(+b.dataset.up, -1); }); $('ro-list').querySelectorAll('[data-dn]').forEach((b) => { b.onclick = () => step(+b.dataset.dn, 1); });
+    $('ro-list').querySelectorAll('.ro-row').forEach((x) => {
+      x.ondragstart = (e) => { drag = list[+x.dataset.r]; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-role', drag); };
+      x.ondragover = (e) => { if (drag) { e.preventDefault(); x.classList.add('over'); } }; x.ondragleave = () => x.classList.remove('over');
+      x.ondrop = (e) => { e.preventDefault(); if (drag && drag !== list[+x.dataset.r]) list = moveRole(list, drag, list[+x.dataset.r]); drag = ''; draw(); }; x.ondragend = () => { drag = ''; };
+    });
+  };
+  draw(); $('ro-x').onclick = closeSheet;
+  $('ro-go').onclick = async () => { $('ro-go').disabled = true; if (await saveOrder(code, list)) closeSheet(); else if ($('ro-go')) $('ro-go').disabled = false; };
+}
+/** On a laptop: drag a role's name onto another line of the card. */
+function wireOrder(code, box) {
+  const b = box.querySelector('[data-act="order"]'); if (b) b.onclick = () => orderSheet(code);
+  if (!b || (typeof phoneOn !== 'undefined' && phoneOn)) return;
+  const all = placeRoles(places()[code]), rows = [...box.querySelectorAll('table.lineup')][0]; if (!rows) return; let drag = '';
+  rows.querySelectorAll('tr').forEach((tr) => {
+    const td = tr.cells[0], r = td && td.textContent; if (!r || all.indexOf(r) === -1) return;
+    td.draggable = true; td.dataset.tip = 'Drag to change the order of the roles, for everyone.';
+    td.ondragstart = (e) => { drag = r; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-role', r); }; td.ondragend = () => { drag = ''; };
+    tr.ondragover = (e) => { if (drag && drag !== r) { e.preventDefault(); tr.classList.add('ro-over'); } }; tr.ondragleave = () => tr.classList.remove('ro-over');
+    tr.ondrop = (e) => { if (!drag || drag === r) return; e.preventDefault(); const l = moveRole(rolesOf(code), drag, r); drag = ''; saveOrder(code, l); };
+  });
+}
+
 // ---------------- Panels ----------------
 function renderCounts() {
   const L = live();
@@ -1180,7 +1306,8 @@ function slotPos(slot) {
   const W = document.querySelector('.mapwrap').clientWidth;
   return { x: Math.max(8, W - 370 - 60 - slot * CARD_STEP), y: 12 + slot * CARD_STEP };
 }
-function openCard(code) {
+function openCard(code, card) {
+  if (phoneOn && !card && places()[code] && phIds().length) { phPlace(code); return; }       // people are ticked: this place is for them
   if (edit || !places()[code]) return;
   const c = cards.find(x => x.code === code);
   if (c) { c.z = ++zTop; renderCards(); drawPins(); return; }   // already open: bring it forward
@@ -1189,7 +1316,7 @@ function openCard(code) {
     const oldest = cards.slice().sort((a, b) => a.t - b.t)[0];
     slot = oldest.slot; cards = cards.filter(x => x !== oldest);
   }
-  if (VIEW && innerWidth <= 860) cards = [];                      // a phone shows one card at a time
+  if (phoneOn || (VIEW && innerWidth <= 860)) cards = [];                      // a phone shows one card at a time
   const pos = slotPos(slot);
   cards.push({ code, slot, x: pos.x, y: pos.y, z: ++zTop, t: ++opened });
   renderCards(); drawPins();
@@ -1297,14 +1424,15 @@ function renderCard(code, box) {
     ${cbRow}
     ${isBase ? '' : `<div class="btns" style="margin:0 0 8px">${sb('Active', 'Active')}${p.type === 'Station' ? sb('Occupied', 'Occupied…') : ''}${sb('Inactive', 'Inactive')}<button data-act="cb">Chairs and beds…</button></div>`}
     ${isBase ? baseRolesHtml() : ''}
-    <table class="lineup">${lines.join('') || '<tr><td colspan="2" class="muted">' + (isBase && baseRoles().length ? 'Nobody deployable.' : 'Nobody here.') + '</td></tr>'}</table>
+    <table class="lineup">${inOrder(code, lines).join('') || '<tr><td colspan="2" class="muted">' + (isBase && baseRoles().length ? 'Nobody deployable.' : 'Nobody here.') + '</td></tr>'}</table>
     ${isBase ? '' : `<div class="btns">${st !== 'Inactive' ? '<button class="dark" data-act="dep">Deploy here…</button>' : ''}${here.length ? (st !== 'Occupied' ? '<button data-act="roles">Edit roles</button>' : '') + '<button data-act="mv">Move all…</button><button data-act="cball">Return all to Base</button>' : ''}</div>`}
     ${isBase ? '' : `${teamHtml}<div class="btns"><button data-act="team">+ New Standby Team</button></div>`}
-    <div class="btns"><button data-act="lbl">${labelShown(code) ? "Hide this place's name tag" : "Show this place's name tag"}</button></div>`;
+    <div class="btns"><button data-act="lbl">${labelShown(code) ? "Hide this place's name tag" : "Show this place's name tag"}</button>${mayOrder(code) ? '<button data-act="order">Order of the roles…</button>' : ''}</div>`;
   const act = (k) => box.querySelector('[data-act="' + k + '"]');
   act('x').onclick = () => closeCard(code);
   if (act('closeall')) act('closeall').onclick = closeAllCards;
   if (act('lbl')) act('lbl').onclick = () => toggleLabel(code);
+  wireOrder(code, box);
   if (locked) box.querySelectorAll('button').forEach(b => { if (['x', 'closeall', 'lbl'].indexOf(b.dataset.act) === -1 && !b.dataset.cb) b.disabled = true; });
   box.querySelectorAll('[data-cb]').forEach(x => x.onclick = () => cbStep(code, x.dataset.cb, +x.dataset.d));
   box.querySelectorAll('[data-id]').forEach(a => a.onclick = (e) => { e.preventDefault(); personCard(a.dataset.id); });
@@ -1363,7 +1491,7 @@ function renderTvCard(code, box) {
     ${!isBase && st === 'Occupied' && b.occupied ? '<div class="muted" style="margin-bottom:6px">' + esc(b.occupied) + '</div>' : ''}
     ${alerts}
     ${isBase ? tvBaseRoles(nameCell) : ''}
-    <table class="lineup">${lines.join('') || '<tr><td colspan="2" class="muted">Nobody here.</td></tr>'}</table>${teams}`;
+    <table class="lineup">${inOrder(code, lines).join('') || '<tr><td colspan="2" class="muted">Nobody here.</td></tr>'}</table>${teams}`;
   box.querySelector('[data-act="x"]').onclick = () => closeCard(code);
   const ca = box.querySelector('[data-act="closeall"]');
   if (ca) ca.onclick = closeAllCards;
@@ -1434,6 +1562,7 @@ function personCard(id) {
     $('pc-acts').innerHTML = '<button class="dark" id="pc-exc">' + (q.excused ? 'Back at Base, or more time…' : q.late ? 'They came back late…' : 'Timed out by mistake…') + '</button>' + (p.walkin ? ' <button id="pc-upd">Update details</button>' : '');
     $('pc-exc').onclick = () => (q.excused ? excusedSheet : finalSheet)(id); if ($('pc-upd')) $('pc-upd').onclick = () => updateForm(id);
   }
+  if (phoneOn && q && !q.excused && st !== 'Timed Out' && !mainHolds(id)) acts.push(['Choose a place on the map', () => phOnly(id)]);
   if (st === 'Timed Out' && hasBack()) acts.push(['Back on duty…', () => backSheet(id, id, '', false, () => personCard(id))]);
   if (st === BASE_STATE) acts.push(['Deploy…', () => sendPerson(id)]);
   const stays = mainHolds(id);
@@ -1530,6 +1659,7 @@ function saveDraft() { store.set('draft', { date: todayYmd(), pins: edit.pins, m
 function markDirty() { edit.dirty = true; saveDraft(); render(); }
 
 function enterEdit() {
+  if (phoneOn) { phoneNoEdit(); return; }
   if (noPass()) return;
   if (TV || edit || !data) return;
   const fromPins = (pins) => (pins || []).map(p => ({ code: String(p.code).toUpperCase(), x: +p.x, y: +p.y, level: p.level || 'Ground', chairs: p.chairs, beds: p.beds }))
@@ -2236,7 +2366,7 @@ let working = false;
 let freshNow = null;   // v0.4.1: the newest day picture an action's answer carried (saves a second request)
 function applyNow(now) {
   if (!now || !data) return;
-  data = Object.assign(data, now, { fetchedAt: Date.now() });
+  lately = []; data = Object.assign(data, now, { fetchedAt: Date.now() });
   settling = {};
   store.set('data', data); broadcast();
 }
@@ -2313,7 +2443,7 @@ function showProblems() {
 
 // ---------------- Time in / out (USB QR scanner, typed ID or name) ----------------
 let recent = {};   // holder -> time of this laptop's last entry (repeat guard)
-function tioMsg(text, warn) { const m = $('tio-msg'); m.className = warn ? 'warn' : 'ok'; m.innerHTML = text; }
+function tioMsg(text, warn) { const m = $('tio-msg'); m.className = warn ? 'warn' : 'ok'; m.innerHTML = phoneWords(text); }
 function tioInput() {
   const v = $('tio').value.trim();
   if (/^@/.test(v) || v.length < 2) { $('tio-res').innerHTML = ''; return; }
@@ -3273,6 +3403,7 @@ async function sendRecords(held) {
     drop('updates', u => 'Update for ' + person(u.id).name, 'changeId');
     drop('links', l => 'Link ' + l.card + ' to ' + person(l.holder).name, 'linkId');
     drop('views', () => 'View record', 'viewId');
+    { const no = {}; (Array.isArray(res.scans) ? res.scans : []).forEach((r, i) => { if (r && r.ok === false) no[take.scans[i].scanId] = true; }), take.scans.forEach(x => { const s = queue.scans.find(q => q.scanId === x.scanId); if (s && !no[x.scanId]) lately.push(Object.assign({}, s, { sent: Date.now() })); }); }
     drop('scans', () => 'Time in / out', 'scanId');
     if (take.walkins.length || take.updates.length || take.links.length) rosterChanged = true;
     saveQueue();
@@ -3356,7 +3487,8 @@ function renderHeader() {
   if (!TV && problems.length) note('problems-' + problems.length, problems.length + ' saved action(s) were refused by the tracker. Open them to see why and what to do.', 'problems');
   if (lastError && VIEW) b.push('<div>' + esc(lastError) + ' This is the last copy.</div>');
   if (lastError && !TV) b.push('<div>' + esc(lastError) + (lastError.indexOf('Sign in') !== -1 ? '<button id="bn-si">Sign in</button>' : '') + '</div>');
-  $('banners').innerHTML = b.join('');
+  if (phoneOn) $('net').textContent = navigator.onLine ? 'Online' : 'Offline';
+  $('banners').innerHTML = phoneWords(b.join(''));
   document.documentElement.style.setProperty('--bh', $('banners').offsetHeight + 'px');
   $('app').classList.toggle('with-banner', b.length > 0);
   if ($('bn-upd')) $('bn-upd').onclick = () => updateWorker.postMessage('skip');
@@ -4467,6 +4599,7 @@ function render() {
   renderCards();
   renderEditUi();
   drawPins();
+  phoneRender();
 }
 
 // ---------------- Google sign-in (same as the scanner) ----------------
@@ -4559,7 +4692,7 @@ async function watchNow() {
   try {
     const b = await bridge(); b.setRole('phone');
     if (!(await b.signedIn())) { data = null; session = null; store.del('data'); if (!document.querySelector('#gbtn button')) showGate('Sign in', 'Officers only. Sign in once with internet.'); return; }
-    const r = await b.handle('watch', {}); setDuty(b);
+    const r = await b.handle('watch', {}); setDuty(b); followRoles(b);
     data = Object.assign({}, r, { fetchedAt: Date.now(), officer: r.officer }); store.set('data', data);
     $('view-full').classList.toggle('hidden', !(r.map && r.map.may));
     if ($('app').classList.contains('hidden')) showApp(); else render();
@@ -4573,11 +4706,11 @@ if (VIEW) {
   const seat = () => (innerWidth <= 860 ? document.body : document.querySelector('.mapwrap')).appendChild($('cards')); seat(); addEventListener('resize', seat);      // on a phone a card also opens over the list
   document.querySelectorAll('.vtabs button').forEach(x => x.onclick = () => { document.body.dataset.v = x.dataset.v; document.querySelectorAll('.vtabs button').forEach(y => y.classList.toggle('on', y === x)); closeAllCards(); if (x.dataset.v === 'map') recenter(); });
 }
-/** Officers who may not change the map, and everyone on a phone, get the view. What waits to be sent stays on this device. */
+/** Officers who may not change the map get the view. The others get the full map, on a phone too (tools/phone.js). What waits to be sent stays on this device. */
 function goView() { store.del('data'); location.replace('./?view'); }
 async function refresh(manual, first) {
   if (VIEW) { watchNow(); return; }
-  if (TV || refreshing || switching) return;
+  if (TV || refreshing || switching || resting) return;
   if (isPass() && Date.now() >= who.ends) { passOver(); return; }
   if (!navigator.onLine) { if (manual) toast('No internet: showing the last copy.'); render(); return; }
   if (!tokenOk()) { if (data) { lastError = 'Sign in again to keep the dashboard up to date.'; } render(); return; }
@@ -4586,7 +4719,7 @@ async function refresh(manual, first) {
     freshNow = null;
     if (!mapAsked && !isPass() && !over) {                      // before anything is loaded: is this officer one who may change the map?
       const m = await (await bridge()).mapAccess(); mapAsked = true;
-      if (m.lock && (!m.may || (!FULL && Math.min(innerWidth, innerHeight) < 600))) { goView(); return; }
+      if (m.lock && !m.may) { goView(); return; }
     }
     let rosterChanged = false;
     if (manual || forceSend || Date.now() - lastSend >= BATCH_MS || queue.ops.length >= 30) {
@@ -4599,8 +4732,8 @@ async function refresh(manual, first) {
     // v0.4.1: when the last action's answer already carried the new picture, no second request is needed
     const res = !needBoot && freshNow ? freshNow : await call(needBoot ? 'bootstrap' : 'onDuty', {});
     lateOuts((data && data.date === res.date && data.people) || [], res.people || []);
-    data = Object.assign(data || {}, res, { fetchedAt: Date.now() }, needBoot ? { bootAt: Date.now(), officer: res.officer || (auth && auth.email) || '' } : {});
-    keepWho(res, needBoot);
+    lately = []; data = Object.assign(data || {}, res, { fetchedAt: Date.now() }, needBoot ? { bootAt: Date.now(), officer: res.officer || (auth && auth.email) || '' } : {});
+    keepWho(res, needBoot); followRoles(await bridge());
     if (res.map && !res.map.may) { goView(); return; }
     if (res.map && res.map.lock) nameStandIn();
     if (needBoot && !res.patients) delete data.patients;
@@ -4696,13 +4829,14 @@ function showGate(title, text, noButton) {
   if (window.SLSCIDash) window.SLSCIDash.show(false);
   if (window.SLSCILogi) window.SLSCILogi.show(false);
   $('app').classList.add('hidden'); $('gate').classList.remove('hidden');
-  $('gate-title').textContent = title; $('gate-text').textContent = text;
+  $('gate-title').textContent = title; $('gate-text').textContent = phoneWords(text);
   if (noButton) $('gbtn').innerHTML = '';
   else if (navigator.onLine) showSignInButton($('gbtn')); else $('gbtn').innerHTML = '<p class="err">No internet. Connect to sign in.</p>';
   renderHeader();
 }
 function showApp() { $('gate').classList.add('hidden'); $('app').classList.remove('hidden'); render(); }
 function guide() {
+  if (phoneOn) { phoneGuide(); return; }
   openSheet(`<h2>How the base dashboard works</h2>
     <p><b>Start here</b>: the box at the bottom left of the map lists what to do at the start of each duty day and ticks itself off.
     <b>Find a volunteer</b> (top, or press /) opens anyone's card by name, ID or mobile. <b>🔔</b> holds the notifications: each pops up once,
@@ -4821,7 +4955,7 @@ document.addEventListener('keydown', (e) => {
   $('tio').value = ''; $('tio').focus();
 });
 $('m-signout').onclick = () => ask('Sign out?', 'The last copy stays on this laptop until you sign in again.', 'Sign out', () => { auth = null; session = null; store.del('auth'); store.del('session'); bridge().then(b => b.signOut()).catch(() => {}); lastError = 'Signed out. Sign in to keep the dashboard up to date.'; render(); });
-$('m-erase').onclick = () => {
+if ($('m-erase')) $('m-erase').onclick = () => {       // parked: the button is not in the menu (tools/roles.js)
   const n = pendingCount();
   ask('Erase this laptop?', (n ? n + ' item(s) have not been sent to the tracker yet and will be lost. ' : '') + (repUnsent().length ? 'A report typed here is not saved online yet and will be lost. ' : '') + 'Erase this laptop\'s copy and sign out?', 'Erase', () => wipe('manual'));
 };
@@ -4857,6 +4991,167 @@ if ('serviceWorker' in navigator && (!TV || VIEW)) {
   }).catch(() => { /* works online without it */ });
   let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (updateWorker && !reloaded) { reloaded = true; location.reload(); } });
+}
+
+// ======================= The full dashboard on a phone or a tablet (tools/phone.js) =======================
+const phoneFits = () => !TV && !edit && (innerWidth <= 860 || (innerWidth < 1280 && matchMedia('(pointer:coarse) and (hover:none)').matches));
+let phTab = 'base', phPicks = {}, phDrawn = '';           // phPicks: { ID: where they were when they were ticked }
+/** The first view of the map: a little wider on a phone, so that no pin is cut at the side. */
+let coreWide = null;
+function phCore() { if (!svg) return; if (!coreWide) coreWide = core; core = phoneOn ? { x: coreWide.x - 22, y: coreWide.y, w: coreWide.w + 44, h: coreWide.h } : coreWide; }
+/** Turns the phone layout on or off (a tablet can be turned, a window made narrow). The laptop's page is not touched while it is off. */
+function phoneSet() {
+  const on = TV ? false : edit ? phoneOn : phoneFits(); if (on === phoneOn) return;
+  phoneOn = on; document.body.classList.toggle('phone', on);
+  if (on) { document.body.dataset.p = document.body.dataset.p || 'people'; document.body.appendChild($('cards')); document.querySelector('.col.right').prepend($('counts')); cards = cards.slice(-1); }
+  else { delete document.body.dataset.p; $('closeall').before($('cards')); $('chips').previousElementSibling.before($('counts')); phPicks = {}; $('phpick').innerHTML = ''; }
+  const v = document.querySelector('meta[name=viewport]'); v.content = v.content.replace(', viewport-fit=cover', '') + (on ? ', viewport-fit=cover' : '');
+  phCore(); if (svg) recenter();
+  $('tio').placeholder = on ? 'Name or ID: time in or out' : 'Scan a card, or type an ID or name'; phoneTab(document.body.dataset.p); phDrawn = ''; render();
+}
+function phoneTab(p) {
+  if (!phoneOn) return;
+  document.body.dataset.p = p; document.querySelectorAll('#phnav button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
+  closeAllCards(); closeBell(); if (vols.open) showVols(false); showRep(false); if ($('md-x')) $('md-x').click();
+  if (p === 'map') recenter(); phoneBar();
+}
+const phWhere = (q) => [q.state, q.place, q.role, q.team].join('|');
+const phIds = () => Object.keys(phPicks);
+/** Someone who moved, timed out or was sent is no longer ticked. */
+function phPrune() { const L = {}; live().forEach((q) => { L[q.id] = q; }); phIds().forEach((id) => { if (!L[id] || L[id].excused || phWhere(L[id]) !== phPicks[id]) delete phPicks[id]; }); }
+function phPick(id) { const q = live().find((x) => x.id === id); if (!q || q.excused) return; if (phPicks[id]) delete phPicks[id]; else phPicks[id] = phWhere(q); phoneRender(); }
+/** From a person's card: choose the place on the map. */
+function phOnly(id) { phPicks = {}; phPick(id); closeSheet(); phoneTab('map'); }
+const phMany = (ids) => (ids.length === 1 ? person(ids[0]).name : ids.length + ' people');
+function phoneBar() {
+  const ids = phIds(), p = document.body.dataset.p, h = !phoneOn || !ids.length ? '' : '<b>' + (p === 'people' ? esc(phMany(ids)) + (ids.length === 1 ? ' is ticked' : ' are ticked') : 'Tap a place for ' + esc(phMany(ids))) + '</b>' + (p === 'people' ? '<button class="go" data-b="go">Choose a place</button>' : '') + '<button data-b="no">Clear</button>';
+  if ($('phpick').dataset.h === h) return; $('phpick').dataset.h = h; $('phpick').innerHTML = h;
+}
+const phNamed = (q) => { const p = person(q.id); return esc(p.name || q.name) + (isDoctor(p) ? ' <span class="tag doc">Doctor</span>' : '') + (p.minor === 'Yes' ? '<span class="tag minor">Minor</span>' : '') + (isWalkin(p) ? '<span class="tag walkin">Walk-in</span>' : '') + (notCleared(p) ? '<span class="tag warn">Not cleared</span>' : '') + (q.pending ? '<span class="pend">waiting</span>' : ''); };
+function phoneRender() {
+  if (!phoneOn || !data) return;
+  phPrune(); phoneBar();
+  const L = live().filter((q) => passes(q.id)), pl = places(), by = (a, b) => (person(a.id).name || '').localeCompare(person(b.id).name || ''), teams = {}; teamsNow().forEach((t) => { teams[t.id] = t; });
+  const sets = { base: L.filter((q) => q.state === BASE_STATE), out: L.filter((q) => q.state === 'Deployed' && !q.excused), standby: L.filter((q) => q.state === 'On Standby'), exc: L.filter((q) => q.excused) };
+  const row = (q, small) => '<div class="phr' + (phPicks[q.id] ? ' on' : '') + '">' + (q.excused ? '' : '<button class="pk" data-pk="' + esc(q.id) + '" aria-pressed="' + !!phPicks[q.id] + '" aria-label="Tick ' + esc(person(q.id).name) + '"><i>✓</i></button>') + '<button class="who" data-who="' + esc(q.id) + '">' + phNamed(q) + '<small>' + esc(small) + '</small></button></div>';
+  const group = (title, list, small) => (list.length ? '<div class="phg">' + esc(title) + ' (' + list.length + ')</div>' + list.map((q) => row(q, small(q))).join('') : '');
+  const none = (t) => '<p class="muted">' + t + (ui.filter !== 'all' ? ' in this filter' : '') + '.</p>'; let h = '';
+  if (phTab === 'base') h = sets.base.sort(by).map((q) => row(q, person(q.id).category || 'No category')).join('') || none('Nobody is At Base and free');
+  else if (phTab === 'out') {
+    h = group('Base roles', sets.out.filter(heldBy).sort(by), (q) => q.role);
+    Object.keys(pl).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).forEach((k) => { if (pl[k].type !== 'Base') h += group(pl[k].label + ' · ' + pl[k].name, sets.out.filter((q) => q.place === k).sort((a, b) => roleOrder(a.role) - roleOrder(b.role) || by(a, b)), (q) => q.role || 'Member'); });
+    h = h || none('Nobody is deployed');
+  } else if (phTab === 'standby') { Object.keys(teams).forEach((t) => { h += group(teams[t].label, sets.standby.filter((q) => q.team === t).sort(by), (q) => q.role || 'Member'); }); h = h || none('Nobody is on standby'); }
+  else h = sets.exc.sort((a, b) => new Date(a.excused.until) - new Date(b.excused.until)).map((q) => row(q, 'Must be back by ' + hhmm(q.excused.until))).join('') || none('Nobody is Excused');
+  const tabs = [['base', 'At Base'], ['out', 'Deployed'], ['standby', 'Standby'], ['exc', 'Excused']].map(([k, l]) => '<button role="tab" data-t="' + k + '" aria-selected="' + (phTab === k) + '"' + (phTab === k ? ' class="on"' : '') + '><b>' + sets[k].length + '</b>' + l + '</button>').join('');
+  h = '<div id="ph-tabs" role="tablist">' + tabs + '</div>' + h;
+  if (h !== phDrawn) { phDrawn = h; $('ph-people').innerHTML = h; }                    // only when something changed, so that a tap is never lost
+  document.querySelectorAll('#places tr[data-code]').forEach((r) => { const p = pl[r.dataset.code], n = live().filter((q) => q.state === 'Deployed' && q.place === p.code).length; if (p.type !== 'Base' && statusOf(p.code) === 'Active' && p.min && n < p.min) r.cells[0].insertAdjacentHTML('beforeend', '<br><span class="tag warn" style="margin:0">Below the minimum: ' + n + ' of ' + p.min + '</span>'); });
+}
+/** A place was tapped while people are ticked. */
+function phPlace(code) {
+  phPrune(); const all = phIds(), pl = places()[code]; if (!all.length) { openCard(code, true); return; }
+  if (pl.type === 'Base') { phBase(all, code); return; }
+  const now = {}; live().forEach((q) => { now[q.id] = q; });
+  const ids = all.filter((id) => !(now[id].state === 'Deployed' && now[id].place === code)), label = (r) => (ids.every((id) => now[id].state === BASE_STATE) ? 'Deploy ' : 'Send ') + phMany(ids) + ' to ' + pl.name;
+  if (!ids.length) { toast(phMany(all) + (all.length === 1 ? ' is' : ' are') + ' already at ' + pl.name + '.'); return; }
+  if (ids.some(mainHolds)) { toast(MAIN_STAYS()); return; }
+  const c = deployCheck(ids, ids.map(() => 'Member'), code), here = live().filter((q) => q.state === 'Deployed' && q.place === code).length;
+  if (c.error) { openSheet('<h2>Not possible now</h2><div class="alert">' + esc(c.error) + '</div><div class="actions"><button class="dark" id="ps-card">Open the card of ' + esc(pl.label) + '</button><button id="ps-x">Close</button></div>'); $('ps-card').onclick = () => { closeSheet(); openCard(code, true); }; $('ps-x').onclick = closeSheet; return; }
+  const free = ids.every((id) => now[id].state === BASE_STATE);
+  openSheet('<h2>' + esc(label()) + '</h2><p class="muted">' + esc(statusOf(code)) + '. ' + here + ' there now' + (pl.min ? ', at least ' + pl.min + ' needed' : '') + '. Choose the role of each person.</p><div id="ps-list">' + ids.map((id) => '<div class="phs"><span>' + esc(person(id).name) + '<small>' + esc(person(id).category || 'No category') + (now[id].state === BASE_STATE ? '' : ' · now ' + esc(heldBy(now[id]) ? now[id].role : (places()[now[id].place] || {}).name || now[id].state)) + '</small></span>' + roleSelect(code, 'Member') + '</div>').join('') + '</div><div class="actions"><button class="dark" id="ps-go">' + (free ? 'Deploy' : 'Send') + '</button>' + (free ? '<button id="ps-team">Standby Team</button>' : '') + '<button id="ps-card">Open the card</button><button id="ps-x">Cancel</button></div>');
+  const roles = () => [...$('ps-list').querySelectorAll('select')].map((s) => s.value);
+  $('ps-x').onclick = closeSheet; $('ps-card').onclick = () => { closeSheet(); openCard(code, true); };
+  $('ps-go').onclick = () => { const r = roles(), next = (i) => (i < ids.length ? guardRole(ids[i], 'Move', () => next(i + 1)) : tryDeploy(ids, r, code, label())); next(0); };
+  if ($('ps-team')) $('ps-team').onclick = () => phTeam(ids, roles(), code);
+}
+/** Ticked people wait at Base as a Standby Team for a place: a new one, or one that is there. */
+function phTeam(ids, roles, code) {
+  const c = deployCheck(ids, roles, code), teams = teamsNow().filter((t) => t.place === code), pl = places()[code]; if (c.error) { refusedSheet('Standby Team for ' + pl.name, c.error); return; }
+  if (!teams.length) { setAsTeam({ to: code, ids, roles: c.roles }, 'Standby Team for ' + pl.name); return; }
+  openSheet('<h2>Which Standby Team?</h2><div class="lvl">' + teams.map((t) => '<button data-t="' + esc(t.id) + '"><b>' + esc(t.label) + '</b><br>' + esc(teamInfo(t).text) + '</button>').join('') + '<button id="pt-new">A new Standby Team for ' + esc(pl.name) + '</button></div><div class="actions"><button id="pt-x">Cancel</button></div>');
+  $('pt-x').onclick = closeSheet; $('pt-new').onclick = () => setAsTeam({ to: code, ids, roles: c.roles }, 'Standby Team for ' + pl.name);
+  $('sheet').querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { const t = b.dataset.t; closeSheet(); ids.forEach((id) => pushOp('standby', { id, team: t, role: 'Member' }, person(id).name + ' to the Standby Team')); ids.forEach((id, i) => { if (roles[i] !== 'Member' && roles[i] !== 'Support') setTeamRole(t, id, roles[i]); }); toast(phMany(ids) + ' added to the Standby Team.'); }; });
+}
+/** Base was tapped: call back, or a Base role. */
+function phBase(ids, code) {
+  const now = {}; live().forEach((q) => { now[q.id] = q; });
+  const away = ids.filter((id) => now[id].state !== BASE_STATE), roleOk = baseRoles().length && ids.every((id) => (now[id].state === BASE_STATE || heldBy(now[id])) && !mainHolds(id));
+  openSheet('<h2>Base: ' + esc(phMany(ids)) + '</h2><div class="lvl">' + (away.length ? '<button class="dark" id="pb-back"><b>Call back to Base</b><br>' + esc(phMany(away)) + ' can be deployed again.</button>' : '') + (roleOk ? '<button id="pb-role"><b>Give a Base role…</b><br>One person can hold only one Base role.</button>' : '') + '<button id="pb-card">Open the card of Base</button></div><div class="actions"><button id="pb-x">Cancel</button></div>');
+  $('pb-x').onclick = closeSheet; $('pb-card').onclick = () => { closeSheet(); openCard(code, true); };
+  if ($('pb-role')) $('pb-role').onclick = () => phRole(ids);
+  if ($('pb-back')) $('pb-back').onclick = () => {
+    if (away.some(mainHolds)) { closeSheet(); toast(MAIN_STAYS()); return; }
+    if (away.length === 1) { if (heldBy(now[away[0]])) { closeSheet(); takeOff(away[0]); } else queueOp('callBack', { id: away[0] }, 'Call back ' + person(away[0]).name); return; }
+    ask('Call back ' + away.length + ' people?', away.filter((id) => heldBy(now[id])).map((id) => roleWarning(now[id])).concat('They go back to At Base (deployable).').join(' '), 'Call them back', () => { away.forEach((id) => pushOp('callBack', { id }, 'Call back ' + person(id).name)); toast(away.length + ' people called back.'); });
+  };
+}
+function phRole(ids) {
+  if (ids.length === 1) { chooseRole(ids[0]); return; }
+  const list = baseRoles().filter((r) => r.kind !== 'One Person'); if (!list.length) { toast('Every Base role is for one person. Tick one person only.'); return; }
+  openSheet('<h2>Base role for ' + ids.length + ' people</h2><p class="muted">Roles for one person, and Team Leaders, are given one by one.</p><label>Role</label><select id="pr-r"><option value="">Choose a role</option>' + list.map((r) => '<option value="' + esc(r.code) + '">' + esc(baseText(r, false)) + '</option>').join('') + '</select><div class="actions"><button class="dark" id="pr-go">Save</button><button id="pr-x">Cancel</button></div>');
+  $('pr-x').onclick = closeSheet; $('pr-go').onclick = () => { const r = list.find((x) => x.code === $('pr-r').value); if (!r) { toast('Choose a role first.'); return; } closeSheet(); giveRole(r, ids, false); };
+}
+/** A finger is wider than a pin: the nearest pin within 30 px counts. */
+function phNear(x, y) {
+  let best = null, d = 30; pinLayer.querySelectorAll('[data-code]').forEach((g) => { const r = g.getBoundingClientRect(), k = Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y); if (k < d) { d = k; best = g; } }); return best;
+}
+/** The same tap must not also press what opens under the finger: a phone sends its click after the card or the question is already there. */
+function phOneTap(x, y) { const t = Date.now(), off = () => removeEventListener('click', eat, true), eat = (e) => { if (Math.abs(e.clientX - x) > 4 || Math.abs(e.clientY - y) > 4 || Date.now() - t > 3000) { off(); return; } off(); if (!$('map').contains(e.target)) { e.stopPropagation(); e.preventDefault(); } }; addEventListener('click', eat, true); }
+/** The laptop's texts say "this laptop"; on a phone they say "this device". */
+const phoneWords = (t) => (phoneOn ? String(t).replace(/back at this laptop/g, 'back at Base').replace(/\bthis laptop\b/g, 'this device').replace(/\bThis laptop\b/g, 'This device') : t);
+function phoneNoEdit() { openSheet('<h2>Edit Mode is on the laptop</h2><p>Moving pins, drawing on the map and changing the places need a large screen. Open this dashboard on a laptop.</p><p>Everything else works here.</p><div class="actions"><button class="dark" id="ne-x">OK</button></div>'); $('ne-x').onclick = closeSheet; }
+function phoneGuide() {
+  const li = (t) => '<li style="margin:7px 0">' + t + '</li>';
+  openSheet('<h2>The dashboard on a phone</h2><p>It does the same as the laptop at Base.</p><ul style="padding-left:20px;margin:0">' + [
+    '<b>Time in or out:</b> People, type a name, tap it.', '<b>Send people:</b> tick the circles beside the names, press Choose a place, tap the place.', '<b>Call back, or give a Base role:</b> tick the people, then tap Base.',
+    '<b>One person:</b> tap the name. Their card has everything: move, excuse, time out.', '<b>One place:</b> tap it on the Map or in Places. Set it Active first.', '<b>No signal:</b> go on working. Everything is saved here, and sent when there is signal.',
+    '<b>Someone else has the map open?</b> Their name is under the search. Agree who controls it.', '<b>Only on the laptop:</b> Edit Mode (moving pins) and the TV view.'].map(li).join('') + '</ul><div class="actions"><button class="dark" id="gd-ok">Got it</button></div>');
+  $('gd-ok').onclick = closeSheet; store.set('guideDay', ymd(Date.now()));
+}
+// ---- Who else has the map open
+let alsoHere = [], openRead = 0;
+function openLines() {
+  const h = alsoHere.length ? '<b>Also open:</b>' + alsoHere.map((x) => '<div>' + esc(x.name) + ', ' + esc(x.device) + '</div>').join('') : '';
+  ['ph-open', 'm-open'].forEach((id) => { if ($(id).innerHTML !== h) $(id).innerHTML = h; });
+}
+/** One small record in 5 minutes at most, only while the page is on the screen, and one reading of the others with it. */
+async function openBeat() {
+  if (TV || document.hidden || !navigator.onLine || !data || !tokenOk() || switching || resting || $('app').classList.contains('hidden')) return;
+  const now = Date.now(), due = now - store.get('openAt', 0) >= 300000; if (!due && now - openRead < 300000) return;
+  openRead = now; if (due) store.set('openAt', now);
+  try { alsoHere = await (await bridge()).alsoOpen(dev.code, devName(), due); openLines(); } catch (e) { /* only a help: tried again in 5 minutes */ }
+}
+if (!TV) { setInterval(openBeat, 15000); setTimeout(openBeat, 5000); }
+// ---- Nobody looks: nothing is read
+let restTimer = 0, REST_MS = 60000;
+function goRest() {
+  if (!document.hidden || resting || !phoneOn) return;
+  if (refreshing || (pendingCount() && navigator.onLine)) { restTimer = setTimeout(goRest, 5000); return; }            // first send what waits
+  resting = true; bridge().then((b) => { if (resting) return b.rest(true); }).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => {
+  if (TV) return; clearTimeout(restTimer);
+  if (document.hidden) { if (phoneOn) restTimer = setTimeout(goRest, REST_MS); return; }
+  if (resting) bridge().then((b) => b.rest(false)).catch(() => {}).then(() => { resting = false; refresh(false); }); else if (phoneOn) refresh(false);
+  openBeat();
+});
+if (!TV) {
+  document.querySelectorAll('#phnav button').forEach((b) => { b.onclick = () => phoneTab(b.dataset.p); });
+  $('phpick').onclick = (e) => { const b = e.target.closest('[data-b]'); if (!b) return; if (b.dataset.b === 'go') phoneTab('map'); else { phPicks = {}; phoneRender(); } };
+  $('ph-people').onclick = (e) => { const t = e.target.closest('[data-t]'), k = e.target.closest('[data-pk]'), w = e.target.closest('[data-who]'); if (t) { phTab = t.dataset.t; phoneRender(); } else if (k) phPick(k.dataset.pk); else if (w) personCard(w.dataset.who); };
+  // the search: as the laptop's scan box, with a button to open the card
+  $('tio').addEventListener('input', () => { if (!phoneOn) return; const now = {}; peopleNow().forEach((q) => { now[q.id] = q; });
+    $('tio-res').querySelectorAll('[data-id]').forEach((r) => { const q = now[r.dataset.id]; r.querySelector('small').textContent = !q ? 'Not timed in' : q.excused ? 'Excused' : q.state === BASE_STATE ? 'At Base' : q.state === 'Deployed' ? (places()[q.place] || {}).name || 'Deployed' : q.state; const b = document.createElement('button'); b.textContent = 'Card'; b.onclick = (e) => { e.stopPropagation(); $('tio').value = ''; $('tio-res').innerHTML = ''; $('tio').blur(); personCard(r.dataset.id); }; r.append(b); r.addEventListener('click', () => { $('tio').blur(); document.querySelector('.col.left').scrollTop = 0; }); }); });
+  const go = (id, fn) => { $(id).onclick = () => { $('menu').classList.add('hidden'); fn(); }; };
+  go('m-ph-vols', () => showVols(true)); go('m-ph-field', () => { if ($('btn-field')) $('btn-field').click(); }); go('m-ph-scan', () => { location.href = '../scanner/'; }); go('m-ph-edit', phoneNoEdit);
+  $('btn-menu').addEventListener('click', () => $('m-ph-field').classList.toggle('hidden', !$('btn-field')));
+  $('z-leg').addEventListener('click', (e) => { if (!phoneOn) return; e.stopImmediatePropagation(); document.body.classList.toggle('ph-leg'); $('z-leg').classList.toggle('on', document.body.classList.contains('ph-leg')); }, true);
+  // the keyboard: pop-ups use only the part of the screen that is left
+  const vv = window.visualViewport, room = () => { if (!phoneOn || !vv) return; const s = document.documentElement.style; s.setProperty('--vvh', Math.round(vv.height) + 'px'); s.setProperty('--vvt', Math.round(vv.offsetTop) + 'px'); document.body.classList.toggle('kb', innerHeight - vv.height > 120); };
+  if (vv) { vv.addEventListener('resize', room); vv.addEventListener('scroll', room); }
+  $('sheet').addEventListener('focusin', (e) => { if (phoneOn && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !/checkbox|radio/.test(e.target.type)) setTimeout(() => { if (document.activeElement === e.target) e.target.scrollIntoView({ block: 'center' }); }, 350); });
+  addEventListener('resize', () => { phoneSet(); room(); }); phoneSet(); room();
 }
 
 // ---------------- Start ----------------

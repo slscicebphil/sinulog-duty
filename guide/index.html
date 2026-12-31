@@ -52,7 +52,7 @@
 <script>
 const SCAN = new URL('../scanner/', location.href).href, DASH = new URL('../dashboard/', location.href).href, HOME = new URL('../', location.href).href, TEAM = new URL('/team/', location.href).href;
 const link = (u, t) => '<a href="' + u + '" target="_blank" rel="noopener">' + t + '</a>', list = (...x) => '<ul>' + x.map((y) => '<li>' + y + '</li>').join('') + '</ul>';
-const APPS = [['Team page', 'Start here: one sign-in, and a button for every app', TEAM], ['Phone scanner', 'For officers who scan ID cards', SCAN], ['Map dashboard', 'For the Base laptop', DASH], ['Admin page', 'People, officers, hours and backups', HOME]];
+const APPS = [['Team page', 'Start here: one sign-in, and a button for every app', TEAM], ['Phone scanner', 'For officers who scan ID cards', SCAN], ['Map dashboard', 'For the Base laptop, a phone or a tablet', DASH], ['Admin page', 'People, officers, hours and backups', HOME]];
 const GUIDE = [
   ['Install on an iPhone', [
     ['Open the team page in Safari', 'Open ' + link(TEAM, 'the team page') + ' in Safari, not in Messenger’s own browser.'],
@@ -90,8 +90,16 @@ const GUIDE = [
     ['Excused', 'Someone who must leave for a while first talks to the Incident Commander. Open their card and press <b>Excuse for a while…</b>. They can be away for up to 1 hour 30 minutes, not past 10 PM, and can’t be deployed. The laptop warns 15 minutes before.'],
     ['Back from Excused', 'Open their card, press <b>Back at Base, or more time…</b>, then <b>Back at Base now</b>. Only this laptop can. If they don’t come back, their hours end when they were excused. The time away is not counted.'],
     ['Timed out by mistake', 'Open their card and press <b>Timed out by mistake…</b>. No time is lost.'],
+    ['Order of the roles', 'On the card of a place, press <b>Order of the roles…</b> and drag the roles. Everyone sees the same order.'],
     ['Radio calls', 'Press <b>Field</b> for roll calls, requests and announcements. Stations report by radio, and you type it in.'],
     ['The TV', 'Press <b>Open TV view</b> and drag that window to the TV. It never shows health details.']]],
+  ['The dashboard on a phone or tablet', [
+    ['Open it', 'Tap <b>Map dashboard</b>. It is the same dashboard as on the laptop, with three buttons at the bottom: <b>People</b>, <b>Map</b> and <b>Places</b>.'],
+    ['Time in or out', 'Under <b>People</b>, type a name or ID. To scan cards, use the phone scanner.'],
+    ['Send people', 'Under <b>People</b>, tick everyone you want to send. Then open <b>Map</b> and tap the place, or tap it under <b>Places</b>. Choose the roles and press <b>Deploy</b>. To call people back, tap Base.'],
+    ['See one person', 'Tap the name. From there you can move, call back, excuse or time out.'],
+    ['Work together', 'It says who else has the duty map open. Agree by radio who sends people, so that two of you don’t send the same person.'],
+    ['Only on the laptop', 'The pins and places are moved on the laptop only.']]],
   ['Who can change the duty map', [
     ['Two ways', 'Normally every officer can change it. An Admin can limit it: ' + link(HOME, 'Admin page') + ', <b>Duty map: who can change it</b>, <b>Turn ON</b>.'],
     ['When it is limited', 'Only the ticked officers, the main Incident Commander, and a stand-in while they hold the role can change the map. The one-day pass works as before.'],
@@ -104,13 +112,18 @@ const GUIDE = [
     ['Two questions', 'The laptop first says until when they stand in: press <b>Continue</b>. Then it asks if they know and agreed: press <b>Yes, they are the stand-in</b>. With <b>No, go back</b>, nothing changes.'],
     ['When the main one is back', 'The role goes back to the main Incident Commander by itself when they time in, or when they are back from Excused.'],
     ['What the role opens', 'No settings. Volunteers ask the Incident Commander for permission to be excused.']]],
-  ['Scribe (only when patient records are on)', [
-    ['Before you start', 'An Admin turns on <b>Patient records</b> on the Admin page, presses <b>Load who can be a Scribe</b>, then saves the people. Real patients stay blocked until an Admin allows them.'],
-    ['Choose a Scribe', 'On the Base laptop, send the volunteer to a station with the role <b>Scribe</b>. Two at most for each station. They need an email of their own, the one on their registration.'],
-    ['The Scribe signs in', 'On the Base laptop: <b>Menu</b> > <b>Scribe QR code</b>. The Scribe scans it with their phone and signs in with that email. They see today’s papers of their own station only.'],
-    ['Copy the paper', 'Copy each paper line, then press Save. Change the time to the time on the paper. If the age is not known, choose an age group.'],
-    ['No signal', 'If it says NOT copied, it was not saved. Keep the paper, and press <b>Save</b> again when the signal is back.'],
-    ['Before the papers go to the clinic', 'On the Base laptop: <b>Menu</b> > <b>Patients and papers</b>. The papers screen must say <b>All papers are copied</b>.']]],
+  ['Patients: the Scribe (only when patient records are on)', [
+    ['Before you start', 'An Admin turns on <b>Patient records</b> on the Admin page, presses <b>Load who can be a Scribe</b>, then saves the people. Real patients stay blocked until two people allow them.'],
+    ['Choose a Scribe', 'On the dashboard, send the volunteer to a station with the role <b>Scribe</b>. Two at most for each station. They need an email of their own, the one on their registration.'],
+    ['The Scribe signs in', 'On the dashboard: <b>Menu</b> > <b>Scribe QR code</b>. The Scribe scans it with their phone and signs in with that email. They see today’s patients of their own station only.'],
+    ['Someone is here now', 'Tap <b>New patient, here now</b>. The time is set already. Where it says <b>needed</b>, type the answer or tap <b>N/A</b>. Save, and the patient is under <b>Here now</b>.'],
+    ['Someone can’t say who they are', 'Tap <b>Can’t give details</b>. A number is saved at once. Care comes first: add clothing, where they were found and who brought them later.'],
+    ['More vital signs', 'Tap the patient, then <b>Add vital signs</b>. A new line comes by itself when the last one is used. All times are in 24 hours: 2:45 PM is 14:45.'],
+    ['The patient goes', 'Tap <b>Patient left</b> and say where they went. If nothing was noted for 30 minutes, the page asks <b>Still here?</b>'],
+    ['Copy a paper', 'Tap <b>Copy a paper</b> and type what is on it, with the times on the paper. Write the number on the paper: no number means not copied yet.'],
+    ['Someone died', 'Choose <b>Taken to hospital or clinic</b> or <b>Just left</b>, and tell Base. Base writes it under Incidents in the daily report.'],
+    ['No signal', 'If it says NOT saved, keep the page open or write it on paper, and press Save again when the signal is back.'],
+    ['Before the papers go to the clinic', 'On the dashboard: <b>Menu</b> > <b>Patients and papers</b>. The papers screen must say <b>All papers are copied</b>.']]],
   ['Logistics: the first time (only when it is on)', [
     ['Open it', 'An Admin turns it on: ' + link(HOME, 'Admin page') + ', <b>Logistics</b>. On the Base laptop: <b>Menu</b> > <b>Logistics</b>. On a phone: <b>Logistics</b> on the ' + link(TEAM, 'team page') + '. Officers only.'],
     ['Name the containers', 'Under <b>Set up</b>, press <b>New container</b> for each box or drawer of the stockpile. Write the same name on the box.'],
@@ -133,10 +146,27 @@ const GUIDE = [
     ['They sign in', 'Press <b>Sign in as…</b>. What is waiting is sent first, then the last person’s copy is erased from the laptop.'],
     ['When an officer arrives', 'After an officer times in, the laptop asks <b>Take over?</b> They sign in with their own account, or press <b>Not now</b>.'],
     ['It ends by itself', 'At 11:59 PM, or when the person times out. If records are still waiting, an officer signs in and they are sent.']]],
-  ['Daily report', [
-    ['After everyone has timed out', 'On the dashboard: <b>Menu</b> > <b>Daily report…</b>. Volunteers, hours, places and roles are filled in already.'],
-    ['Type the rest', 'Patients and incidents as totals, supplies, expenses and remarks. Never type a patient’s name. An empty box prints “Not recorded”.'],
-    ['Save it', 'Press <b>Print or save as PDF</b>. It is one A4 page. What you type stays on this laptop only.']]],
+  ['Reports', [
+    ['Daily report', 'On the dashboard: <b>Menu</b> > <b>Daily report…</b>. Volunteers, hours, places, patients and supplies are filled in already. Look at it after everyone has timed out.'],
+    ['Type the rest', 'Add each incident, with its time and place. Then expenses and remarks. Never type a patient’s name. An empty box prints “Not recorded”. No incidents prints “None reported”.'],
+    ['Save it', 'Press <b>Save</b>. It also saves by itself a minute after you stop typing, and when you print. Every officer can open it. If two people typed, the page shows both.'],
+    ['Print it', 'Press <b>Print or save as PDF</b>.'],
+    ['The whole Tour of Duty', '<b>Menu</b> > <b>Tour of Duty report…</b> adds up all days. You can also open it before the last day: it then says “so far”.']]],
+  ['Admin: get ready for duty', [
+    ['The six steps', 'Open the ' + link(HOME, 'Admin page') + ', then <b>Get ready for duty</b>. It says what is done and what is next. You can do the steps on different days.'],
+    ['1. The practice scans', 'The page checks them, you save a backup, then you clear them.'],
+    ['2. Finalize the IDs', 'Drop in the final list of names. The page shows who is new, who left, and who has an ID but is not on the list. Two people confirm. After this, everyone keeps their number.'],
+    ['3. The labels', 'Print the PDF of QR labels, stick them on the cards, and scan one of them.'],
+    ['4 and 5. Dates, officers, Incident Commander', 'Read them and press the button when they are right.'],
+    ['6. The final check', 'On the day before the first duty day, practice stops at 6 PM. It opens again at midnight, and from then on every scan of a duty day is real.']]],
+  ['Admin: what needs two people', [
+    ['Which buttons', list('Finalize the IDs', 'Add or remove an Admin', 'Restore a backup', 'Allow real patients', 'Delete patient records')],
+    ['How', 'Press the button. The second person signs in on the same device with their own Google Account, only to confirm. You stay signed in.'],
+    ['Who', 'The second person is another Admin, or the main Incident Commander. Both names are kept.']]],
+  ['Admin: questions from volunteers', [
+    ['Where', 'Volunteers can ask on the <a href="/guides/questions/" target="_blank" rel="noopener">questions page</a>. No account is needed. The Sinulog page shows Admins how many are new.'],
+    ['Answer', 'Open <a href="/guides/questions/manage/" target="_blank" rel="noopener">Answer questions</a>. Write the answer and save it under <b>To check</b>, or make it official. Only official answers are shown to everyone.'],
+    ['Private details', 'Take out names and private details before you make it official.']]],
   ['Admin: before a duty day', [
     ['Load the newest people', 'Open the ' + link(HOME, 'Admin page') + ', then <b>People</b>, and press <b>Load people from the tracker</b>. Read the preview before you save.'],
     ['Correct a detail', 'Under <b>Corrections</b>, find the person and type the right value. It stays, also after the next load.'],

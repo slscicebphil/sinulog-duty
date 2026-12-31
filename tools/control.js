@@ -63,7 +63,7 @@ if (VIEW) {
   const seat = () => (innerWidth <= 860 ? document.body : document.querySelector('.mapwrap')).appendChild($('cards')); seat(); addEventListener('resize', seat);      // on a phone a card also opens over the list
   document.querySelectorAll('.vtabs button').forEach(x => x.onclick = () => { document.body.dataset.v = x.dataset.v; document.querySelectorAll('.vtabs button').forEach(y => y.classList.toggle('on', y === x)); closeAllCards(); if (x.dataset.v === 'map') recenter(); });
 }
-/** Officers who may not change the map, and everyone on a phone, get the view. What waits to be sent stays on this device. */
+/** Officers who may not change the map get the view. The others get the full map, on a phone too (tools/phone.js). What waits to be sent stays on this device. */
 function goView() { store.del('data'); location.replace('./?view'); }
 async function refresh(manual, first) {
   if (VIEW) { watchNow(); return; }
@@ -71,7 +71,7 @@ async function refresh(manual, first) {
   t = swap(t, '    freshNow = null;\n    let rosterChanged = false;', `    freshNow = null;
     if (!mapAsked && !isPass() && !over) {                      // before anything is loaded: is this officer one who may change the map?
       const m = await (await bridge()).mapAccess(); mapAsked = true;
-      if (m.lock && (!m.may || (!FULL && Math.min(innerWidth, innerHeight) < 600))) { goView(); return; }
+      if (m.lock && !m.may) { goView(); return; }
     }
     let rosterChanged = false;`);
   t = swap(t, "    keepWho(res, needBoot);\n", "    keepWho(res, needBoot);\n    if (res.map && !res.map.may) { goView(); return; }\n    if (res.map && res.map.lock) nameStandIn();\n");

@@ -113,3 +113,8 @@ The switch is `logistics` in `settings/main`: `{ on }`. Missing = OFF. While OFF
 - `text` keeps what people typed (`v`, `inc`, `exp`) apart from the app's numbers (`num`), so a refresh never touches typing.
 - Typing is kept on the laptop at once (`duty.dash.report.<day>`), and saved online with Save, when the report is closed or printed, or after a minute without typing. No signal: sent later.
 - The Tour of Duty report reads each saved daily report (one read each). An earlier day with no saved report is worked out from the events only when an officer presses the button, which says how many reads it costs.
+## The full dashboard on a phone, and the order of the roles (31 December 2026)
+- **`tools/phone.js`**: the same `dashboard/index.html` with another layout (`body.phone`): a screen up to 860 px, or a touch screen narrower than 1280 px. Officers who may not change the map keep the view. For Firebase it is a laptop: it hears every event and writes the Scribes' permission. Hidden for a minute with nothing waiting: it reads nothing until it is looked at again.
+- **`field/open-<device code>`** = `{ kind: 'open', name, device, by, seen }`: who has the dashboard open. One record per device, written again at most once in 5 minutes while it is on the screen. It has no `day`, so the modules and Clear practice records never touch it.
+- **`shared/roles`** = `{ <place code>: [role names], by, at }` (`tools/roles.js`): the order of the roles on a place's card, for everyone. Written by officers who may change the map.
+- Check: `python3 checks/phone.py`.

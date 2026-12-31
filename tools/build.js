@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), acorn = require('acorn');
 const from = process.argv[2], root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(from, f), 'utf8');
 const out = (f, t) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); t = t.replace(/\bFritz\b/g, 'the maintainer'); fs.writeFileSync(path.join(root, f), /^lib\/fb/.test(f) ? t : words(t)); };   // these files are public: no names
 const { words } = require('./words.js');                              // "maintainer" is "Admin" for everyone who reads it
-const PAGE = '0.13.0';                                                // raise with every change to scanner, dashboard or lib
+const PAGE = '0.14.0';                                                // raise with every change to scanner, dashboard or lib
 
 // ---------- 1. The rules: only the functions that are really used, without comments ----------
 const PRESET = JSON.parse(fs.readFileSync(__dirname + '/preset.json', 'utf8')), PRESET_DAY = '2026-12-26';   // the locked layout, and the day it starts from here
@@ -320,6 +320,13 @@ d = home.dashboard(d, swap);
 d = control.dashboard(d, swap);
 d = require('./flags.js').dashboard(d, swap);
 d = require('./reports.js').dashboard(d, swap);                        // the daily report and the Tour of Duty report
+d = require('./phone.js').dashboard(require('./roles.js').dashboard(d, swap), swap);                 // the full dashboard on a phone; the order of the roles on a place's card
+// 0.14: a scan that was just sent stays on the screen until the next picture has it. Before, that person looked not timed in for a second or two.
+d = swap(d, 'function peopleNow() {\n', 'let lately = [];                                  // scans sent, not yet in the picture\nfunction peopleNow() {\n');
+d = swap(d, '  queue.scans.map(x => [x.time, 0, x]).concat(', '  lately = lately.filter(x => Date.now() - x.sent < 20000 && !queue.scans.some(s => s.scanId === x.scanId));\n  lately.concat(queue.scans).map(x => [x.time, 0, x]).concat(');
+d = swap(d, "    drop('scans', () => 'Time in / out', 'scanId');", "    { const no = {}; (Array.isArray(res.scans) ? res.scans : []).forEach((r, i) => { if (r && r.ok === false) no[take.scans[i].scanId] = true; }), take.scans.forEach(x => { const s = queue.scans.find(q => q.scanId === x.scanId); if (s && !no[x.scanId]) lately.push(Object.assign({}, s, { sent: Date.now() })); }); }\n    drop('scans', () => 'Time in / out', 'scanId');");
+d = swap(d, "  data = Object.assign(data, now, { fetchedAt: Date.now() });", "  lately = []; data = Object.assign(data, now, { fetchedAt: Date.now() });");
+d = swap(d, "    data = Object.assign(data || {}, res, { fetchedAt: Date.now() }", "    lately = []; data = Object.assign(data || {}, res, { fetchedAt: Date.now() }");
 d = modules(d, 'dashboard');
 out('dashboard/index.html', d);
 out('dashboard/manifest.webmanifest', manifest(read('web-pages/dashboard/manifest.webmanifest'), 'Sinulog Duty Dashboard').split('../icon-').join('../scanner/icon-'));
