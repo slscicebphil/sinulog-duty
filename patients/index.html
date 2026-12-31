@@ -13,7 +13,7 @@
 </script>
 <link rel="icon" href="../scanner/icon-192.png">
 <!--
-  Patient records, a module of Sinulog Duty v0.11.1. Made by tools/build.js from patient app 0.6. Change tools/patients.js, not this file.
+  Patient records, a module of Sinulog Duty v0.12.0. Made by tools/build.js from tools/patients-page.html: change that file.
   Nothing about a patient is kept on the device: it is on the screen only while the page is open.
 -->
 <style>
@@ -98,6 +98,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 inherit;font-famil
 .ck{display:flex;gap:10px;align-items:flex-start;font-weight:400;padding:7px 0;margin:0}.ck input{width:22px;height:22px;flex:none;margin:0}.bars{display:flex;align-items:flex-end;gap:2px;height:84px;margin-top:8px}.bars i{flex:1;background:var(--plot);border-radius:3px 3px 0 0;min-height:0}.bart{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
 .draftbar{position:sticky;top:40px;z-index:5;background:var(--ambBg);color:var(--amb);border-radius:12px;padding:10px 14px;margin-bottom:12px}.num3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}
 body.scribe nav,body.scribe #right{display:none}body.scribe .wrap{max-width:640px;grid-template-columns:minmax(0,1fr)}body.scribe #left{display:block!important}body.scribe #who{opacity:1;cursor:default;background:none}#print{display:none}@media print{body.printing>*:not(#print){display:none!important}body.printing{background:#fff;overflow:visible!important}body.printing #print{display:block}}
+ .need{display:inline-block;font-size:12px;font-weight:700;background:var(--soft);color:var(--act);border-radius:5px;padding:1px 7px;margin-left:4px}.nab{min-height:44px;margin-top:6px;padding:6px 18px}.pt{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;background:var(--card)}.pt .row{margin-top:10px}.pt.late{border:2px solid var(--amb)}
 </style>
 </head>
 <body translate="no" spellcheck="false">
@@ -288,6 +289,15 @@ function ourForms(s) {
   s.endings.unshift(o_('Not on the paper', { kind: 'other' })); s.endings.push(o_('Transport refused', { kind: 'other' }), o_('Treated at scene, not transported', { kind: 'other' }), o_('Stood down or cancelled', { kind: 'other' }));
   return s;
 }
+/** What 0.12 added (31 Dec 2026), also put into a setup that was saved before. "Died" is off: a death is written under Incidents in the daily report. Old records still show it. */
+const LEFT = 'Left the station', NOTIME = 'Left, time not noted', NA = 'N/A';
+function withNew(s) {
+  const add = (l, x, after) => { if (l.some(y => y.id === x.id)) return; const i = l.findIndex(y => y.id === after); if (i < 0) l.push(x); else l.splice(i + 1, 0, x); }, q = (id, label, after, x) => add(s.fields, Object.assign({ id, label, type: 'text', sec: 'details', paper: false }, x), after);
+  q('birthday', 'Birthday', 'age', { hint: 'optional', type: 'text', isNew: true, carry: true }); q('unable', 'Can’t give details', 'remarks', { type: 'choice', options: os_('Yes', 'No') }); q('clothing', 'Clothing', 'unable', { hint: 'colors, anything that helps to recognize them' }); q('found', 'Where they were found', 'clothing'); q('brought', 'Who brought them', 'found', { hint: 'name or team, and a number if known' });
+  ['name', 'complaint', 'sex', 'age'].forEach(i => { const f = s.fields.find(x => x.id === i); if (f) f.req = true; });
+  add(s.endings, o_(NOTIME, { kind: 'left' }), 'Not on the paper'); add(s.endings, o_(LEFT, { kind: 'event' }), 'Not on the paper'); const d = s.endings.find(e => e.id === 'Died'); if (d) d.off = true;
+  if (!Number.isInteger(s.still)) s.still = 30; return s;
+}
 /** What an empty device starts with. A tester can choose another ready-made setup (saved setting "first"). */
 const firstSetup = () => { const k = Storage_.get('first', 'ours'); return (Object.hasOwn(PRESETS, k) ? PRESETS[k] : PRESETS.ours)[2](starter()); };
 /**
@@ -328,7 +338,7 @@ const fieldsOf = (sec) => (sec === 'check' ? ['checkAt'] : []).concat(SET.fields
 function setupFrom(entries) {
   const l = entries.filter(e => e.kind === 'setup' && e.data && e.data.setup && !checkSetup(e.data.setup).length).sort((a, b) => a.entered - b.entered || (a.id < b.id ? -1 : 1));
   const top = l[l.length - 1];
-  useSetup(top ? top.data.setup : firstSetup(), top ? top.id : '', l.length + 1, [starter(), firstSetup()].concat(l.slice(0, -1).map(e => e.data.setup)).reverse());
+  useSetup(withNew(clone(top ? top.data.setup : firstSetup())), top ? top.id : '', l.length + 1, [starter(), firstSetup()].concat(l.slice(0, -1).map(e => e.data.setup)).reverse());
   return l;
 }
 
@@ -468,7 +478,7 @@ const ph = (t) => new Date(t + PH);
 const two = (n) => String(n).padStart(2, '0');
 const ymd = (t) => ph(t).toISOString().slice(0, 10);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const clock = (t) => { const d = ph(t), h = d.getUTCHours(); return (h % 12 || 12) + ':' + two(d.getUTCMinutes()) + (h < 12 ? ' AM' : ' PM'); };
+const clock = (t) => { const d = ph(t); return two(d.getUTCHours()) + ':' + two(d.getUTCMinutes()); };       // 24 hours everywhere (31 Dec 2026)
 const dayText = (s) => { const d = new Date(s + 'T00:00:00Z'); return WD[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MON[d.getUTCMonth()]; };
 const when = (t, now) => (ymd(t) === ymd(now || Date.now()) ? '' : ph(t).getUTCDate() + ' ' + MON[ph(t).getUTCMonth()] + ', ') + clock(t);
 const full = (t) => ph(t).getUTCDate() + ' ' + MON[ph(t).getUTCMonth()] + ' ' + ph(t).getUTCFullYear() + ', ' + clock(t);
@@ -581,6 +591,8 @@ function record_(pid, pids, byPid, merges, find) {
   // While two answers are waiting, the safer one counts: still open, the earliest arrival, the shortest recheck
   p.open = p.get('end').some(v => v == null);
   p.end = p.open ? null : p.val('end');
+  p.arrived = Math.min(...p.get('arrived')); if (SET.copy && p.open && ymd(p.arrived) < ymd(Date.now())) { p.open = false; p.noted = false; p.end = { outcome: NOTIME, at: p.arrived }; }       // the day is over
+  p.noTime = !p.open && p.end && p.end.outcome === NOTIME; p.heard = Math.max(...es.map(e => e.entered));
   p.arrived = Math.min(...p.get('arrived'));
   p.stations = p.get('station');
   p.interval = p.get('recheck').length ? Math.min(...p.get('recheck').map(r => r.min)) : SET.recheckStart;
@@ -700,7 +712,8 @@ function alike(a, b) {
   if (a.station.some(s => b.station.includes(s))) { n += 1; why.push('same station'); }
   return proof && n >= 6 && (who || recent) ? { n, why } : null;
 }
-const facts = (p) => ({ name: p.get('name'), phone: p.get('phone'), age: p.get('age'), sex: p.get('sex'), complaint: p.get('complaint'), arrived: p.arrived, station: p.stations, open: p.open, ended: p.end && p.end.at });
+const real_ = (l) => l.filter(x => !/^(n\/?a|unknown|no name|not known)$/i.test(String(x).trim())), nobody = (p) => hasAns(p, 'unable', 'Yes') && !real_(p.get('name')).length;
+const facts = (p) => ({ name: real_(p.get('name')), phone: p.get('phone'), age: p.get('age'), sex: p.get('sex'), complaint: real_(p.get('complaint')), arrived: p.arrived, station: p.stations, open: p.open, ended: p.end && p.end.at });
 
 /**
  * Double entry or a patient coming back? The app only points out what the times say; a person decides.
@@ -722,7 +735,7 @@ const clueFor = (x, y) => x.arrived >= y.arrived ? clue(x, y) : clue(y, x);
  */
 let pairWas = { sig: {}, hits: [] };
 function pairs_(st) {
-  const f = st.all.map(p => ({ p, f: facts(p) })), sig = {}, hits = []; f.forEach(x => { sig[x.p.pid] = JSON.stringify(x.f); });
+  const f = st.all.filter(p => !nobody(p)).map(p => ({ p, f: facts(p) })), sig = {}, hits = []; f.forEach(x => { sig[x.p.pid] = JSON.stringify(x.f); });
   const fresh = f.filter(x => sig[x.p.pid] !== pairWas.sig[x.p.pid]), isFresh = new Set(fresh.map(x => x.p.pid)), order = new Map(fresh.map((x, i) => [x, i]));
   pairWas.hits.forEach(h => { if (sig[h.a] && sig[h.b] && !isFresh.has(h.a) && !isFresh.has(h.b)) hits.push(h); });
   fresh.forEach((x, i) => f.forEach(y => { if (x === y || (order.get(y) < i)) return; const r = alike(x.f, y.f); if (r) hits.push({ a: x.p.pid, b: y.p.pid, why: r.why, n: r.n }); }));
@@ -732,30 +745,31 @@ function pairs_(st) {
 
 // ---------- Copying a paper form (setup with copy: true) ----------
 /** The vitals on the short paper form, in its order. */
-const PAPER_V = ['bp', 'temp', 'rr', 'hr', 'spo2'], PAPER_LINES = 3;
+const PAPER_V = ['bp', 'temp', 'rr', 'hr', 'spo2'], PAPER_LINES = 3;                  // how many lines a form starts with; more appear by themselves
+const linesIn = (v) => Object.keys(v).reduce((n, k) => { const m = /^c(\d+)-/.exec(k); return m ? Math.max(n, +m[1]) : n; }, 0);
 /**
  * A time as people write it (2:45, 245, 2:45 pm, 14:45) on a day. '' = empty, null = can't be read. Without AM or PM it is read as PM, because
  * duty starts in the afternoon; the box then shows what was read. after = arrival: a time long before it belongs to the next day.
  */
 function readClock(t, day, after) {
-  t = String(t || '').trim(); if (!t) return ''; const m = /^(\d{1,2})[:.]?(\d{2})?\s*([ap])?\.?\s*(?:m\.?)?$/i.exec(t); if (!m) return null;
+  t = String(t || '').trim(); if (!t) return ''; const day24 = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(t); if (day24) { const x = Date.parse(day + 'T' + t + ':00+08:00'); return after && x < after - 6 * HOUR ? x + 24 * HOUR : x; } const m = /^(\d{1,2})[:.]?(\d{2})?\s*([ap])?\.?\s*(?:m\.?)?$/i.exec(t); if (!m) return null;
   let h = +m[1]; const min = +(m[2] || 0), half = (m[3] || '').toLowerCase(); if (h > 23 || min > 59 || (half && (h < 1 || h > 12))) return null;
   if (half) h = h % 12 + (half === 'p' ? 12 : 0); else if (h >= 1 && h < 12 && !/^0/.test(t)) h += 12;
   const x = Date.parse(day + 'T00:00:00+08:00') + h * HOUR + min * MIN; return after && x < after - 6 * HOUR ? x + 24 * HOUR : x;
 }
 /** Reads the copied paper. Returns { err } or { arrived, gaps, vitals, care, end, ask }. ask = things to look at again; saving is still possible. */
 function copyRead(v, now) {
-  const day = v.cday, ask = [], gaps = [], sets = [], n = (x) => (x === '' || x == null ? NaN : +String(x).replace(',', '.')), a = readClock(v.carr, day); if (!/^\d{4}-\d\d-\d\d$/.test(day || '')) return { err: 'Choose the duty day.' }; if (a === null) return { err: 'Arrival time: type it like 2:45 PM.' };
-  for (let i = 1; i <= PAPER_LINES; i++) {
+  const day = v.cday, ask = [], gaps = [], sets = [], n = (x) => (x === '' || x == null ? NaN : +String(x).replace(',', '.')), a = readClock(v.carr, day); if (!/^\d{4}-\d\d-\d\d$/.test(day || '')) return { err: 'Choose the duty day.' }; if (a === null) return { err: 'Arrival time: choose the hour and the minutes.' };
+  for (let i = 1; i <= linesIn(v); i++) {
     const d = {}, w = 'Vitals, line ' + i + ': '; for (const k of PAPER_V) { const x = (v['c' + i + '-' + k] || '').trim(), V = vital(k); if (!x || V[3].off) continue; if (k === 'bp') { const b = /^(\d{2,3})\s*[\/\\-]\s*(\d{2,3})$/.exec(x); if (!b) return { err: w + V[1] + ' must look like 120/80.' }; d.bp = b[1] + '/' + b[2]; } else { if (!isFinite(n(x)) || n(x) < 0) return { err: w + V[1] + ' must be a number.' }; d[k] = n(x); } }
-    const t = readClock(v['c' + i + '-t'], day, a || 0); if (t === null) return { err: w + (SCRIBE ? 'choose the hour, the minutes, and AM or PM.' : 'type the time like 2:45 PM.') }; if (!Object.keys(d).length) { if (t !== '' && v['c' + i + '-t'] !== v['c' + i + '-n']) return { err: w + 'there is a time but no numbers.' }; continue; }
+    const t = readClock(v['c' + i + '-t'], day, a || 0); if (t === null) return { err: w + 'choose the hour and the minutes.' }; if (!Object.keys(d).length) { if (t !== '' && v['c' + i + '-t'] !== v['c' + i + '-n']) return { err: w + 'there is a time but no numbers.' }; continue; }
     oddities(d).forEach(o => ask.push(w + o)); if (t === '') ask.push(w + 'no time. It gets the time of the line before it, or the arrival time'); sets.push({ at: t, d });
   }
   const known = sets.map(s => s.at).filter(x => x !== ''), noon = Date.parse(day + 'T12:00:00+08:00'); let arrived = a;
   if (a === '') { gaps.push('Arrival time'); if (known.length) arrived = Math.min(...known); else { gaps.push('Any time'); arrived = Math.min(noon, now); ask.push('No time at all. It is saved for this day, and left out of the numbers by hour'); } }
   else if (known.some(x => x < a)) ask.push('Vitals were taken before the arrival time');
-  let last = arrived; sets.forEach(s => { if (s.at === '') s.at = last; last = s.at; }); if (arrived > now + MIN || sets.some(s => s.at > now + MIN)) return { err: 'A time is in the future. Check the day, and AM or PM.' };
-  const E = ending(v.cend), e = readClock(v.cendt, day, arrived); if (!v.cend) return { err: 'Choose how care ended.' }; if (e === null) return { err: 'Time care ended: type it like 2:45 PM.' }; if (E.kind === 'hospital' && !v.chosp) return { err: 'Type the destination. If the paper does not say, type “Not on the paper”.' };
+  let last = arrived; sets.forEach(s => { if (s.at === '') s.at = last; last = s.at; }); if (arrived > now + MIN || sets.some(s => s.at > now + MIN)) return { err: 'A time is in the future. Check the day and the hour.' };
+  const E = ending(v.cend), e = readClock(v.cendt, day, arrived); if (!v.cend) return { err: 'Choose how care ended.' }; if (e === null) return { err: 'Time care ended: choose the hour and the minutes.' }; if (E.kind === 'hospital' && !v.chosp) return { err: 'Type the destination. If the paper does not say, type “Not on the paper”.' };
   if (e === '') gaps.push('End time'); const top = Math.max(arrived, ...sets.map(s => s.at)), at = e === '' ? top : e; if (at < arrived) return { err: 'Care can’t end before the arrival time.' }; if (at > now + MIN) return { err: 'The time care ended is in the future.' }; if (at < top) ask.push('There are vitals after the time care ended');
   if (!sets.length) ask.push('No vitals'); const end = { outcome: v.cend, at }; if (E.kind === 'hospital') end.hospital = v.chosp;
   return { arrived, gaps, vitals: sets, care: v.cint ? { what: v.cint, given: 'Written on the paper' } : null, end, ask };
@@ -847,7 +861,7 @@ function patientReport(st, entries, day, o) {
   const count = S.fields.filter(f => f.count && on(f) && f.id !== 'group' && f.options).map(f => ({ id: f.id, label: f.label, multi: f.type === 'multi', rows: table(f.options, [].concat(...v.map(p => { const x = p.get(f.id); return x.length ? String(x[0]).split('\n') : ['']; }))).map(r => (r.id ? r : Object.assign(r, { label: 'Not recorded' }))) }));
   const ages = table(S.ages, v.map(p => { const r = ageRange(p.val('age')); const a = r && S.ages.find(x => on(x) && r[0] >= x.from && r[0] < x.to); return a ? a.id : ''; }));
   const hours = Array.from({ length: 24 }, (_, h) => v.filter(p => !gap(p, 'Any time') && ph(p.arrived).getUTCHours() === h).length), top = Math.max(...hours);
-  const wait = v.filter(p => p.sets.length && !gap(p, 'Arrival time')).map(p => Math.max(0, (p.sets[0].at - p.arrived) / MIN)), stay = v.filter(p => !p.open && !gap(p, 'Arrival time') && !gap(p, 'End time')).map(p => Math.max(0, (p.end.at - p.arrived) / MIN));
+  const wait = v.filter(p => p.sets.length && !gap(p, 'Arrival time')).map(p => Math.max(0, (p.sets[0].at - p.arrived) / MIN)), stay = v.filter(p => !p.open && !p.noTime && p.end.outcome !== 'Not on the paper' && !gap(p, 'Arrival time') && !gap(p, 'End time')).map(p => Math.max(0, (p.end.at - p.arrived) / MIN));
   const people = new Set(v.map(p => p.visits)).size, open = v.filter(p => p.open).length, review = v.filter(p => p.sets.some(s => Object.keys(s.flags).length)).length;
   const earlier = st.all.filter(p => p.arrived < first && (p.open || p.end.at >= first)).length, all = v.length + pn;
   // ---- what still needs a person
@@ -863,6 +877,7 @@ function patientReport(st, entries, day, o) {
   if (sorted) check(false, many(sorted, 'complaint was', 'complaints were') + ' sorted by the words, because nobody chose a group');
   const none = groups.find(g => !g.id); if (none) check(false, many(none.all, 'visit has', 'visits have') + ' no complaint group');
   const nov = v.filter(p => !p.sets.length).length; if (nov) check(false, many(nov, 'visit has', 'visits have') + ' no vitals');
+  const nt = v.filter(p => p.noTime).length; if (nt) check(false, 'For ' + many(nt, 'patient', 'patients') + ' nobody noted when they left. They count as patients, but not in the average stay');
   const nend = v.filter(p => !p.open && p.end.outcome === 'Not on the paper').length; if (nend) check(false, 'For ' + many(nend, 'visit', 'visits') + ' the paper does not say how care ended');
   const crowd = Number(o.crowd) > 0 ? Math.round(Number(o.crowd)) : null, rate = (n) => crowd ? Math.round(n / crowd * 100000) / 100 : null;
   return { schema: 'slsci.patients.report/1', test: !REAL_PATIENTS, made: now, setup: { no: SETNO, name: S.name }, org: S.org, event: S.event, days: days.map(d => ({ day: d, name: dutyName(d) })),
@@ -870,7 +885,7 @@ function patientReport(st, entries, day, o) {
     times: { wait: wait.length ? Math.round(median(wait)) : null, waitN: wait.length, stay: stay.length ? Math.round(median(stay)) : null, stayN: stay.length }, crowd, per1000: { visits: rate(all), hospital: rate(kinds.hospital.all) },
     show: clone(S.report), checks, final: !checks.some(c => c.stop) };
 }
-const hourText = (h) => (h % 12 || 12) + (h < 12 ? ' AM' : ' PM');
+const hourText = (h) => two(h) + ':00';
 /** What changed since a report was made. Empty = the report still matches the records. */
 function reportChanges(a, b) {
   const L = [], c = (t, x, y) => { if (x !== y) L.push(t + ': ' + x + ' → ' + y); }, H = ['Taken to hospital', 'Still in care'], flat = (r) => { const m = new Map(); reportParts(Object.assign({}, r, { show: Object.assign({}, r.show, { hideUnder: 0 }) })).forEach(([t, rows]) => { const k = t.replace(/ \(app records only\)/, ''); rows.forEach(([l, n]) => { if (k !== 'How care ended' || !H.includes(l)) m.set(k + ', ' + l, n); }); }); return m; };
@@ -1064,13 +1079,19 @@ const live = (opts, val) => (opts || []).filter(o => on(o) || String(val || '').
 const segO = (id, opts, val, multi) => { const l = live(opts, val), v = String(val == null ? '' : val).split('\n'); return '<div class="seg" role="' + (multi ? 'group' : 'radiogroup') + '" aria-labelledby="l-' + id + '">' + l.map(o => '<label><input type="' + (multi ? 'checkbox' : 'radio') + '" name="' + id + '" value="' + esc(o.id) + '"' + (o.color ? ' class="c-' + o.color + '"' : '') + (v.includes(o.id) ? ' checked' : '') + '><span>' + esc(o.label) + '</span></label>').join('') + '</div>'; };
 /** One question of the setup, as a form field. */
 function question(f, val) {
-  const h = f.hint ? esc(f.hint) : '', t = esc(f.label), id = f.id, m = f.req ? ' <span class="hint">(required)</span>' : ''; let s;
+  const h = f.hint ? esc(f.hint) : '', t = esc(f.label), id = f.id, m = f.req ? ' <span class="need">needed</span>' : ''; let s; if (id === 'birthday') return '<div data-q="birthday">' + bday(val) + '</div>';
   if (f.type === 'age') s = ageFields(val);
   else if (f.type === 'choice' && live(f.options, val).length > 8) s = sel(id, t + m + (h ? ' <span class="hint">' + h + '</span>' : ''), [['', 'Choose…']].concat(live(f.options, val).map(o => [o.id, o.label])), val || '');
   else if (f.options) s = lab(id, t + m, h) + segO(id, f.options, val, f.type === 'multi');
   else s = inp(id, t + m, val, { hint: h + (f.unit ? (h ? ', ' : '') + esc(f.unit) : ''), chips: f.chips, area: f.type === 'long' || f.type === 'lines', num: f.type === 'number', tel: f.id === 'phone' });
+  if (f.req && id !== 'sex') s += '<button type="button" class="ghost nab" data-act="na" data-f="' + esc(id) + '">N/A</button>';
   return '<div data-q="' + esc(id) + '"' + (f.show ? ' data-if="' + esc(f.show.f) + '" data-is="' + esc(f.show.is) + '"' : '') + '>' + s + '</div>';
 }
+/** Birthday: three lists, so that the words are English on every phone. Optional. */
+function bday(val) { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(val || ''), y = +ymd(Date.now()).slice(0, 4), s = (k, l, o, v) => '<select data-bd="' + k + '" aria-label="' + l + ' of birth" style="flex:1 1 0;min-width:0;width:auto"><option value="">' + l + '</option>' + o.map(x => '<option value="' + x[0] + '"' + (x[0] === v ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select>';
+  return '<div class="lab">Birthday <span class="hint">optional</span></div><div class="row" data-bday style="flex-wrap:nowrap">' + s('d', 'Day', Array.from({ length: 31 }, (_, i) => [two(i + 1), i + 1]), m && m[3]) + s('m', 'Month', MON.map((x, i) => [two(i + 1), x]), m && m[2]) + s('y', 'Year', Array.from({ length: 111 }, (_, i) => [String(y - i), y - i]), m && m[1]) + '<input type="hidden" name="birthday" value="' + esc(val || '') + '"></div>'; }
+function bdRead(b) { const g = (k) => b.querySelector('[data-bd=' + k + ']').value, d = g('d'), m = g('m'), y = g('y'), x = d && m && y ? y + '-' + m + '-' + d : ''; b.querySelector('input').value = !d && !m && !y ? '' : x && new Date(Date.UTC(+y, +m - 1, +d)).toISOString().slice(0, 10) === x && x <= ymd(Date.now()) ? x : 'bad'; }
+function bdShow() { $('modal').querySelectorAll('[data-bday]').forEach(b => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(b.querySelector('input').value); if (m) ['y', 'm', 'd'].forEach((k, i) => { b.querySelector('[data-bd=' + k + ']').value = m[i + 1]; }); }); }
 /** Shows or hides the questions that depend on another answer: the one in this form, or the one already saved. */
 function showIfs(p) { const v = values(); $('modal').querySelectorAll('[data-if]').forEach(e => { const f = e.dataset.if, x = f in v ? v[f] : p ? p.get(f).join('\n') : ''; e.classList.toggle('hidden', !String(x).split('\n').includes(e.dataset.is)); }); }
 const hiddenQ = (id) => { const e = $('modal').querySelector('[data-if][data-q="' + CSS.escape(id) + '"]'); return !!e && e.classList.contains('hidden'); };
@@ -1080,6 +1101,8 @@ const givers = (g) => (g && !VOLUNTEERS.some(x => x[0] === g) ? [[g, volName(g)]
 const stationField = (t, val) => SET.copy && !me.any ? '<div class="all"><input type="hidden" name="station" value="' + esc(me.station) + '"><div class="fixst">' + esc(stationName(me.station)) + '</div></div>' : sel('station', t, stationOpts(), val);
 const stationOpts = () => STATIONS.map(s => [s[0], s[0] + ' · ' + s[1]]);
 
+/** 00, 01, 02 ... for a list. on = the chosen one, or null for none. */
+const opts24 = (n, on) => Array.from({ length: n }, (_, i) => '<option' + (i === on ? ' selected' : '') + '>' + two(i) + '</option>').join('');
 /** Time field: says "Now" and is stamped at the moment of saving, unless someone changes it. Always in English, Manila time. */
 function timeField(id, t, val) { return '<div class="tm" data-tm="' + id + '">' + timeInner(id, t, val || '') + '</div>'; }
 function timeInner(id, t, val) {
@@ -1087,16 +1110,15 @@ function timeInner(id, t, val) {
   if (!val) return h + '<div class="row"><div style="align-self:center" class="nowt">Now, ' + clock(Date.now()) + '</div><button type="button" class="ghost" style="flex:0 1 auto" data-act="tmChange">Change time</button></div>';
   const d = ph(+val), hr = d.getUTCHours(), days = []; for (let i = 0; i < 15; i++) days.push(ymd(Date.now() - i * 24 * HOUR)); const cur = ymd(+val); if (!days.includes(cur)) days.push(cur);
   return h + '<div class="row"><select aria-label="Day" data-tp="d" style="flex:2 1 130px;width:auto">' + days.map((x, i) => '<option value="' + x + '"' + (x === cur ? ' selected' : '') + '>' + (i === 0 ? 'Today' : i === 1 ? 'Yesterday' : dayText(x)) + '</option>').join('') + '</select>' +
-    '<input aria-label="Hour" data-tp="h" inputmode="numeric" maxlength="2" style="flex:1 1 56px;width:56px;text-align:center" value="' + (hr % 12 || 12) + '"><input aria-label="Minute" data-tp="m" inputmode="numeric" maxlength="2" style="flex:1 1 56px;width:56px;text-align:center" value="' + two(d.getUTCMinutes()) + '">' +
-    '<select aria-label="AM or PM" data-tp="p" style="flex:1 1 74px;width:auto"><option' + (hr < 12 ? ' selected' : '') + '>AM</option><option' + (hr >= 12 ? ' selected' : '') + '>PM</option></select></div>' +
+    '<select aria-label="Hour" data-tp="h" style="flex:1 1 74px;width:auto">' + opts24(24, hr) + '</select><select aria-label="Minute" data-tp="m" style="flex:1 1 74px;width:auto">' + opts24(60, d.getUTCMinutes()) + '</select></div>' +
     '<div class="chips">' + [5, 10, 30].map(n => '<button type="button" class="ghost" data-act="tmAgo" data-n="' + n + '">' + n + ' min ago</button>').join('') + '<button type="button" class="ghost" data-act="tmNow">Use now</button></div>';
 }
-function tmRead(box) { const g = (k) => box.querySelector('[data-tp=' + k + ']').value, h = +g('h'), m = +g('m'), hid = box.querySelector('input[type=hidden]'); hid.value = Number.isInteger(h) && h >= 1 && h <= 12 && Number.isInteger(m) && m >= 0 && m < 60 && g('h') && g('m') ? String(Date.parse(g('d') + 'T00:00:00Z') - PH + ((h % 12) + (g('p') === 'PM' ? 12 : 0)) * HOUR + m * MIN) : 'bad'; }
+function tmRead(box) { const g = (k) => box.querySelector('[data-tp=' + k + ']').value; box.querySelector('input[type=hidden]').value = String(Date.parse(g('d') + 'T' + g('h') + ':' + g('m') + ':00+08:00')); }
 
 /** Everything typed in the open form. */
 function values() { const o = {}; $('modal').querySelectorAll('[name]').forEach(e => { if (e.type === 'radio' || e.type === 'checkbox') { if (e.checked) o[e.name] = o[e.name] ? o[e.name] + '\n' + e.value : e.value; else if (!(e.name in o)) o[e.name] = ''; } else o[e.name] = e.value.trim(); }); return o; }
 /** Checks the times of a form. Returns false after showing a message. */
-function timesOk(v) { for (const h of $('modal').querySelectorAll('input[type=hidden][data-label]')) { const x = v[h.name]; if (x === 'bad') { say_(esc(h.dataset.label) + ': type an hour from 1 to 12 and minutes from 0 to 59.'); return false; } if (x && +x > Date.now() + MIN) { say_(esc(h.dataset.label) + ' is in the future. Check the day and AM or PM.'); return false; } } return true; }
+function timesOk(v) { for (const h of $('modal').querySelectorAll('input[type=hidden][data-label]')) { const x = v[h.name]; if (x === 'bad') { say_(esc(h.dataset.label) + ': choose the hour and the minutes.'); return false; } if (x && +x > Date.now() + MIN) { say_(esc(h.dataset.label) + ' is in the future. Check the day and the hour.'); return false; } } return true; }
 const T = (x) => x ? +x : Date.now();
 
 /**
@@ -1111,7 +1133,7 @@ function openSheet(o) {
   if (back) o.dirty = true;
   if (back) Object.keys(d.v).forEach(n => { const els = $('modal').querySelectorAll('[name="' + CSS.escape(n) + '"]'); els.forEach(e => { if (e.type === 'radio' || e.type === 'checkbox') e.checked = String(d.v[n]).split('\n').includes(e.value); else if (e.type === 'hidden' && e.closest('[data-tm]')) { if (d.v[n]) e.closest('[data-tm]').innerHTML = timeInner(n, e.dataset.label, d.v[n] === 'bad' ? String(Date.now()) : d.v[n]); } else e.value = d.v[n]; }); });
   if (o.after) o.after();
-  ageShow();
+  ageShow(); bdShow();
   $('st').focus();
 }
 function closeSheet(keep) { if (!sheet) return; if (!keep && sheet.key) Storage_.set('draft', null); const l = sheet.last; sheet = null; $('modal').classList.add('hidden'); $('modal').innerHTML = ''; document.body.style.overflow = ''; if (l && l.isConnected) l.focus(); }
@@ -1157,11 +1179,12 @@ function shown() {
 }
 function drawList() {
   const now = Date.now(), l = shown(), dec = db.pairs.length + db.all.filter(p => p.two.length || p.sameNo).length;
-  if (!$('q')) $('left').innerHTML = '<div id="dec"></div><h2>Patients</h2><div class="filters"><input id="q" type="search" placeholder="Search number, complaint or name" aria-label="Search" autocomplete="off"><select id="fs" aria-label="Station"></select><select id="fo" aria-label="Status"><option value="open">In care now</option><option value="closed">Care ended</option><option value="all">All patients</option></select></div><div class="hint" id="cnt" style="margin-bottom:6px"></div><div class="items" id="items"></div>';
+  if (!$('q')) $('left').innerHTML = '<div id="dec"></div><h2>Patients</h2><div id="now"></div><div class="filters"><input id="q" type="search" placeholder="Search number, complaint or name" aria-label="Search" autocomplete="off"><select id="fs" aria-label="Station"></select><select id="fo" aria-label="Status"><option value="open">In care now</option><option value="closed">Care ended</option><option value="all">All patients</option></select></div><div class="hint" id="cnt" style="margin-bottom:6px"></div><div class="items" id="items"></div>';
   $('fs').innerHTML = '<option value="">All stations</option>' + stationOpts().map(s => '<option value="' + s[0] + '"' + (s[0] === filt.station ? ' selected' : '') + '>' + esc(s[1]) + '</option>').join(''); $('fo').value = filt.status;
   $('dec').innerHTML = dec ? '<div class="decide"><b>Someone needs to decide</b>' + db.pairs.slice(0, 4).map((x, i) => '<button class="ghost" data-act="compare" data-a="' + x.a.pid + '" data-b="' + x.b.pid + '">' + esc(x.a.no + ' and ' + x.b.no) + ': same person?</button>').join('') + (db.pairs.length > 4 ? '<p style="margin-top:8px">and ' + (db.pairs.length - 4) + ' more pairs</p>' : '') +
     db.all.filter(p => p.two.length).slice(0, 4).map(p => '<button class="ghost" data-act="open" data-p="' + p.pid + '">' + esc(p.no + ': two answers for ' + p.two.map(f => fld(f).label.toLowerCase()).join(' and ')) + '</button>').join('') +
     db.all.filter(p => p.sameNo).slice(0, 4).map(p => '<button class="ghost" data-act="open" data-p="' + p.pid + '">' + esc(p.no + ': number used twice') + '</button>').join('') + '</div>' : '';
+  { const h = hereNow(), n = {}; h.forEach(p => p.stations.forEach(s => { n[s] = (n[s] || 0) + 1; })); $('now').innerHTML = '<div class="box" id="here"><b>Here now: ' + h.length + '</b>' + (h.length ? '<ul>' + STATIONS.filter(s => n[s[0]]).map(s => '<li>' + esc(s[1]) + ': ' + n[s[0]] + '</li>').join('') + '</ul><button class="ghost" data-act="several">Several have left</button>' : '') + '</div>'; }
   $('cnt').textContent = l.length + (l.length === 1 ? ' patient' : ' patients') + (l.length > 200 ? ', showing the first 200. Search to narrow down.' : '');
   $('items').innerHTML = l.length ? l.slice(0, 200).map(p => { const a = p.get('age').map(x => say('age', x)).join(' or '); return '<button class="it" data-act="open" data-p="' + p.pid + '" aria-current="' + (open_ === p.pid) + '"><b>' + esc(p.no) + '</b><span><span style="font-weight:600">' + esc(p.get('complaint').join(' / ')) + '</span><br><span class="hint">' + esc(a + ', ' + p.get('sex').map(x => say('sex', x)).join(' or ')) + '</span></span><span class="tags">' + tag(dueText(p, now), isOver(p, now) ? 'red' : '') + statusTags(p) + '</span></button>'; }).join('') :
     '<div class="empty">' + (db.all.length ? 'No patients match. Change the search or filters.' : 'No patients yet. Tap New patient.') + '</div>';
@@ -1232,15 +1255,15 @@ function drawTrend(p) {
 }
 
 // ---------- New patient ----------
-const ageFields = (v) => { const g = optOf(SET.ages, v) ? v : '', m = g ? null : /^(\d+) (year|month)/.exec(v || ''); return '<div class="g2"><div class="all">' + sel('ageG', esc(fld('age').label), [['', 'Age is known: type it below']].concat(live(SET.ages, g).map(x => [x.id, 'Not known, looks like: ' + x.label])), g) + '</div><div data-known>' + inp('ageN', 'Type the age', m && !g ? m[1] : '', { num: true }) + '</div><div data-known>' + lab('ageU', 'Counted in') + seg('ageU', [['years', 'Years'], ['months', 'Months']], m && m[2] === 'month' ? 'months' : 'years') + '</div></div>'; };
+const ageFields = (v) => { const g = optOf(SET.ages, v) || v === NA ? v : '', m = g ? null : /^(\d+) (year|month)/.exec(v || ''); return '<div class="g2"><div class="all">' + sel('ageG', esc(fld('age').label) + (fld('age').req ? ' <span class="need">needed</span>' : ''), [['', 'Age is known: type it below'], [NA, 'N/A: can’t be known']].concat(live(SET.ages, g).map(x => [x.id, 'Not known, looks like: ' + x.label])), g) + '</div><div data-known>' + inp('ageN', 'Type the age', m && !g ? m[1] : '', { num: true }) + '</div><div data-known>' + lab('ageU', 'Counted in') + seg('ageU', [['years', 'Years'], ['months', 'Months']], m && m[2] === 'month' ? 'months' : 'years') + '</div></div>'; };
 /** The box for the age shows only while the age is known. */
 function ageShow() { const g = $('modal').querySelector('[name=ageG]'); if (g) $('modal').querySelectorAll('[data-known]').forEach(e => e.classList.toggle('hidden', !!g.value)); }
 /** Age from the form, '' when empty, null when it can't be right. */
 function readAge(v) { if (v.ageG) return v.ageG; if (!v.ageN) return ''; const n = +v.ageN; if (!Number.isInteger(n) || n < 0 || n > (v.ageU === 'months' ? 36 : 120)) return null; return n + (v.ageU === 'months' ? ' month' : ' year') + (n === 1 ? '' : 's'); }
 let skip = {};                                                   // look-alikes already answered in this form
 const newFields = () => SET.fields.filter(f => on(f) && f.isNew && on(optOf(SET.sections, f.sec) || {}));
-function newForm() {
-  if (SCRIBE) return Scribe_.form();
+function newForm(b, arg) {
+  if (SCRIBE) return Scribe_.form(!!(b && (b === '1' || (b.dataset && b.dataset.live)) || arg === '1'));
   skip = {}; if (SET.copy) return copyForm();
   openSheet({ key: 'new', title: 'New patient', label: 'Save and get the number', wide: true, after: () => { const g = values().group; if (g && g === suggestGroup(values().complaint)) sheet.auto = g; suggest(); lookAlike(); showIfs(); }, body: '<div class="g2">' + sel('station', 'Station', stationOpts(), me.station) + timeField('arrived', 'Arrival time') + '</div>' + newFields().map(f => question(f, '')).join('') +
     '<div id="like" aria-live="polite"></div><p class="hint" style="margin-top:12px">Entering a paper sheet later? Change the arrival time to the one on the paper.</p>', save: saveNew });
@@ -1250,17 +1273,16 @@ function suggest() { const g = $('modal').querySelector('[name=group]'), c = $('
 /** One paper on one screen: the short patient record, in the order of the paper. The PCR questions are on the record, under Edit. */
 function copyForm() {
   const today = ymd(Date.now()), days = []; for (let i = 0; i < 15; i++) days.push(ymd(Date.now() - i * 24 * HOUR)); const was = Storage_.get('copy.day', today), st = Storage_.get('copy.st', me.station), vs = PAPER_V.filter(k => on(vital(k)[3]));
-  const cell = (n, l, x) => '<input name="' + n + '" aria-label="' + esc(l) + '" autocomplete="off" maxlength="20"' + (x || '') + '>', ends = live(SET.endings), first = optOf(ends, 'Not on the paper');
-  openSheet({ key: 'new', title: 'Copy a paper form', label: 'Save this paper', wide: true, after: () => { const g = values().group; if (g && g === suggestGroup(values().complaint)) sheet.auto = g; const h = $('modal').querySelector('input[type=hidden][name=station]'); if (h) h.value = me.station; suggest(); lookAlike(); showIfs(); endHosp(); }, body:
+  const ends = live(SET.endings), first = optOf(ends, 'Not on the paper');
+  openSheet({ key: 'new', title: 'Copy a paper form', label: 'Save this paper', wide: true, after: () => { const g = values().group; if (g && g === suggestGroup(values().complaint)) sheet.auto = g; const h = $('modal').querySelector('input[type=hidden][name=station]'); if (h) h.value = me.station; Scribe_.lines(); suggest(); lookAlike(); showIfs(); endHosp(); }, body:
     '<div class="g2">' + stationField('Station on the paper', isStation(st) ? st : me.station) + sel('cday', 'Date on the paper', days.map((d, i) => [d, (i === 0 ? 'Today, ' : i === 1 ? 'Yesterday, ' : '') + dayText(d) + (dutyName(d) ? ' · ' + dutyName(d) : '')]), days.includes(was) ? was : today) + '</div>' + lab('cseen', 'Is this patient already in the app?') + seg('cseen', [['new', 'No, or not sure'], ['more', 'Yes, more vital signs'], ['back', 'Yes, came back']], 'new') +
     newFields().filter(f => f.id !== 'remarks').map(f => question(f, '')).join('') + '<div id="like" aria-live="polite"></div>' +
-    '<h3 style="margin-top:18px">Vital signs</h3><p class="hint">Copy each line of the paper. A time without AM or PM is read as PM.</p><div class="scroll"><div class="cv" style="grid-template-columns:minmax(92px,1.3fr) repeat(' + vs.length + ',minmax(74px,1fr))"><b>Time</b>' + vs.map(k => '<b>' + esc(({ bp: 'BP', temp: 'TEMP', rr: 'RR', hr: 'PR', spo2: 'SPO2' })[k]) + '</b>').join('') +
-    Array.from({ length: PAPER_LINES }, (_, i) => cell('c' + (i + 1) + '-t', 'Time, line ' + (i + 1), ' data-clk="1"') + vs.map(k => cell('c' + (i + 1) + '-' + k, vital(k)[1] + ', line ' + (i + 1), k === 'bp' ? ' placeholder="120/80"' : ' inputmode="decimal"')).join('')).join('') + '</div></div>' +
+    Scribe_.vitalLines(PAPER_LINES, false) +
     inp('cint', 'Intervention', '', { area: 1 }) + (newFields().some(f => f.id === 'remarks') ? question(fld('remarks'), '') : '') +
-    '<div class="g2" data-clkrow>' + inp('carr', 'Arrival time', '', { hint: 'only if the paper has it' }) + inp('cendt', 'Time care ended', '', { hint: 'only if the paper has it' }) + '</div>' + lab('cend', 'How care ended', 'use the PCR if there is one') + segO('cend', SET.endings, first ? first.id : '') + '<div id="chospB">' + inp('chosp', 'Destination', '', { hint: 'name of the facility' }) + '</div>', save: saveNew });
+    '<div class="g2" data-clkrow>' + Scribe_.clockBox('carr', 'Arrival time, only if the paper has it') + Scribe_.clockBox('cendt', 'Time care ended, only if the paper has it') + '</div>' + lab('cend', 'How care ended', 'use the PCR if there is one') + segO('cend', SET.endings, first ? first.id : '') + '<div id="chospB">' + inp('chosp', 'Destination', '', { hint: 'name of the facility' }) + '</div>', save: saveNew });
 }
-const formFacts = (v) => ({ name: [v.name], phone: [], age: [readAge(v)].filter(Boolean), sex: [v.sex].filter(Boolean), complaint: [v.complaint].filter(Boolean), arrived: v.arrived && v.arrived !== 'bad' ? +v.arrived : 'cday' in v ? copyRead(Object.assign({}, v, { cend: 'x', cendt: '' }), Date.now()).arrived || Date.parse(v.cday + 'T12:00:00+08:00') : Date.now(), station: [v.station], open: !('cday' in v) });
-function matches(v) { const f = formFacts(v); if (!f.age.length && !v.name) return []; return db.all.filter(p => !skip[p.pid]).map(p => ({ p, r: alike(f, facts(p)) })).filter(x => x.r).sort((a, b) => b.r.n - a.r.n || b.p.arrived - a.p.arrived); }
+const formFacts = (v) => ({ name: real_([v.name || '']), phone: [], age: [readAge(v)].filter(Boolean), sex: [v.sex].filter(Boolean), complaint: [v.complaint].filter(Boolean), arrived: v.arrived && v.arrived !== 'bad' ? +v.arrived : 'live' in v ? Date.now() : 'cday' in v ? copyRead(Object.assign({}, v, { cend: 'x', cendt: '' }), Date.now()).arrived || Date.parse(v.cday + 'T12:00:00+08:00') : Date.now(), station: [v.station], open: !('cday' in v) });
+function matches(v) { const f = formFacts(v); if (!f.age.length && !v.name) return []; return db.all.filter(p => !skip[p.pid] && !nobody(p)).map(p => ({ p, r: alike(f, facts(p)) })).filter(x => x.r).sort((a, b) => b.r.n - a.r.n || b.p.arrived - a.p.arrived); }
 function lookAlike() {
   const L = $('like'); if (!L || !sheet || sheet.key !== 'new') return; const v = values(), m = matches(v)[0];
   L.innerHTML = m ? '<div class="note"><b>Seen before? Looks like ' + esc(m.p.no) + '</b> (' + esc(m.r.why.join(', ')) + ')<br>' + esc(clueFor(formFacts(v), facts(m.p)).text) + '<br><button type="button" data-act="cmpNew" data-p="' + m.p.pid + '">Compare and decide</button></div>' : '';
@@ -1269,19 +1291,22 @@ const num = (x) => x === '' || x == null ? NaN : +String(x).replace(',', '.');
 /** Questions that are required and are not copied from the earlier visit. */
 const backExtra = () => newFields().filter(q => q.req && !q.carry && !['age', 'sex', 'complaint', 'group'].includes(q.id));
 function checkNew(v) {
+  if (v.birthday === 'bad') return say_('Birthday: choose the day, the month and the year, or leave all three empty.');
   const a = readAge(v); if (a === null) return say_('Check the age: whole years up to 120, or months up to 36.');
   for (const f of newFields()) { if (!$('modal').querySelector('[data-q=' + CSS.escape(f.id) + ']') && sheet.key === 'new') continue; if (f.type === 'number' && v[f.id] && !isFinite(num(v[f.id]))) return say_(esc(f.label) + ': type a number.'); if (f.req && !(f.id === 'age' ? a : v[f.id])) return say_(f.id === 'age' ? 'Type the age, or choose what it looks like.' : f.id === 'sex' && !f.off ? 'Choose the sex, or Not known.' : (f.options ? 'Choose: ' : 'Type: ') + esc(f.label) + '.'); } return true;
 }
 async function saveNew(v, force) {
   if (SCRIBE) { v.station = me.station; if (!v.group) v.group = suggestGroup(v.complaint); }
   if (!checkNew(v)) return;
-  if ('cday' in v) { const c = copyRead(v, Date.now()); if (c.err) return say_(esc(c.err)); if (c.ask.length && !force) return say_('<b>Please check:</b><ul>' + c.ask.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>', true); v.arrived = String(c.arrived); v.cp = c; Storage_.set('copy.day', v.cday); Storage_.set('copy.st', v.station); }
+  if ('live' in v) { const now = Date.now(), at = T(v.arrived), c = copyRead(Object.assign({}, v, { cday: ymd(at), carr: clock(at), cend: 'Not on the paper', cendt: '' }), now); if (c.err) return say_(esc(c.err)); const ask = c.ask.filter(x => !/^No vitals|before the arrival/.test(x)); if (ask.length && !force) return say_('<b>Please check:</b><ul>' + ask.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>', true); v.cp = Object.assign(c, { live: true, gaps: [] }); v.arrived = String(at); }
+  else if ('cday' in v) { const c = copyRead(v, Date.now()); if (c.err) return say_(esc(c.err)); if (c.ask.length && !force) return say_('<b>Please check:</b><ul>' + c.ask.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>', true); v.arrived = String(c.arrived); v.cp = c; Storage_.set('copy.day', v.cday); Storage_.set('copy.st', v.station); }
   if (force !== 'later') { const m = matches(v)[0]; if (m) return cmpNew(m.p, v); if (v.cseen === 'more' || v.cseen === 'back') return pickEarlier(v); }
   await createPatient(v, null, sheet.id);
 }
 /** The vitals, care and ending of a copied paper as entries. over = the endings this one replaces; null = keep the present ending. */
 function copyEntries(pid, c, id, over) {
-  const l = c.vitals.map((s, i) => entry('vitals', pid, Object.assign({}, s.d, { given: 'Written on the paper' }), s.at, id + '-c' + i)); if (c.care) l.push(entry('care', pid, c.care, c.vitals.length ? c.vitals[0].at : c.arrived, id + '-ci'));
+  const l = c.vitals.map((s, i) => entry('vitals', pid, Object.assign({}, s.d, { given: c.live ? me.id : 'Written on the paper' }), s.at, id + '-c' + i)); if (c.care) l.push(entry('care', pid, c.care, c.vitals.length ? c.vitals[0].at : c.arrived, id + '-ci'));
+  if (c.live) l.forEach(e => { if (e.kind === 'care') e.data = Object.assign({}, e.data, { given: me.id }); });
   if (over) l.push(entry('set', pid, { fields: { end: c.end }, over: { end: over } }, c.end.at, id + '-ce')); return l;
 }
 /** Saves the new patient. from = the earlier record when the patient came back. */
@@ -1290,7 +1315,8 @@ async function createPatient(v, from, id) {
   const done = entries.find(e => e.id === id); if (done) { Storage_.set('draft', null); closeSheet(); return showNumber(done.pid); }     // already saved by an earlier tap
   const pid = 'P' + id.slice(1), arrived = T(v.arrived), f = { station: v.station, arrived, age: readAge(v) }, list = [];
   SET.fields.forEach(q => { if (q.id === 'age' || !v[q.id]) return; if (q.show && !String(v[q.show.f] || '').split('\n').includes(q.show.is)) return; f[q.id] = v[q.id]; });
-  const data = { fields: f }, extra = [], cp = v.cp; if (cp && cp.gaps.length) f.notime = cp.gaps.join('\n');
+  const data = { fields: f }, extra = [], cp = v.cp; if ((cp && cp.live) || (!cp && SET.copy)) data.live = 1;       // entered while the patient was here: there may be no paper
+  if (cp && cp.gaps.length) f.notime = cp.gaps.join('\n');
   if (from) {
     data.carriedFrom = from.pid; data.carriedNo = from.no;
     SET.fields.filter(q => q.carry && q.id !== 'complaint' && q.id !== 'group').map(q => q.id).forEach(k => { const h = from.get(k); if (k === 'sex' && f.sex === 'Not known' && h.length) f.sex = h[0]; if (!h.length || (f[k] && k !== 'sex')) return; if (!f[k]) { f[k] = h[0]; h.slice(1).forEach(x => extra.push({ [k]: x })); } });
@@ -1298,7 +1324,7 @@ async function createPatient(v, from, id) {
   const used = Storage_.get('count.' + v.station + me.letter, 0), n = nextNo(entries, v.station, me.letter, used); data.no = n.no;
   list.push(entry('new', pid, data, arrived, id)); extra.forEach((x, i) => list.push(entry('set', pid, { fields: x }, null, id + '-x' + i)));
   if (from) list.push(entry('visit', pid, { other: from.pid }, null, id + '-v'));
-  if (cp) list.push(...copyEntries(pid, cp, id, [id + '#end']));
+  if (cp) list.push(...copyEntries(pid, cp, id, cp.live ? null : [id + '#end']));
   Object.keys(skip).forEach(o => { if (skip[o] === 'apart') list.push(entry('apart', pid, { other: o }, null, id + '-' + o)); });
   if (!await commit(list)) return;
   Storage_.set('count.' + v.station + me.letter, n.n); Storage_.set('draft', null);
@@ -1306,7 +1332,7 @@ async function createPatient(v, from, id) {
 }
 function showNumber(pid) {
   const p = db.out[db.find(pid)]; if (!p) return; go(p.pid);
-  openSheet({ title: 'Saved', body: '<p>' + (SET.copy ? 'Write this number beside the patient on the paper. No number means not copied yet.' : 'This number is for our records only. The patient does not need it. If you also use a paper sheet, write it there.') + '</p><div class="num" style="font-size:clamp(56px,18vw,96px);margin:18px 0;text-align:center">' + esc(p.no) + '</div>' + (p.visits.length > 1 ? '<p>Visit ' + p.visit + ' of the same person. Earlier: ' + esc(p.visits.slice(0, p.visit - 1).map(q => q.no).join(', ')) + '</p>' : ''), foot: SET.copy ? '<button type="button" data-act="new">Copy the next paper</button><button type="button" class="ghost" data-act="close">' + (SCRIBE ? 'Done' : 'Open this record, to add the PCR') + '</button>' : '<button type="button" data-act="vitals">Add first vitals</button><button type="button" class="ghost" data-act="close">Done</button>' });
+  openSheet({ title: 'Saved', body: '<p>' + (p.open ? 'The patient is in care now. When they go, press Patient left. If you also use a paper, write this number on it.' : SET.copy ? 'Write this number beside the patient on the paper. No number means not copied yet.' : 'This number is for our records only. The patient does not need it. If you also use a paper sheet, write it there.') + '</p><div class="num" style="font-size:clamp(56px,18vw,96px);margin:18px 0;text-align:center">' + esc(p.no) + '</div>' + (p.visits.length > 1 ? '<p>Visit ' + p.visit + ' of the same person. Earlier: ' + esc(p.visits.slice(0, p.visit - 1).map(q => q.no).join(', ')) + '</p>' : ''), foot: p.open ? '<button type="button" data-act="close">Done</button>' : SET.copy ? '<button type="button" data-act="new">Copy the next paper</button><button type="button" class="ghost" data-act="close">' + (SCRIBE ? 'Done' : 'Open this record, to add the PCR') + '</button>' : '<button type="button" data-act="vitals">Add first vitals</button><button type="button" class="ghost" data-act="close">Done</button>' });
 }
 
 // ---------- Side by side: entered twice, came back, moved here, or a different patient ----------
@@ -1410,6 +1436,41 @@ function endForm(p) {
 }
 function endHosp() { const q = $('chospB'); if (q) q.classList.toggle('hidden', ending(values().cend).kind !== 'hospital'); const h = $('hosp'); if (h) h.classList.toggle('hidden', ending(values().outcome).kind !== 'hospital'); const o = $('own'); if (o) o.classList.toggle('hidden', values().rs !== 'Own time'); }
 
+// ---------- In and out (0.12): who is here now, one button when they go, and a question when nothing was heard for a while ----------
+const stillMs = () => (Number.isInteger(SET.still) ? SET.still : 30) * MIN, hereNow = (st) => db.all.filter(p => p.open && (!st || p.stations.includes(st))).sort((a, b) => a.arrived - b.arrived), quietOnes = (st) => hereNow(st).filter(p => Date.now() - p.heard >= stillMs());
+const whoIs_ = (p) => (nobody(p) ? 'Unknown' : p.text('name') || 'No name');
+const endOver = (p) => (p.fields.end || []).map(i => i.id);
+/** Patient left: the time, and the birthday if it is still missing. earlier = they left some time ago. */
+function leftForm(p, earlier) {
+  const min = Math.floor(Date.now() / MIN) * MIN;
+  openSheet({ key: null, pid: p.pid, title: 'Patient left, ' + esc(p.no), label: 'Save: patient left', after: () => { endHosp(); }, body: '<p style="font-weight:600">' + esc(whoIs_(p)) + '</p>' + (earlier ? timeField('at', 'Time they left', String(min)) : timeField('at', 'Time they left')) + lab('cend', 'Where did they go?') + seg('cend', [[LEFT, 'Just left'], ['Taken to hospital', 'Taken to hospital or clinic'], ['Refused care', 'Left against advice']], LEFT) + '<div id="chospB">' + inp('chosp', 'Destination', '', { hint: 'name of the facility' }) + '</div>' + (p.get('birthday').length || nobody(p) ? '' : question(fld('birthday'), '')) + '<p class="hint" style="margin-top:12px">Someone died: choose Taken to hospital or clinic, or Just left, and tell Base. Base writes it under Incidents in the daily report.</p>',
+    save: async (v, force) => { const at = T(v.at), h = ending(v.cend).kind === 'hospital'; if (v.birthday === 'bad') return say_('Birthday: choose the day, the month and the year, or leave all three empty.'); if (at < p.arrived - MIN) return say_('They arrived at ' + when(p.arrived) + ', so they can’t have left before that.'); if (h && !v.chosp) return say_('Type the destination. If it is not known, type “Not known”.');
+      if (p.last && at < p.last.at - MIN && !force) return say_('There are vital signs after this time, at ' + when(p.last.at) + '.', true);
+      const f = { end: Object.assign({ outcome: v.cend, at }, h ? { hospital: v.chosp } : {}) }; if (v.birthday) f.birthday = v.birthday; if (await setFields(p, f, p.no + ' left at ' + clock(at), at, sheet.id)) closeSheet(); } });
+}
+/** Several at once, for example after a busy hour. Each one keeps its own record. */
+function severalForm(st) {
+  const l = hereNow(st); if (!l.length) return toast('Nobody is marked as here.');
+  openSheet({ title: 'Who has left?', label: 'Save: they left', body: '<p class="hint">Tick everyone who is gone. If you don’t know when, choose “I don’t know when”.</p>' + l.map(p => ck('go-' + p.pid, esc(p.no + ' · ' + whoIs_(p)), false, 'here since ' + when(p.arrived))).join('') + lab('gw', 'When did they leave?') + seg('gw', [['now', 'Just now'], ['no', 'I don’t know when']], 'now'),
+    save: async (v) => { const go = l.filter(p => v['go-' + p.pid]); if (!go.length) return say_('Tick at least one.'); const now = Date.now(), list = go.map((p, i) => entry('set', p.pid, { fields: { end: { outcome: v.gw === 'now' ? LEFT : NOTIME, at: v.gw === 'now' ? now : p.arrived } }, over: { end: endOver(p) } }, now, sheet.id + '-g' + i)); if (await commit(list, go.length + (go.length === 1 ? ' patient' : ' patients') + ' marked as left')) closeSheet(); } });
+}
+const IN_ACT = {
+  newLive: () => Scribe_.form(true),
+  left: (b) => { const p = db.out[db.find(b.dataset.p || open_)]; closeSheet(); if (p) leftForm(p); }, leftAgo: (b) => { const p = db.out[db.find(b.dataset.p)]; if (p) leftForm(p, true); }, several: () => severalForm(SCRIBE || !me.any ? me.station : filt.station),
+  still: async (b) => { await commit([entry('note', b.dataset.p, { text: 'Still here' })], 'Noted: still here'); }, na: (b) => { const f = b.dataset.f, m = $('modal'); if (f === 'age') { m.querySelector('[name=ageG]').value = NA; ageShow(); } else m.querySelector('[name="' + CSS.escape(f) + '"]').value = NA; if (sheet) { sheet.dirty = true; keepDraft(); } },
+  /** Someone alone or unconscious: saved at once with a number. The rest can be added later, and nothing stops this save. */
+  unable: async () => { const id = code('E'), pid = 'P' + id.slice(1), now = Date.now(), n = nextNo(entries, me.station, me.letter, 0); if (!await commit([entry('new', pid, { no: n.no, live: 1, fields: { station: me.station, arrived: now, name: 'Unknown', age: NA, sex: 'Not known', complaint: 'Can’t give details', unable: 'Yes' } }, now, id)])) return; const p = db.out[db.find(pid)]; if (!SCRIBE) go(pid); unableForm(p, true); },
+  whoNow: (b) => { const p = db.out[db.find(b.dataset.p || open_)]; closeSheet(); unableForm(p); }
+};
+/** What helps to find out who it is. Everything is optional. A real name typed here means that a person confirmed who it is. */
+function unableForm(p, first) {
+  const l = ['age', 'sex', 'complaint', 'clothing', 'found', 'brought', 'name', 'birthday', 'address'], val = (f) => (f === 'name' && nobody(p) ? '' : f === 'complaint' && /^Can’t give/.test(p.val(f) || '') ? '' : p.val(f) || '');
+  openSheet({ pid: p.pid, wide: true, title: 'Can’t give details, ' + esc(p.no), label: 'Save', body: (first ? '<div class="note"><b>Saved as ' + esc(p.no) + ', Unknown.</b> Care for the patient first. Add what you can, now or later.</div>' : '') + l.map(f => (f === 'name' ? '<h3 style="margin-top:22px">When you know who it is</h3><p class="hint">Only when a person is sure: the patient, a relative or an ID. Until then the app looks for no earlier record.</p>' : '') + question(Object.assign({}, fld(f), { req: false, chips: [], hint: f === 'complaint' ? 'what you see' : fld(f).hint, label: fld(f).label }), val(f)).replace('Age <span class="need">needed</span>', 'About how old')).join(''),
+    save: (v) => { l.forEach(f => { if (f !== 'age' && !v[f] && p.get(f).length) v[f] = p.val(f); }); if (!v.ageG && !v.ageN) v.ageG = p.val('age') || NA; return saveFields(p, v, l); } });
+}
+const patientCard = (p) => { const q = Date.now() - p.heard >= stillMs(); return '<div class="pt' + (q ? ' late' : '') + '"><button class="link" data-act="sView" data-p="' + p.pid + '" style="text-align:left"><b style="font-size:19px">' + esc(p.no) + '</b> ' + esc(whoIs_(p)) + '</button><div class="hint">' + esc(real_(p.get('complaint')).join(' / ')) + (real_(p.get('complaint')).length ? '. ' : '') + 'Here since ' + when(p.arrived) + ' (' + span(Date.now() - p.arrived) + ')</div>' +
+  (q ? '<div style="margin-top:8px"><b>Still here?</b> Nothing was noted for ' + span(Date.now() - p.heard) + '.</div><div class="row"><button data-act="still" data-p="' + p.pid + '">Still here</button><button class="ghost" data-act="left" data-p="' + p.pid + '">Left now</button><button class="ghost" data-act="leftAgo" data-p="' + p.pid + '">Left earlier</button></div>' : '<div class="row"><button data-act="left" data-p="' + p.pid + '">Patient left</button>' + (nobody(p) ? '<button class="ghost" data-act="whoNow" data-p="' + p.pid + '">Add details</button>' : '') + '</div>') + '</div>'; };
+
 // ---------- Details and first check ----------
 /** The Edit form of one section of the record, made from the setup. */
 function secForm(p, sec) {
@@ -1445,7 +1506,7 @@ const recordDays = () => [...new Set(db.all.map(p => ymd(p.arrived)).concat(tall
 const theDays = () => tday === 'all' ? recordDays() : [tday];
 const nowReport = () => patientReport(db, entries, theDays(), { crowd: crowd[tday] || Host_.crowd[tday] });
 const rowsTable = (rows) => '<table class="tt"><tbody>' + rows.map(([a, b]) => '<tr><td>' + esc(a) + '</td><td>' + esc(b) + '</td></tr>').join('') + '</tbody></table>';
-const barsOf = (r) => { const top = Math.max(1, ...r.hours); return '<div class="bars" role="img" aria-label="Arrivals by hour: ' + r.hours.map((n, h) => n ? hourText(h) + ' ' + n : '').filter(Boolean).join(', ') + '">' + r.hours.map((n, h) => '<i style="height:' + Math.round(n / top * 100) + '%" title="' + hourText(h) + ': ' + n + '"></i>').join('') + '</div><div class="bart"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div>'; };
+const barsOf = (r) => { const top = Math.max(1, ...r.hours); return '<div class="bars" role="img" aria-label="Arrivals by hour: ' + r.hours.map((n, h) => n ? hourText(h) + ' ' + n : '').filter(Boolean).join(', ') + '">' + r.hours.map((n, h) => '<i style="height:' + Math.round(n / top * 100) + '%" title="' + hourText(h) + ': ' + n + '"></i>').join('') + '</div><div class="bart"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>'; };
 const checkHtml = (c) => esc(c.text) + (c.items ? '<ul style="margin:0;padding-left:18px">' + c.items.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' + esc(c.then || '') : '');
 function drawTotals() {
   const today = ymd(Date.now()), days = recordDays().reverse(); if (!days.includes(today)) days.unshift(today); days.sort().reverse(); if (tday !== 'all' && !days.includes(tday)) tday = today; if (tday === 'all' && !recordDays().length) tday = today;
@@ -1626,7 +1687,7 @@ function sheetHtml(no, stName, two) {
   const secs = SET.sections.filter(on).map(s => [s, SET.fields.filter(f => f.sec === s.id && on(f) && f.paper !== false && f.id !== 'group')]).filter(x => x[1].length), vs = SET.vitals.filter(on);
   const back = two ? pFoot() + '</div><div class="pp"><div class="h"><b style="font-size:13pt">Patient sheet, back</b><div class="no">' + esc(no) + '</div></div>' : '';
   return '<div class="pp"><div class="h"><div><b style="font-size:13pt">Patient sheet</b><br>' + esc(SET.org) + ', ' + esc(SET.event) + '</div><div style="text-align:right">For our records only. Do not give this number to the patient.<div class="no">' + esc(no) + '</div></div></div>' +
-    '<div class="q"><div class="w2"><b>Station</b><span>' + esc(stName.replace(/^Station /, '')) + '</span></div><div class="w2"><b>Date</b><i></i></div><div class="w2"><b>Arrived at</b><i></i> AM / PM</div></div>' +
+    '<div class="q"><div class="w2"><b>Station</b><span>' + esc(stName.replace(/^Station /, '')) + '</span></div><div class="w2"><b>Date</b><i></i></div><div class="w2"><b>Arrived at</b><i></i></div></div>' +
     secs.map(([s, l]) => '<h4>' + esc(s.label) + '</h4><div class="q">' + l.map(Q).join('') + '</div>').join('') +
     back + '<h4>Vitals: write every check on a new line</h4><table><thead><tr><th style="width:13mm">Time</th>' + vs.map(v => '<th>' + esc(v.label) + (v.unit ? ' <span style="font-weight:400">' + esc(v.unit) + '</span>' : '') + (v.type === 'choice' ? '<div style="font-weight:400;font-size:7pt">' + v.options.filter(on).map(o => esc(o.label)).join(' / ') + '</div>' : '') + '</th>').join('') + '<th style="width:18mm">Taken by</th></tr></thead><tbody>' + ('<tr>' + '<td></td>'.repeat(vs.length + 2) + '</tr>').repeat(SET.paperRows) + '</tbody></table>' +
     '<h4>Care given</h4><table><thead><tr><th style="width:15mm">Time</th><th>What was given or done</th><th style="width:24mm">Dose, route</th><th style="width:34mm">Response</th><th style="width:27mm">Given by</th></tr></thead><tbody>' + '<tr><td></td><td></td><td></td><td></td><td></td></tr>'.repeat(4) + '</tbody></table>' +
@@ -1663,17 +1724,17 @@ let pday = '';
 /** For each station that was open, has patients, or has a count: patients in the app, patients on the papers (typed by the officer), or null. */
 function paperRows(day) {
   const n = {}; entries.filter(e => e.kind === 'papers' && e.data.day === day).sort((a, b) => a.entered - b.entered).forEach(e => { n[e.data.station] = e; });
-  return STATIONS.map(([st, name]) => { const l = db.all.filter(p => ymd(p.arrived) === day && p.stations[0] === st); return { st, name, l, app: l.length, paper: n[st] ? n[st].data.n : null, on: (ACTIVE[day] || []).includes(st) }; }).filter(x => x.on || x.app || x.paper != null);
+  return STATIONS.map(([st, name]) => { const l = db.all.filter(p => ymd(p.arrived) === day && p.stations[0] === st); const live = l.filter(p => entries.some(e => e.kind === 'new' && e.pid === p.pid && e.data.live)).length, paper = n[st] ? n[st].data.n : null; return { st, name, l, app: l.length, live, ok: paper != null && paper >= l.length - live && paper <= l.length, paper, on: (ACTIVE[day] || []).includes(st) }; }).filter(x => x.on || x.app || x.paper != null);
 }
-const papersDone = (day) => { const l = paperRows(day); return !!l.length && l.every(x => x.paper === x.app); };
+const papersDone = (day) => { const l = paperRows(day); return !!l.length && l.every(x => x.ok); };
 function drawPapers() {
   const today = ymd(Date.now()), days = [...new Set([today].concat(recordDays()))].sort().reverse(); if (!days.includes(pday)) pday = today;
-  const l = paperRows(pday), done = papersDone(pday), left = l.filter(x => x.paper !== x.app), foc = document.activeElement && document.activeElement.id;
-  const say1 = (x) => x.paper == null ? tag('Not counted yet', 'amb') : x.paper === x.app ? tag('All copied') : x.paper > x.app ? tag((x.paper - x.app) + ' not copied', 'red') : tag('Count again: the app has ' + (x.app - x.paper) + ' more', 'amb');
+  const l = paperRows(pday), done = papersDone(pday), left = l.filter(x => !x.ok), foc = document.activeElement && document.activeElement.id;
+  const say1 = (x) => x.paper == null ? tag('Not counted yet', 'amb') : x.ok ? tag(x.live ? 'All copied, if each paper has a number' : 'All copied') : x.paper > x.app ? tag((x.paper - x.app) + ' not copied', 'red') : tag('Count again: the app has ' + (x.app - x.live - x.paper) + ' more', 'amb');
   $('left').innerHTML = '<h2>Papers</h2><p class="hint">Before the papers go to the clinic: count the patients on each station’s papers and type the number. A paper with no number written on it is not copied yet.</p>' + sel('pd', 'Duty day', days.map(d => [d, dayText(d) + (dutyName(d) ? ' · ' + dutyName(d) : '')]), pday) +
     '<div class="' + (done ? 'box' : 'note') + '" id="pstate" role="status" style="margin-top:12px"><div class="due">' + (done ? 'All papers are copied' : 'Keep the papers at Base') + '</div>' + (done ? 'They can go to the clinic.' : l.length ? 'Still to do: ' + esc(left.map(x => x.name).join(', ')) : 'No station was open and nothing is copied for this day.') + '</div>' +
-    l.map(x => '<section class="box"><div class="hd"><h2>' + esc(x.name) + '</h2>' + say1(x) + '</div><div class="g2"><div><div class="lab">Copied in the app</div><div class="due">' + x.app + '</div></div><div><label for="pp-' + x.st + '">Patients on the papers</label><input id="pp-' + x.st + '" data-ch="paper" data-st="' + x.st + '" inputmode="numeric" autocomplete="off" maxlength="4" value="' + (x.paper == null ? '' : x.paper) + '"></div></div>' +
-      (x.app ? '<details style="margin-top:10px"' + (x.paper != null && x.paper !== x.app ? ' open' : '') + '><summary>' + (x.app === 1 ? 'See the number' : 'See the ' + x.app + ' numbers') + ', to compare with the papers</summary><table class="tt">' + x.l.slice().sort((a, b) => a.no.localeCompare(b.no, undefined, { numeric: true })).map(p => '<tr><td><b>' + esc(p.nos.join(', ')) + '</b></td><td style="text-align:left;font-weight:400">' + esc(p.text('name') || 'No name') + '</td></tr>').join('') + '</table></details>' : '') + '</section>').join('') +
+    l.map(x => '<section class="box"><div class="hd"><h2>' + esc(x.name) + '</h2>' + say1(x) + '</div><div class="g2"><div><div class="lab">In the app</div><div class="due">' + x.app + '</div>' + (x.live ? '<div class="hint">' + x.live + ' of them entered while the patient was there: they may have no paper</div>' : '') + '</div><div><label for="pp-' + x.st + '">Patients on the papers</label><input id="pp-' + x.st + '" data-ch="paper" data-st="' + x.st + '" inputmode="numeric" autocomplete="off" maxlength="4" value="' + (x.paper == null ? '' : x.paper) + '"></div></div>' +
+      (x.app ? '<details style="margin-top:10px"' + (x.paper != null && !x.ok ? ' open' : '') + '><summary>' + (x.app === 1 ? 'See the number' : 'See the ' + x.app + ' numbers') + ', to compare with the papers</summary><table class="tt">' + x.l.slice().sort((a, b) => a.no.localeCompare(b.no, undefined, { numeric: true })).map(p => '<tr><td><b>' + esc(p.nos.join(', ')) + '</b></td><td style="text-align:left;font-weight:400">' + esc(p.text('name') || 'No name') + '</td></tr>').join('') + '</table></details>' : '') + '</section>').join('') +
     '<p class="hint" style="margin-top:12px">Count each patient once, also when the same patient is on two papers. For a station with no patients, type 0.</p>';
   if (foc && $(foc)) $(foc).focus();
 }
@@ -1683,18 +1744,18 @@ document.addEventListener('change', (e) => { const t = e.target; if (t.id === 'p
 
 // ---------- Scribe: the QR code page (?scribe). One station, one short form, today's list. Nothing else can be opened from here. ----------
 const Scribe_ = (() => {
-  const CHECK = 20000, STALE = 10 * MIN; let okAt = 0, asking = null, stale = false, said = '', C = null, cN = 0, timer = 0;
+  const CHECK = 20000, STALE = 10 * MIN; let stillIn = [], okAt = 0, asking = null, stale = false, said = '', C = null, cN = 0, timer = 0;
   /** The connection (scribe.js). A failed start is tried again under another name, because a browser remembers a failed file. */
-  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.11.1' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
+  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.12.0' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
   /** Takes the tracker's answer: who, which station now, and today's patients there. */
   async function take(d) {
     const was = me && me.station; setReal(d.real); useContext({ places: d.places, days: [[d.day, d.dayName || 'Duty day']], volunteers: [[d.who.id, d.who.name, 'Scribe']] });
     me = { id: d.who.id, station: d.station, letter: 'A' }; Storage_.receive(d.entries.filter(goodEntry), true); okAt = Date.now(); stale = false; await refresh();
     const h = $('modal').querySelector('input[type=hidden][name=station]'); if (h) h.value = me.station; const f = $('modal').querySelector('.fixst'); if (f) f.textContent = stationName(me.station);
-    if (was && was !== me.station && !sheet) toast('You are now at ' + stationName(me.station)); draw();
+    if (was && was !== me.station) { const l = stillIn; stillIn = []; if (l.length && !sheet) openSheet({ title: 'You are now at ' + esc(stationName(me.station)), body: '<div class="note"><b>Still marked as here at ' + esc(stationName(was)) + ':</b><ul>' + l.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>Tell the next Scribe there, or Base.</div>' }); else if (!sheet) toast('You are now at ' + stationName(me.station)); } stillIn = hereNow(me.station).map(p => p.no); draw();
   }
   const load = () => asking || (asking = conn().then(c => c.load()).then(take).finally(() => { asking = null; }));
-  function out(m) { if (C) C.leave(); me = null; stale = false; open_ = null; Storage_.forget(); entries = []; db = build([]); sheet = null; $('modal').classList.add('hidden'); $('modal').innerHTML = ''; document.body.style.overflow = ''; gate(m); }
+  function out(m) { if (C) C.leave(); if (stillIn.length && !/signed out/.test(m)) m += ' Still marked as here: ' + stillIn.join(' · ') + '. Tell the next Scribe or Base.'; stillIn = []; me = null; stale = false; open_ = null; Storage_.forget(); entries = []; db = build([]); sheet = null; $('modal').classList.add('hidden'); $('modal').innerHTML = ''; document.body.style.overflow = ''; gate(m); }
   const ENDS = ['SCRIBE_ENDED', 'SCRIBE_NO', 'SIGN_IN', 'OFF', 'PATIENT_SETUP'];
   const s = {
     async start() {
@@ -1709,44 +1770,50 @@ const Scribe_ = (() => {
     draw() {
       $('who').innerHTML = me ? esc(me && volName(me.id)) : ''; if (!me) return; $('right').innerHTML = '';
       if (stale) { $('left').innerHTML = '<div class="note"><b>No signal since ' + clock(okAt) + '.</b><br>Keep using the papers. This page comes back by itself.</div>'; return; }
-      const l = db.all.filter(p => p.stations.includes(me.station)).sort((a, b) => b.arrived - a.arrived || (a.no < b.no ? 1 : -1));
-      $('left').innerHTML = '<div class="fixst" style="font-size:26px">' + esc(stationName(me.station)) + '</div><button data-act="new" style="width:100%;font-size:19px;min-height:60px;margin:12px 0 18px">Copy a paper</button><h2>Copied today: ' + l.length + '</h2>' +
-        (l.length ? '<div class="items" style="margin-top:8px;max-height:none">' + l.map(p => '<button class="it" data-act="sView" data-p="' + p.pid + '"><b>' + esc(p.no) + '</b><span><span style="font-weight:600">' + esc(p.text('name') || 'No name') + '</span><br><span class="hint">' + esc(p.get('complaint').join(' / ')) + '</span></span></button>').join('') + '</div>' : '<p class="hint" style="margin-top:6px">Nothing yet. After saving, write the number on the paper.</p>') +
+      const l = db.all.filter(p => p.stations.includes(me.station)).sort((a, b) => b.arrived - a.arrived || (a.no < b.no ? 1 : -1)), here = hereNow(me.station), past = l.filter(p => !p.open);
+      $('left').innerHTML = '<div class="fixst" style="font-size:26px">' + esc(stationName(me.station)) + '</div><button data-act="new" data-live="1" style="width:100%;font-size:19px;min-height:60px;margin:12px 0 0">New patient, here now</button><div class="row" style="margin:10px 0 18px"><button class="ghost" data-act="unable">Can’t give details</button><button class="ghost" data-act="new">Copy a paper</button></div>' +
+        '<h2>Here now: ' + here.length + '</h2>' + (here.length ? here.map(patientCard).join('') + (here.length > 1 ? '<button class="ghost" data-act="several" style="margin-top:10px">Several have left</button>' : '') : '<p class="hint" style="margin-top:6px">Nobody is marked as here.</p>') +
+        '<h2 style="margin-top:22px">Left or copied today: ' + past.length + '</h2>' +
+        (past.length ? '<div class="items" style="margin-top:8px;max-height:none">' + past.map(p => '<button class="it" data-act="sView" data-p="' + p.pid + '"><b>' + esc(p.no) + '</b><span><span style="font-weight:600">' + esc(whoIs_(p)) + '</span><br><span class="hint">' + esc(p.get('complaint').join(' / ')) + '</span></span></button>').join('') + '</div>' : '<p class="hint" style="margin-top:6px">Nothing yet. After copying a paper, write the number on it.</p>') +
         '<button class="link" data-act="sOut" style="margin-top:22px">Sign out</button>';
     },
-    form() {
-      skip = {}; const q = (f) => question(Object.assign({}, fld(f), { chips: [] }), '');
-      openSheet({ key: 'new', title: 'Copy a paper', label: 'Save this paper', wide: true, after: () => { lines(); lookAlike(); endHosp(); }, save: saveNew, body: '<input type="hidden" name="station" value="' + esc(me.station) + '"><input type="hidden" name="cday" value="' + ymd(Date.now()) + '"><input type="hidden" name="cseen" value="new"><input type="hidden" name="carr" value=""><input type="hidden" name="cendt" value=""><div class="fixst">' + esc(stationName(me.station)) + '</div>' +
-        q('name') + ageFields('') + q('sex') + q('address') + q('complaint') + '<div id="like" aria-live="polite"></div>' + vitalLines(PAPER_LINES) + inp('cint', 'Intervention', '', { area: 1 }) + q('remarks') +
-        lab('cend', 'Is there a PCR for transport?') + seg('cend', [['Not on the paper', 'No'], ['Taken to hospital', 'Yes, transported']], 'Not on the paper') + '<div id="chospB">' + inp('chosp', 'Destination', '', { hint: 'name of the facility' }) + '</div>' });
+    form(live) {
+      skip = {}; const q = (f) => question(Object.assign({}, fld(f), { chips: [] }, live && f === 'complaint' ? { hint: 'what they feel or what happened' } : {}), '');
+      openSheet({ key: 'new', arg: live ? '1' : '', title: live ? 'New patient, here now' : 'Copy a paper', label: live ? 'Save this patient' : 'Save this paper', wide: true, after: () => { lines(); lookAlike(); endHosp(); }, save: saveNew, body: (SCRIBE ? '<input type="hidden" name="station" value="' + esc(me.station) + '"><div class="fixst">' + esc(stationName(me.station)) + '</div>' : stationField('Station', filt.station || me.station)) + '<input type="hidden" name="cseen" value="new">' + (live ? '<input type="hidden" name="live" value="1">' : '<input type="hidden" name="cday" value="' + ymd(Date.now()) + '">') + (live ? timeField('arrived', 'Arrival time') : '') +
+        q('name') + ageFields('') + '<button type="button" class="ghost nab" data-act="na" data-f="age">N/A</button>' + q('birthday') + q('sex') + q('address') + q('complaint') + '<div id="like" aria-live="polite"></div>' + vitalLines(live ? 1 : PAPER_LINES, live ? true : false) + inp('cint', 'Intervention', '', { area: 1 }) + q('remarks') +
+        (live ? '' : clockBox('carr', 'Arrival time, only if the paper has it') + clockBox('cendt', 'Time they left, only if the paper has it') + lab('cend', 'Is there a PCR for transport?') + seg('cend', [['Not on the paper', 'No'], ['Taken to hospital', 'Yes, transported']], 'Not on the paper') + '<div id="chospB">' + inp('chosp', 'Destination', '', { hint: 'name of the facility' }) + '</div>') });
     },
     act: {
       sView: (b) => { const p = db.out[db.find(b.dataset.p)]; if (!p) return; open_ = p.pid; const line = (t, v) => '<dt>' + esc(t) + '</dt><dd>' + (v ? bullets(v) : '<span class="no">Empty</span>') + '</dd>';
-        openSheet({ title: esc(p.no), wide: true, body: '<dl class="kv">' + ['name', 'age', 'sex', 'address', 'complaint'].map(f => line(fld(f).label, p.get(f).length ? p.text(f) : '')).join('') + '</dl><h3 style="margin-top:16px">Vital signs</h3>' + (p.vitals.length ? '<ul class="log">' + p.vitals.map(r => '<li' + (r.struck ? ' class="no"' : '') + '><b>' + when(r.at) + '</b> ' + esc(vitalsText(r.d)) + (r.struck ? ' (wrong, not counted)' : ' <button type="button" class="link" data-act="strike" data-r="' + r.id + '">Wrong</button>') + '</li>').join('') + '</ul>' : '<p class="no">None</p>') +
+        openSheet({ title: esc(p.no), wide: true, body: '<dl class="kv">' + (p.open ? line('In care', 'since ' + when(p.arrived)) : line('Left', say('end', p.end))) + ['name', 'age', 'birthday', 'sex', 'address', 'complaint', 'clothing', 'found', 'brought'].filter(f => p.get(f).length || !['birthday', 'clothing', 'found', 'brought'].includes(f)).map(f => line(fld(f).label, p.get(f).length ? p.text(f) : '')).join('') + '</dl><h3 style="margin-top:16px">Vital signs</h3>' + (p.vitals.length ? '<ul class="log">' + p.vitals.map(r => '<li' + (r.struck ? ' class="no"' : '') + '><b>' + when(r.at) + '</b> ' + esc(vitalsText(r.d)) + (r.struck ? ' (wrong, not counted)' : ' <button type="button" class="link" data-act="strike" data-r="' + r.id + '">Wrong</button>') + '</li>').join('') + '</ul>' : '<p class="no">None</p>') +
           '<dl class="kv" style="margin-top:14px">' + line('Intervention', p.care.filter(r => !r.struck).map(r => r.d.what).join('\n')) + line(fld('remarks').label, p.get('remarks').length ? p.text('remarks') : '') + line('Transported', p.end && ending(p.end.outcome).kind === 'hospital' ? 'Yes, to ' + p.end.hospital : 'No') + '</dl>',
-          foot: '<button type="button" data-act="sFix">Correct the details</button><button type="button" class="ghost" data-act="sMore">Add vital signs</button><button type="button" class="ghost" data-act="sEnd">Transport</button>' }); },
-      sFix: () => { const p = cur(), l = ['name', 'age', 'sex', 'address', 'complaint', 'remarks'], c = p.care.find(r => !r.struck); closeSheet();
+          foot: (p.open ? '<button type="button" data-act="left" data-p="' + p.pid + '">Patient left</button><button type="button" class="ghost" data-act="sMore">Add vital signs</button>' + (nobody(p) ? '<button type="button" class="ghost" data-act="whoNow" data-p="' + p.pid + '">Add details</button>' : '') + '<button type="button" class="ghost" data-act="sFix">Correct the details</button>' : '<button type="button" data-act="sFix">Correct the details</button><button type="button" class="ghost" data-act="sMore">Add vital signs</button><button type="button" class="ghost" data-act="sEnd">Transport</button><button type="button" class="ghost" data-act="sBack">Not gone: still here</button>') }); },
+      sFix: () => { const p = cur(), l = ['name', 'age', 'birthday', 'sex', 'address', 'complaint', 'remarks'], c = p.care.find(r => !r.struck); closeSheet();
         openSheet({ key: 'sFix', pid: p.pid, wide: true, title: 'Correct ' + esc(p.no), body: l.map(f => question(Object.assign({}, fld(f), { req: false, chips: [] }), p.val(f) || '')).join('') + inp('cint', 'Intervention', c ? c.d.what : '', { area: 1 }), save: async (v) => {
           if (v.cint !== (c ? c.d.what : '')) { if (!v.cint) return say_('The intervention can’t be empty. Type “None” if nothing was done.'); if (!await commit([c ? entry('edit', p.pid, { row: c.id, values: Object.assign({}, c.d, { what: v.cint }) }, c.at, sheet.id + '-i') : entry('care', p.pid, { what: v.cint, given: 'Written on the paper' }, p.arrived, sheet.id + '-i')])) return; }
           await saveFields(p, v, l); } }); },
-      sMore: () => { const p = cur(); closeSheet(); openSheet({ key: 'sMore', pid: p.pid, wide: true, title: 'More vital signs, ' + esc(p.no), after: () => lines(), body: vitalLines(PAPER_LINES), save: async (v, force) => { const c = copyRead(Object.assign({}, v, { cday: ymd(p.arrived), cend: 'Not on the paper', cendt: '', carr: '' }), Date.now()); if (c.err) return say_(esc(c.err)); if (!c.vitals.length) return say_('Type at least one number.'); const ask = c.ask.filter(x => !/arrival/.test(x) || /no time/.test(x)); if (ask.length && !force) return say_('<b>Please check:</b><ul>' + ask.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>', true); if (await commit(copyEntries(p.pid, c, sheet.id, null), 'Saved')) closeSheet(); } }); },
+      sMore: () => { const p = cur(); closeSheet(); openSheet({ key: 'sMore', pid: p.pid, wide: true, title: 'More vital signs, ' + esc(p.no), after: () => lines(), body: vitalLines(1, p.open), save: async (v, force) => { const c = copyRead(Object.assign({}, v, { cday: ymd(p.arrived), cend: 'Not on the paper', cendt: '', carr: '' }), Date.now()); if (c.err) return say_(esc(c.err)); if (!c.vitals.length) return say_('Type at least one number.'); const ask = c.ask.filter(x => !/arrival/.test(x) || /no time/.test(x)); if (ask.length && !force) return say_('<b>Please check:</b><ul>' + ask.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>', true); if (await commit(copyEntries(p.pid, Object.assign(c, { live: p.open }), sheet.id, null), 'Saved')) closeSheet(); } }); },
       sEnd: () => { const p = cur(), h = p.end && ending(p.end.outcome).kind === 'hospital'; closeSheet(); openSheet({ title: 'Transport, ' + esc(p.no), after: endHosp, body: lab('cend', 'Is there a PCR for transport?') + seg('cend', [['Not on the paper', 'No'], ['Taken to hospital', 'Yes, transported']], h ? 'Taken to hospital' : 'Not on the paper') + '<div id="chospB">' + inp('chosp', 'Destination', h ? p.end.hospital : '', { hint: 'name of the facility' }) + '</div>', save: async (v) => { const y = v.cend === 'Taken to hospital'; if (y && !v.chosp) return say_('Type the destination. If the paper does not say, type “Not on the paper”.'); if (await setFields(p, { end: Object.assign({ outcome: v.cend, at: p.end ? p.end.at : p.arrived }, y ? { hospital: v.chosp } : {}) }, 'Saved')) closeSheet(); } }); },
-      sLine: () => { shownLines++; lines(); }, sOut: () => ask('Sign out?', 'The records stay in the group’s file. Nothing stays on this phone.', 'Sign out', () => { out('You are signed out.'); return false; }), sTry: () => { said = ''; s.start(); }, sIn: () => signed()
+      sBack: () => { const p = cur(); ask('Still here?', 'Use this when the patient did not leave. The time they left is taken away again.', 'They are here', () => setFields(p, { end: null }, p.no + ' is here')); },
+      sLine: () => { moreLine(); }, sOut: () => ask('Sign out?', 'The records stay in the group’s file. Nothing stays on this phone.', 'Sign out', () => { out('You are signed out.'); return false; }), sTry: () => { said = ''; s.start(); }, sIn: () => signed()
     }
   };
-  let shownLines = 1;
-  /** Time of one line: three lists. Line 1 starts at the present time, the next lines are empty. */
-  const ck = (i) => { const now = i === 1 ? clock(Date.now()) : '', s = (k, l, o) => '<select data-ck="' + k + '" aria-label="' + l + ', line ' + i + '" style="flex:' + (k === 'p' ? 1.5 : 1) + ' 1 0;min-width:0;width:auto;font-size:18px;padding-left:12px;padding-right:4px"><option value="">' + (k === 'p' ? 'AM/PM' : '--') + '</option>' + o.map(x => '<option>' + x + '</option>').join('') + '</select>';
-    return '<div class="lt" style="grid-column:1/-1"><b style="font-size:14px">Time on the paper' + (i > 1 ? ', line ' + i : '') + '</b><div style="display:flex;gap:8px;align-items:center;margin-top:2px">' + s('h', 'Hour', Array.from({ length: 12 }, (_, x) => x + 1)) + '<b aria-hidden="true">:</b>' + s('m', 'Minutes', Array.from({ length: 60 }, (_, x) => two(x))) + s('p', 'AM or PM', ['AM', 'PM']) + '</div><input type="hidden" name="c' + i + '-t" value="' + now + '"><input type="hidden" name="c' + i + '-n" value="' + now + '"><p class="hint" data-cknow style="margin:4px 0 0"></p></div>'; };
+  /** One time as two lists, 24 hours. now = starts at the present time (someone who is here now); else it starts empty (a paper). -n holds the time that was filled in. */
+  const clockBox = (name, label, now) => { const v = now ? clock(Date.now()) : '', s = (k, l, n) => '<select data-ck="' + k + '" aria-label="' + l + ', ' + esc(label) + '" style="flex:1 1 0;min-width:0;width:auto;font-size:18px;padding-left:12px;padding-right:4px"><option value="">--</option>' + opts24(n, null) + '</select>';
+    return '<div class="lt" style="grid-column:1/-1"><b style="font-size:14px">' + esc(label) + '</b><div style="display:flex;gap:8px;align-items:center;margin-top:2px">' + s('h', 'Hour', 24) + '<b aria-hidden="true">:</b>' + s('m', 'Minutes', 60) + '</div><input type="hidden" name="' + name + '" value="' + v + '"><input type="hidden" name="' + name.replace(/-t$/, '-n') + (/-t$/.test(name) ? '' : '-n') + '" value="' + v + '"><p class="hint" data-cknow style="margin:4px 0 0"></p></div>'; };
+  const ckBox = (b) => b.querySelector('input[type=hidden]'), ckWas = (b) => b.querySelectorAll('input[type=hidden]')[1];
   /** What the lists say, as text. Nothing chosen = no time; only a part chosen = it asks for the rest. */
-  function ckRead(b) { const g = (k) => b.querySelector('[data-ck=' + k + ']').value, h = g('h'), m = g('m'), p = g('p'); b.querySelector('[name$="-t"]').value = !h && !m && !p ? '' : h && m && p ? h + ':' + m + ' ' + p : 'not finished'; ckNote(b); }
-  function ckNote(b) { const t = b.querySelector('[name$="-t"]').value; b.querySelector('[data-cknow]').textContent = t && t === b.querySelector('[name$="-n"]').value ? 'Set to the present time. Change it if the paper says another time.' : ''; }
-  function ckShow(b) { const x = /^(\d+):(\d\d) (AM|PM)$/.exec(b.querySelector('[name$="-t"]').value); if (x) ['h', 'm', 'p'].forEach((k, i) => { b.querySelector('[data-ck=' + k + ']').value = x[i + 1]; }); ckNote(b); }
-  /** Vital signs as on the paper: one line at first, the next ones when needed. */
-  const vitalLines = (n) => { shownLines = 1; const vs = PAPER_V.filter(k => on(vital(k)[3])), T_ = { bp: 'BP', temp: 'TEMP', rr: 'RR', hr: 'PR', spo2: 'SPO2' }, c = (i, k) => '<label style="margin:0;font-size:14px">' + (k === 't' ? 'Time' : T_[k]) + '<input name="c' + i + '-' + k + '" aria-label="' + (k === 't' ? 'Time' : esc(vital(k)[1])) + ', line ' + i + '" autocomplete="off" maxlength="20"' + (k === 't' ? ' data-clk="1"' : k === 'bp' ? ' placeholder="120/80"' : ' inputmode="decimal"') + '></label>';
-    return '<h3 style="margin-top:18px">Vital signs</h3><p class="hint">Copy each line of the paper.</p>' + Array.from({ length: n }, (_, i) => '<div class="vl" data-line="' + (i + 1) + '" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px">' + ck(i + 1) + vs.map(k => c(i + 1, k)).join('') + '</div>').join('') + '<button type="button" class="ghost" data-act="sLine" id="moreL" style="margin-top:10px">Add another line</button>'; };
-  function lines() { const l = [...$('modal').querySelectorAll('.vl')]; $('modal').querySelectorAll('.lt').forEach(ckShow); l.forEach((e, i) => { if ([...e.querySelectorAll('input')].some(x => x.value)) shownLines = Math.max(shownLines, i + 1); }); l.forEach((e, i) => e.classList.toggle('hidden', i >= shownLines)); if ($('moreL')) $('moreL').classList.toggle('hidden', shownLines >= l.length); }
+  function ckRead(b) { const g = (k) => b.querySelector('[data-ck=' + k + ']').value, h = g('h'), m = g('m'); ckBox(b).value = !h && !m ? '' : h && m ? h + ':' + m : 'not finished'; ckNote(b); }
+  function ckNote(b) { const t = ckBox(b).value; b.querySelector('[data-cknow]').textContent = t && t === ckWas(b).value ? 'Set to the present time.' : ''; }
+  function ckShow(b) { const x = /^(\d\d):(\d\d)$/.exec(ckBox(b).value); ['h', 'm'].forEach((k, i) => { if (x) b.querySelector('[data-ck=' + k + ']').value = x[i + 1]; }); ckNote(b); }
+  /** Vital signs. All lines that show are used: the next one appears by itself, with no fixed end. now = the first time is set to the present. */
+  const VT = { bp: 'BP', temp: 'TEMP', rr: 'RR', hr: 'PR', spo2: 'SPO2' };
+  const oneLine = (i, now) => '<div class="vl" data-line="' + i + '" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px">' + clockBox('c' + i + '-t', (now === false ? 'Time on the paper' : 'Time') + ', line ' + i, now && i === 1) + PAPER_V.filter(k => on(vital(k)[3])).map(k => '<label style="margin:0;font-size:14px">' + VT[k] + '<input name="c' + i + '-' + k + '" aria-label="' + esc(vital(k)[1]) + ', line ' + i + '" autocomplete="off" maxlength="20"' + (k === 'bp' ? ' placeholder="120/80"' : ' inputmode="decimal"') + '></label>').join('') + '</div>';
+  function vitalLines(n, now) { const d = Storage_.get('draft', null), k = d && d.v ? linesIn(d.v) : 0; return '<h3 style="margin-top:18px">Vital signs</h3><p class="hint">' + (now === false ? 'Copy each line of the paper. ' : '') + 'More lines appear when these are used.</p><div id="vls" data-now="' + (now === false ? '' : '1') + '">' + Array.from({ length: Math.max(n, k) }, (_, i) => oneLine(i + 1, now)).join('') + '</div><button type="button" class="ghost" data-act="sLine" id="moreL" style="margin-top:10px">Add another line</button>'; }
+  function moreLine() { const b = $('vls'), n = b.children.length + 1; b.insertAdjacentHTML('beforeend', oneLine(n, b.dataset.now ? true : false)); }
+  function lines() { const b = $('vls'); $('modal').querySelectorAll('.lt').forEach(ckShow); if (b && b.children.length < 60 && [...b.children].every(e => [...e.querySelectorAll('input:not([type=hidden])')].some(x => x.value))) moreLine(); }
   /** Firebase tells this page at once when something changes. This looks if the signal is still there, and if the day is over. */
+  setInterval(() => { if (SCRIBE && me && !sheet && !document.hidden && hereNow(me.station).length) s.draw(); }, 60000);
   async function check(now) { if (!me && !stale || document.hidden || busy) return; if (Date.now() - okAt > STALE && !stale && !sheet) { stale = true; Storage_.receive([], true); await refresh(); draw(); } if (now !== true && Date.now() - okAt < CHECK) return; if (now === true && Date.now() - okAt < 3000) return; try { await load(); } catch (e) { s.stop(e); } }
   function gate(m, retry) {
     if (m) said = m; $('who').textContent = ''; $('right').innerHTML = '';
@@ -1759,7 +1826,7 @@ const Scribe_ = (() => {
     $('left').innerHTML = '<div class="box empty">Checking where you are deployed…</div>';
     try { await take(await C.load()); said = ''; } catch (e) { if (e.code) C.leave(); gate(e.code ? e.message : 'No signal. Try again, or keep using the papers.', !e.code); }
   }
-  s.ckRead = ckRead;
+  Object.assign(s, { ckRead, vitalLines, lines, clockBox });
   return s;
 })();
 
@@ -1787,7 +1854,7 @@ setInterval(() => { if (!me || SCRIBE) return; const now = Date.now(); if (tab =
 
 // ---------- Every button ----------
 const cur = () => db.out[db.find(open_)], rowOf = (p, id) => p.vitals.concat(p.care).find(r => r.id === id);
-const ACT = Object.assign({}, REPORT_ACT, SETUP_ACT, PAPER_ACT, PAPERS_ACT, Scribe_.act, {
+const ACT = Object.assign({}, REPORT_ACT, SETUP_ACT, PAPER_ACT, PAPERS_ACT, Scribe_.act, IN_ACT, {
   device: () => device(), new: newForm, close: () => { if (!me || !isStation(me.station)) return say_('Choose who is using this device and the station to begin.'); if (sheet && sheet.save && sheet.dirty) { $('msg').innerHTML = '<div class="note" role="alert"><b>Discard what you typed?</b><div class="row"><button type="button" data-act="discard">Discard</button><button type="button" class="ghost" data-act="keepOn">Keep typing</button></div></div>'; $('msg').scrollIntoView({ block: 'nearest' }); return; } closeSheet(); }, discard: () => closeSheet(), keepOn: () => { $('msg').innerHTML = ''; }, back: () => { open_ = null; try { history.pushState(null, '', '#list'); } catch (e) { location.hash = 'list'; } draw(); scrollTo(0, 0); },
   tab: (b) => { tab = b.dataset.v; if (tab === 'papers' || tab === 'totals') Host_.reload(true); if (innerWidth < 900) open_ = null; toHash(); if (tab === 'list') $('left').innerHTML = ''; draw(); scrollTo(0, 0); },
   open: (b) => { closeSheet(); if (tab !== 'list') $('left').innerHTML = ''; go(b.dataset.p); },
@@ -1818,8 +1885,8 @@ const ACT = Object.assign({}, REPORT_ACT, SETUP_ACT, PAPER_ACT, PAPERS_ACT, Scri
 const FORMS = { tally: () => { tab = 'totals'; draw(); tallyForm(); }, new: newForm, vitals: vitalsForm, care: careForm, end: endForm, sec: secForm, back: () => ACT.cameBack() };
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && ACT[b.dataset.act] && !busy) { e.preventDefault(); const r = ACT[b.dataset.act](b); if (r && r.then) { busy = true; r.finally(() => { busy = false; }); } } });
 document.addEventListener('submit', (e) => { e.preventDefault(); submit(false); });
-document.addEventListener('input', (e) => { const x = e.target; if (x.id === 'q') { filt.q = x.value; return drawList(); } if (x.dataset.tp) tmRead(x.closest('[data-tm]')); if (x.dataset.ck) Scribe_.ckRead(x.closest('.lt')); if (x.name === 'ageG') ageShow(); if (sheet) { sheet.dirty = true; if (x.name === 'type') ftype(); if (x.name === 'group') sheet.groupSet = true; if (x.name === 'complaint') suggest(); if (sheet.pid || sheet.key === 'new') showIfs(sheet.pid ? db.out[db.find(sheet.pid)] : null); keepDraft(); if (sheet.key === 'new') { clearTimeout(lookAlike.t); lookAlike.t = setTimeout(lookAlike, 250); } endHosp(); } });
-document.addEventListener('change', (e) => { const x = e.target; if (x.dataset.clk || x.name === 'carr' || x.name === 'cendt') { const t = readClock(x.value, '2027-01-07'); if (t) { x.value = clock(t); keepDraft(); } } if (x.id === 'fs') { filt.station = x.value; drawList(); } if (x.id === 'fo') { filt.status = x.value; drawList(); } if (x.id === 'td') { tday = x.value; drawTotals(); } if (x.dataset.ch && CHANGE[x.dataset.ch]) CHANGE[x.dataset.ch](x); });
+document.addEventListener('input', (e) => { const x = e.target; if (x.id === 'q') { filt.q = x.value; return drawList(); } if (x.dataset.tp) tmRead(x.closest('[data-tm]')); if (x.dataset.ck) Scribe_.ckRead(x.closest('.lt')); if (x.closest && x.closest('.vl')) Scribe_.lines(); if (x.name === 'ageG') ageShow(); if (x.dataset.bd) bdRead(x.closest('[data-bday]')); if (sheet) { sheet.dirty = true; if (x.name === 'type') ftype(); if (x.name === 'group') sheet.groupSet = true; if (x.name === 'complaint') suggest(); if (sheet.pid || sheet.key === 'new') showIfs(sheet.pid ? db.out[db.find(sheet.pid)] : null); keepDraft(); if (sheet.key === 'new') { clearTimeout(lookAlike.t); lookAlike.t = setTimeout(lookAlike, 250); } endHosp(); } });
+document.addEventListener('change', (e) => { const x = e.target; if (x.id === 'fs') { filt.station = x.value; drawList(); } if (x.id === 'fo') { filt.status = x.value; drawList(); } if (x.id === 'td') { tday = x.value; drawTotals(); } if (x.dataset.ch && CHANGE[x.dataset.ch]) CHANGE[x.dataset.ch](x); });
 document.addEventListener('keydown', (e) => {
   if (!sheet) return; if (e.key === 'Escape' && me) { e.preventDefault(); ACT.close(); }
   if (e.key === 'Tab') { const f = [...$('modal').querySelectorAll('button,input:not([type=hidden]),select,textarea')].filter(x => !x.disabled && x.offsetParent); if (!f.length) return; if (e.shiftKey && (document.activeElement === f[0] || document.activeElement === $('st'))) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } }
