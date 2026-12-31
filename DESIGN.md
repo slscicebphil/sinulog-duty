@@ -95,6 +95,7 @@ The switch is `patients` in `settings/main`: `{ on, real, approvedBy, approvedOn
 | `scribemail/<fingerprint>` | `{ vid }`. The fingerprint is SHA-256 of an email in lower case; the email itself is never saved. Only people who gave consent, only emails that nobody shares | Admins; everyone their own | Admins, when the people are loaded |
 | `scribes/<ID>` | the permission of a Scribe: `{ on, day, station, stationName, name, dayName, real, closed, ends, at, by }` | officers, the pass, that Scribe | officers and the pass (not for themselves) |
 | `settings/scribes` | `{ ids }`: who can be chosen | officers, the pass | Admins |
+| (0.18) details from last time | After Same person: `set` entries with `data.from = { at, no, pid }` bring old details over, each one shown as Not asked yet with its date. A `confirm` entry with `data.of` = asked again, still right. None and No known allergies are never brought over; an earlier allergy that is not in today’s record always shows in red | | |
 | `patientlink/<id>` | two records are the same person, or surely not | officers | officers add |
 | `watch/<id>` | private notes about a patient | Admins and the main Incident Commander, never the shared owner account | the same. Delete: as patients |
 | `watchkey/<id>` | only that there is a note | officers | Admins and the main Incident Commander |
@@ -115,7 +116,7 @@ The switch is `patients` in `settings/main`: `{ on, real, approvedBy, approvedOn
 The switch is `logistics` in `settings/main`: `{ on }`. Missing = OFF. While OFF no page loads any of its files, and the rules refuse every reading and saving (an Admin can still see it, for the backup). Officers only, on the Base laptop and on the website's Logistics page: the one-day pass opens nothing, the scanner never loads it. Screens since 0.10: kits with slots, containers (`box`), categories (`way`).
 | Path | Holds | Read | Write |
 | --- | --- | --- | --- |
-| `logi/<id>` | one action: `{ kind, d (text), by, srv }`. What `d` holds for each kind is in the first comment of `logistics/book.js` | officers | officers add, with their own email and Google's time; from a backup by two people. Never changed. Delete: Admins, only before the first duty day or after the last one |
+| `logi/<id>` | one action: `{ kind, d (text), by, srv }`. What `d` holds for each kind is in the first comment of `logistics/book.js` | officers | officers add, with their own email and Google's time; from a backup by two people. Never changed. Delete: Admins, only before the first duty day or after the last one, and with two people (0.18) |
 | `logipics/<id>` | `{ pic, by, srv }`: a small JPG as text, 90 KB at most. Firebase's photo storage needs the paid plan | officers, one at a time | the same |
 - **Nothing is a constant.** Ways of leaving, items, kits and pieces are records of the kind `set`, made by the officers. The four usual ways are only offered with a button.
 - **Worked out, never stored:** `logistics/book.js` plays all records in the order of Google's time and gives what is where, what was used and what is missing. A count that finds less: `gone` and `slow` things were used, `back` and `swap` things are missing.

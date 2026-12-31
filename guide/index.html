@@ -122,6 +122,7 @@ const GUIDE = [
     ['The patient goes', 'Tap <b>Patient left</b> and say where they went. If nothing was noted for 30 minutes, the page asks <b>Still here?</b>'],
     ['Copy a paper', 'Tap <b>Copy a paper</b> and type what is on it, with the times on the paper. Write the number on the paper: no number means not copied yet.'],
     ['Seen before', 'On the dashboard, open <b>Menu</b> > <b>Patients and papers</b>, then the patient. <b>Look in earlier days and years</b> shows visits that may be the same person. Check with the patient, then press <b>Same person</b> or <b>Not the same</b>. You can undo it.'],
+    ['Use the details from last time', 'After <b>Same person</b>, press <b>Use the details from last time</b> and untick what you don’t want. Only empty boxes are filled. Each detail is marked <b>Not asked yet</b> with the day and time it is from. Ask the patient, then press <b>Asked: all still right</b>, or correct it. Allergies from before always show in red. The complaint, vitals and care always start new.'],
     ['A private note', 'If it says there is a private note, ask an Admin or the Incident Commander. Only they can read and write notes. Write facts only: the date and what was seen. Always check the patient first.'],
     ['Someone died', 'Choose <b>Taken to hospital or clinic</b> or <b>Just left</b>, and tell Base. Base writes it under Incidents in the daily report.'],
     ['No signal', 'If it says NOT saved, keep the page open or write it on paper, and press Save again when the signal is back.'],
@@ -141,6 +142,8 @@ const GUIDE = [
     ['Something is broken', 'Open the kit, tap the slot, tap its code, then <b>Replace</b>. A good one takes its place and the broken one is marked.'],
     ['Things that went out without a kit', 'They are under <b>Away</b>. Press <b>Came back</b> and type how many came back.'],
     ['No signal', 'If it says NOT saved, press <b>Save</b> again later, or write it on paper. Nothing is sent by itself.'],
+    ['Delete something', 'Open <b>Set up</b>, press the card, for example <b>Items</b>, then <b>Delete</b> beside the line. The page says what happens first. An item goes from everywhere: containers, kits and their slots. What is in a kit or container you delete goes back to the stockpile. Deleting can’t be undone.'],
+    ['Warn when it runs low', 'Open the item, press <b>Change it</b>, and choose a number under <b>Warn when it runs low?</b> You can leave it at No warning.'],
     ['A mistake', 'Open <b>History</b> and press <b>Undo</b>. Never type a patient’s name in Logistics.']]],
   ['One-day laptop pass', [
     ['What it is', 'Someone who is not an officer can run the Base laptop for one day. They see no health details and no emergency contacts, and can’t open the Admin page, Edit Mode or the daily report.'],
@@ -162,7 +165,7 @@ const GUIDE = [
     ['4 and 5. Dates, officers, Incident Commander', 'Read them and press the button when they are right.'],
     ['6. The final check', 'Do it after the last practice scan. On the day before the first duty day, practice stops at 6 PM: scans made after that are not kept. Nobody can change this. At midnight it ends by itself, and every scan of a duty day is real.']]],
   ['Admin: what needs two people', [
-    ['Which buttons', list('Finalize the IDs', 'Add or remove an Admin', 'Restore a backup', 'Allow real patients', 'Delete patient records')],
+    ['Which buttons', list('Finalize the IDs', 'Add or remove an Admin', 'Restore a backup', 'Allow real patients', 'Delete patient records', 'Empty Logistics')],
     ['How', 'Press the button. The second person signs in on the same device with their own Google Account, only to confirm. You stay signed in.'],
     ['When you are not together', 'For real patients, the final IDs and Admins: press <b>Ask someone on another phone</b> and send them the link. They open it in Chrome or Safari, sign in with their own Google Account, and answer within a day. Real patients and Admins change as soon as another Admin says yes. The final IDs: open the Admin page on the same device again and press <b>Finish</b>, within a day.'],
     ['How long it lasts', 'On the same device, the second person has 15 minutes to confirm. It counts for one time only: the next button asks again.'],

@@ -13,7 +13,7 @@
 </script>
 <link rel="icon" href="../scanner/icon-192.png">
 <!--
-  Patient records, a module of Sinulog Duty v0.17.0. Made by tools/build.js from tools/patients-page.html: change that file.
+  Patient records, a module of Sinulog Duty v0.18.0. Made by tools/build.js from tools/patients-page.html: change that file.
   Nothing about a patient is kept on the device: it is on the screen only while the page is open.
 -->
 <style>
@@ -516,9 +516,10 @@ function ageRange(a) {
 function build(entries, noPairs) {
   const seen = new Set(), list = entries.filter(e => e && e.id && !seen.has(e.id) && seen.add(e.id)).sort((a, b) => a.entered - b.entered || (a.id < b.id ? -1 : 1));
   const byPid = {}, root = {}, undone = new Set(), apart = new Set(), linkList = [];
+  list.forEach(e => { if (e.kind === 'undo') undone.add(e.data.entry); });
   list.forEach(e => {
     if (e.kind === 'new') root[e.pid] = e.pid;
-    if (e.kind === 'undo') undone.add(e.data.entry);
+    if (e.kind === 'set' && e.data.from && undone.has(e.id)) return;          // details of an earlier visit, and it was somebody else after all
     (byPid[e.pid] = byPid[e.pid] || []).push(e);
   });
   const find = (p) => { while (root[p] && root[p] !== p) p = root[p]; return p; };
@@ -564,7 +565,7 @@ function record_(pid, pids, byPid, merges, find) {
     const d = e.data || {};
     if (e.kind === 'new') { own[e.pid] = d.no; items[e.id + '#end'] = { id: e.id + '#end', f: 'end', v: null, e }; if (d.carriedFrom) p.carriedFrom = { pid: d.carriedFrom, no: d.carriedNo }; }
     if (e.kind === 'renumber') own[e.pid + '+'] = d.no;
-    if (e.kind === 'confirm') p.confirmed = true;
+    if (e.kind === 'confirm' && !d.of) p.confirmed = true;
     if (d.fields) Object.keys(d.fields).forEach(f => { items[e.id + '#' + f] = { id: e.id + '#' + f, f, v: d.fields[f], e }; });
     if (d.over) Object.values(d.over).forEach(ids => ids.forEach(i => gone.add(i)));
     if (e.kind === 'vitals' || e.kind === 'care') rows[e.id] = { id: e.id, kind: e.kind, at: e.at, by: e.by, d, e, edits: [] };
@@ -803,6 +804,7 @@ function handover(p, now) {
   const seen = (f) => (on(fld(f)) && !SET.copy) || p.get(f).length, met = (f) => { const s = fld(f).show; return !s || p.get(f).length || hasAns(p, s.f, s.is); }, last = ['contact', 'phone', 'arrived'];
   add('Station', 'station'); L.push('Arrived: ' + full(p.arrived));
   SET.sections.forEach(s => { const l = fieldsOf(s.id).filter(f => !last.includes(f) && f !== 'group' && f !== 'checkAt' && seen(f) && met(f)); if (!l.length) return; L.push('', s.label.toUpperCase()); l.forEach(f => add(fld(f).label, f)); });
+  SET.fields.filter(q => p.get(q.id).length).forEach(q => { const x = srcOf(p, q.id); if (x && !x.asked) L.push(q.label + ': from ' + full(x.at) + ', NOT asked again yet'); }); MORE.hand(p).forEach(x => L.push(x));
   p.visits.filter(q => q !== p && q.get('allergies').length && norm(q.text('allergies')) !== norm(p.text('allergies'))).forEach(q => L.push('Allergies on visit ' + q.visit + ' (' + q.no + '): ' + q.text('allergies').replace(/\n/g, ', ')));
   L.push('', 'VITALS' + (p.sets.length ? '' : ': none taken'));
   p.sets.slice().reverse().forEach(r => L.push('• ' + when(r.at) + ': ' + vitalsText(r.d) + (Object.keys(r.flags).length ? ' [NEEDS REVIEW: ' + Object.keys(r.flags).map(k => vital(k)[1] + ' ' + r.flags[k]).join(', ') + ']' : '')));
@@ -1050,8 +1052,8 @@ const Host_ = (() => {
 })();
 
 /** Places that patients/history.js fills in: earlier days and years, and private notes. It is loaded on the Base laptop only, never on a Scribe's phone. */
-const MORE = { fresh: async () => {}, context: () => {}, tags: () => '', top: () => '', box: () => '', form: () => '', has: () => false };
-if (!SCRIBE) { const s = document.createElement('script'); s.src = 'history.js?v=0.17.0'; document.head.append(s); }
+const MORE = { fresh: async () => {}, context: () => {}, tags: () => '', top: () => '', box: () => '', form: () => '', has: () => false, src: () => '', hand: () => [] };
+if (!SCRIBE) { const s = document.createElement('script'); s.src = 'history.js?v=0.18.0'; document.head.append(s); }
 
 // ---------- Saving (every screen saves through these three) ----------
 let setups = [], setupKey = null;
@@ -1203,9 +1205,12 @@ function drawList() {
 }
 
 // ---------- One record ----------
+/** A detail that came from an earlier Tour of Duty or day (patients/history.js, Use the details from last time): from when, and if somebody asked the patient. */
+const srcOf = (p, f) => { const i = (p.fields[f] || []).find(x => x.e && x.e.data && okObj(x.e.data.from) && okNum(x.e.data.from.at)); return i ? { at: i.e.data.from.at, asked: entries.some(x => x.kind === 'confirm' && x.data.of === i.e.id && p.pids.includes(x.pid)) } : null; };
+const srcTag = (p, f) => { const s = srcOf(p, f); return s ? '<div class="hint" data-src style="margin-top:4px">' + (s.asked ? '' : tag('Not asked yet', 'amb') + ' ') + 'From ' + esc(full(s.at)) + (s.asked ? ', asked again: still right' : '') + '</div>' : ''; };
 function drawRecord() {
   const p = db.out[db.find(open_)], R = $('right'); if (!p) { R.innerHTML = '<div class="box empty">Choose a patient from the list, or add a new one.</div>'; return; }
-  const now = Date.now(), dl = (fs) => '<dl class="kv">' + fs.map(f => '<dt>' + esc(fld(f).label) + '</dt><dd>' + (p.two.includes(f) ? tag('Check: two answers', 'amb') + '<ul>' + p.fields[f].shown.map(i => '<li>' + bullets(say(f, i.v)) + ' <span class="hint">' + esc(volName(i.e.by)) + ', ' + when(i.e.entered) + '</span></li>').join('') + '</ul><button class="ghost" data-act="pick" data-f="' + f + '">Choose the right answer</button>' : p.get(f).length ? bullets(say(f, p.val(f))) : '<span class="no">' + say(f, null) + '</span>') + '</dd>').join('') + '</dl>';
+  const now = Date.now(), dl = (fs) => '<dl class="kv">' + fs.map(f => '<dt>' + esc(fld(f).label) + '</dt><dd>' + (p.two.includes(f) ? tag('Check: two answers', 'amb') + '<ul>' + p.fields[f].shown.map(i => '<li>' + bullets(say(f, i.v)) + ' <span class="hint">' + esc(volName(i.e.by)) + ', ' + when(i.e.entered) + '</span></li>').join('') + '</ul><button class="ghost" data-act="pick" data-f="' + f + '">Choose the right answer</button>' : p.get(f).length ? bullets(say(f, p.val(f))) + srcTag(p, f) : '<span class="no">' + say(f, null) + '</span>') + '</dd>').join('') + '</dl>';
   const box = (t, act, btn, body, x) => '<section class="box"><div class="hd"><h2>' + t + '</h2>' + (btn ? '<button class="ghost" data-act="' + act + '" ' + (x || '') + '>' + btn + '</button>' : '') + '</div>' + body + '</section>';
   const pairs = db.pairs.filter(x => (x.a === p || x.b === p) && !MORE.has(p, x.a === p ? x.b : x.a)), rv = Object.keys(p.review), rc = p.get('recheck');
   const others = p.visits.filter(q => q !== p), alg = others.filter(q => q.get('allergies').length && norm(q.text('allergies')) !== norm(p.text('allergies')));
@@ -1760,7 +1765,7 @@ document.addEventListener('change', (e) => { const t = e.target; if (t.id === 'p
 const Scribe_ = (() => {
   const CHECK = 20000, STALE = 10 * MIN; let stillIn = [], okAt = 0, asking = null, stale = false, said = '', C = null, cN = 0, timer = 0;
   /** The connection (scribe.js). A failed start is tried again under another name, because a browser remembers a failed file. */
-  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.17.0' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
+  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.18.0' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
   /** Moved: who is still marked as here at the station before. While a form is open it waits until the form closes. */
   let left = []; const movedNote = () => { const l = left; left = []; if (!me || !l.length) return; openSheet({ title: 'You are now at ' + esc(stationName(me.station)), body: l.map(x => '<div class="note"><b>Still marked as here at ' + esc(x[1]) + ':</b><ul>' + x[2].map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>Tell the next Scribe there, or Base.</div>').join('') }); };
   /** Takes the tracker's answer: who, which station now, and today's patients there. */

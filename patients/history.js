@@ -3,6 +3,8 @@
  * only when the dashboard opened it, never on a Scribe's phone. It fills in the places called MORE. The other half is lib/patients-history.js.
  *  - Earlier records are read only after an officer pressed Look now. They are in memory only, apart from today's records, and gone when the page closes.
  *  - Same name and same birthday = "Same name and birthday". Without a birthday: name, fitting age and same sex = "May be". A person always decides.
+ *  - Use the details from last time (Fritz, 31 Dec 2026): only after Same person, only into empty places of today's record, only the lasting details (LAST), each with
+ *    its day and time (data.from = { at, no }). Never "None" or "No known allergies", never the complaint, vitals or care. The earlier record is not changed.
  *  - The decision is saved like the other ones: an entry 'visit' (same person) or 'apart' (not the same) with today's record. Undo is an entry too.
  * TAKE OUT: see lib/patients-history.js.
  */
@@ -65,7 +67,7 @@
       '<p style="margin-top:8px">Ask the patient. You decide.</p><div class="row"><button data-act="hSame" ' + x + '>Same person</button><button class="ghost" data-act="hNot" ' + x + '>Not the same</button></div></div>'; };
   MORE.has = (p, o) => (H.hits[p.pid] || []).some((h) => h.visits.some((q) => q.pid === o.pid));
   MORE.tags = (p) => ((H.hits[p.pid] || []).length ? tag('Seen on an earlier day?', 'amb') : '') + (keysOf(p).length ? tag('Private note', 'amb') : '');
-  MORE.top = (p) => noteLine(p) + (H.hits[p.pid] || []).slice(0, 5).map((h) => hitBox(p, h)).join('');
+  MORE.top = (p) => noteLine(p) + lastBox(p) + (H.hits[p.pid] || []).slice(0, 5).map((h) => hitBox(p, h)).join('');
   MORE.box = (p, box) => {
     const off = gone(), q = H.db && H.db.out[H.db.find(p.pid)], early = q ? q.visits.filter((v) => v !== q && !db.out[v.pid]) : [], links = entries.filter((e) => e.kind === 'visit' && !off.has(e.id) && p.pids.includes(e.pid) && !db.out[db.find(e.data.other)]);
     const nots = q ? entries.filter((e) => e.kind === 'apart' && !off.has(e.id) && p.pids.includes(e.pid) && H.oldPid.has(e.data.other) && !db.out[db.find(e.data.other)] && H.db.out[H.db.find(e.data.other)]) : [], nh = (H.hits[p.pid] || []).length, undo = (e) => { const o = q && H.db.out[H.db.find(e.data.other)]; return '<button class="ghost" style="margin-top:6px" data-act="hUndo" data-e="' + e.id + '">Undo' + (o ? ': ' + esc(o.no + ', ' + full(o.arrived).split(',')[0]) : '') + '</button>'; };
@@ -81,6 +83,24 @@
     return '<div class="note" data-hit><b>Seen before? ' + (h.same ? 'Same name and same birthday.' : 'This may be the same person.') + '</b>' + visitList(h.visits.slice(-2)) + '<p style="margin-top:8px">Save this patient first. Then the record asks if it is the same person.</p></div>';
   };
 
+  // ---------- Use the details from last time ----------
+  /** What lasts from one visit to the next. Not age, sex and name (the match itself), not pregnant (it changes). */
+  const LAST = ['birthday', 'address', 'mobile', 'allergies', 'meds', 'history', 'contact', 'phone'], NONE = /^(no|none|nothing|nil|n\/?a|not known|unknown|wala)\b/i;
+  const early_ = (p) => { const q = H.db && H.db.out[H.db.find(p.pid)]; return q ? q.visits.filter((v) => v !== q && !db.out[v.pid]).sort((a, b) => b.arrived - a.arrived) : []; };
+  const said = (v, f) => v.get(f).filter((x) => { const l = String(x).split('\n').map((y) => y.trim()).filter(Boolean); return l.length && !l.some((y) => NONE.test(y) || EMPTY.test(y)); });
+  /** [{ f, v, from }], the newest visit that has it. */
+  const lastTime = (p) => { const l = early_(p); return LAST.filter((f) => SET.fields.some((x) => x.id === f && on(x)) && !p.get(f).length).flatMap((f) => { const q = l.find((v) => said(v, f).length); if (!q) return []; const v = said(q, f); return [{ f, v: fld(f).type === 'lines' ? [...new Map(v.join('\n').split('\n').map((x) => x.trim()).filter(Boolean).map((x) => [norm(x), x])).values()].join('\n') : v[0], from: q }]; }); };
+  /** Allergies of an earlier visit that today's record doesn't have: always said, also when nothing was brought over. */
+  const algs = (p) => early_(p).filter((q) => said(q, 'allergies').length).map((q) => ({ q, l: said(q, 'allergies').join('\n').split('\n').map((x) => x.trim()).filter((x) => x && !p.get('allergies').join('\n').split('\n').some((y) => norm(y) === norm(x))) })).filter((x) => x.l.length);
+  const unasked = (p) => entries.filter((e) => e.kind === 'set' && e.data.from && p.pids.includes(e.pid) && Object.keys(e.data.fields).some((f) => (p.fields[f] || []).some((i) => i.e.id === e.id)) && !entries.some((c) => c.kind === 'confirm' && c.data.of === e.id));
+  const lastBox = (p) => {
+    const l = lastTime(p), a = algs(p), u = unasked(p), x = 'data-p="' + p.pid + '"';
+    return a.map((y) => '<div class="note red" data-alg><b>Allergies written on ' + esc(full(y.q.arrived)) + ':</b> ' + bullets(y.l.join('\n')) + '<div>Not in today’s record. Ask the patient.</div></div>').join('') +
+      (u.length ? '<div class="note" data-ask><b>Some details are from an earlier visit.</b> Ask the patient if they are still right. Wrong? Press Edit and correct it.<br><button class="ghost" data-act="hAsked" ' + x + '>Asked: all still right</button></div>' : '') +
+      (l.length ? '<div class="note" data-last><b>This person came before.</b> These details can be used again: ' + esc(l.map((y) => fld(y.f).label.toLowerCase()).join(', ')) + '.<br><button class="ghost" data-act="hLast" ' + x + '>Use the details from last time</button></div>' : '');
+  };
+  MORE.hand = (p) => algs(p).map((y) => 'Allergies written on ' + full(y.q.arrived) + ', not in today’s record: ' + y.l.join(', '));
+
   // ---------- Buttons ----------
   const why = (e) => (e.code ? esc(e.message) : '<b>No signal.</b> Try again.'), nice = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
   const byPid = (b) => db.out[db.find(b.dataset.p)];
@@ -93,7 +113,17 @@
     },
     hSame: (b) => commit(b.dataset.o.split(' ').map((o) => entry('visit', b.dataset.p, { other: o })), 'Saved: the same person'),
     hNot: (b) => commit(b.dataset.o.split(' ').map((o) => entry('apart', b.dataset.p, { other: o })), 'Saved: not the same person'),
-    hUndo: (b) => { const e = entries.find((x) => x.id === b.dataset.e); if (e) ask('Undo this decision?', 'The app will ask again if it is the same person.', 'Undo it', () => commit([entry('undo', e.pid, { entry: e.id })], 'Undone')); },
+    hLast: (b) => {
+      const p = byPid(b), l = lastTime(p); if (!l.length) return draw();
+      openSheet({ title: 'Use the details from last time?', label: 'Use the ticked ones', wide: true, body: '<p>Only what is empty today is filled in. Each one stays marked with the date it is from.</p>' + l.map((y) => '<label class="ck" style="align-items:flex-start"><input type="checkbox" name="hl" value="' + y.f + '" checked><span><b>' + esc(fld(y.f).label) + '</b><br>' + bullets(say(y.f, y.v)) + '<span class="hint" style="display:block">From ' + esc(full(y.from.arrived)) + '</span></span></label>').join('') + '<p class="hint" style="margin-top:8px">“None” and “No known allergies” are never brought over: ask again. The complaint, vitals and care always start new.</p>',
+        save: async (v) => {
+          const want = (v.hl || '').split('\n').filter(Boolean), now = byPid(b), by = new Map(); if (!want.length) return say_('Tick at least one, or press Cancel.');
+          lastTime(now).filter((y) => want.includes(y.f)).forEach((y) => { const k = y.from.pid; if (!by.has(k)) by.set(k, { q: y.from, fields: {}, over: {} }); by.get(k).fields[y.f] = y.v; by.get(k).over[y.f] = []; });
+          const list = [...by.values()].map((g, i) => entry('set', now.pid, { fields: g.fields, over: g.over, from: { at: g.q.arrived, no: g.q.no, pid: g.q.pid } }, 0, sheet.id + (i ? '-' + i : ''))); if (list.length && await commit(list, 'Saved. Now ask the patient if it is still right.')) closeSheet();
+        } });
+    },
+    hAsked: (b) => { const p = byPid(b); commit(unasked(p).map((e) => entry('confirm', p.pid, { of: e.id })), 'Saved'); },
+    hUndo: (b) => { const e = entries.find((x) => x.id === b.dataset.e); if (e) { const c = e.kind === 'visit' ? entries.filter((x) => x.kind === 'set' && x.pid === e.pid && x.data.from && x.data.from.pid === e.data.other && !gone().has(x.id)) : []; ask('Undo this decision?', 'The app will ask again if it is the same person.' + (c.length ? ' The details that were used from that visit are taken out too.' : ''), 'Undo it', () => commit([e].concat(c).map((x) => entry('undo', e.pid, { entry: x.id })), 'Undone')); } },
     hRead: async (b) => {
       const p = byPid(b); let r; try { r = await Host_.ask('note', { do: 'read', keys: keysOf(p) }); } catch (e) { if (e.code === 'NOTE_NO') { H.may = false; draw(); } return toast(e.code ? e.message : 'No signal. Try again.'); }
       openSheet({ title: 'Private notes, ' + esc(p.no), wide: true, body: '<p class="hint">Only Admins and the main Incident Commander can read this. Close it before you leave the laptop.</p>' + r.notes.map((n) => '<div class="box" data-n><p style="white-space:pre-line">' + esc(n.text) + '</p>' + (n.tags.length ? '<ul style="margin:8px 0 0;padding-left:20px">' + n.tags.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '') + '<p class="hint" style="margin-top:8px">' + esc(n.by) + '<br>' + esc(full(n.at)) + '</p></div>').join('') + (r.notes.length ? '' : '<p>No note is left.</p>'), foot: '<button type="button" data-act="hWrite" data-p="' + p.pid + '">Write another note</button>' });

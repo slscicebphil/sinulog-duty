@@ -49,14 +49,15 @@ export function workOut(records) {
   return s;
 }
 /** How many of an item are at a place. An item that is tracked one by one is counted by its pieces. */
-export const amount = (s, place, i) => ((s.item[i] || {}).one ? piecesAt(s, place, i).length : (s.has[place] || {})[i] || 0);
+/** Something that was deleted is nowhere, also after an old record is undone. */
+export const amount = (s, place, i) => ((s.item[i] || {}).off ? 0 : (s.item[i] || {}).one ? piecesAt(s, place, i).length : (s.has[place] || {})[i] || 0);
 export const piecesAt = (s, place, i) => Object.values(s.piece).filter((p) => !p.off && p.place === place && (!i || p.item === i)).sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true }));
 /** What is at a place: [{ i, n }], in the order of the names. */
 export function contents(s, place) {
-  const ids = new Set(Object.keys(s.has[place] || {}).filter((i) => s.has[place][i])); piecesAt(s, place).forEach((p) => ids.add(p.item));
+  const ids = new Set(Object.keys(s.has[place] || {}).filter((i) => s.has[place][i] && !(s.item[i] || {}).off)); piecesAt(s, place).forEach((p) => ids.add(p.item));
   return [...ids].map((i) => ({ i, n: amount(s, place, i) })).sort((a, b) => name(s, a.i).localeCompare(name(s, b.i)));
 }
-export const name = (s, i) => (s.item[i] || {}).name || '(removed item)';
+export const name = (s, i) => (s.item[i] || {}).name || '(deleted item)';
 export const alive = (s, what) => Object.values(s[what]).filter((x) => !x.off).sort((a, b) => String(a.name || a.code).localeCompare(String(b.name || b.code), undefined, { numeric: true }));
 /** Every place of the stockpile: things not put away yet, then the containers. */
 export const shelves = (s) => ['stock', ...Object.values(s.box).filter((b) => !b.off || piecesAt(s, 'box:' + b.key).length || Object.values(s.has['box:' + b.key] || {}).some((n) => n)).sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true })).map((b) => 'box:' + b.key)];          // a removed one still counts while something is in it (after an Undo)
@@ -69,7 +70,7 @@ export function takeFrom(s, i, n) {
   shelves(s).map((p) => ({ p, n: amount(s, p, i) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).forEach((x) => { if (n > 0) { const k = Math.min(n, x.n); out.push({ p: x.p, n: k }); n -= k; } }); return out;
 }
 /** What a kit still needs to be full: [{ i, want, have, need, stock }]. */
-export const refill = (s, k) => ((s.kit[k] || {}).list || []).filter((l) => l.n > 0).map((l) => { const have = amount(s, 'kit:' + k, l.i); return { i: l.i, want: l.n, have, need: Math.max(0, l.n - have), stock: stockOf(s, l.i) }; });
+export const refill = (s, k) => ((s.kit[k] || {}).list || []).filter((l) => l.n > 0 && !(s.item[l.i] || {}).off).map((l) => { const have = amount(s, 'kit:' + k, l.i); return { i: l.i, want: l.n, have, need: Math.max(0, l.n - have), stock: stockOf(s, l.i) }; });
 /** Items at or under their warning level, or under zero (then someone has to count again). */
 export const low = (s) => alive(s, 'item').map((i) => ({ i: i.key, n: stockOf(s, i.key), at: +i.low || 0, again: shelves(s).some((p) => amount(s, p, i.key) < 0) })).filter((x) => x.again || (x.at > 0 && x.n <= x.at));
 /** Everything that is not at Base now. */
@@ -132,7 +133,7 @@ export function tell(s, e, label, person) {
   if (e.kind === 'go') return { text: kit(d.kit) + (d.to === 'BASE' ? ' came back to Base' : ' went to ' + label('at:' + d.to) + who), items: [] };
   if (e.kind === 'state') return { text: codes(s, d.piece) + ' is now: ' + d.state, items: [] };
   if (e.kind === 'undo') { const o = s.log.find((x) => x.id === d.of); return { text: 'Undone: ' + (o ? tell(s, o, label, person).text : 'an earlier record'), items: [] }; }
-  const v = d.v || {}, x = (s[d.what] || {})[d.key] || {}, n = x.name || x.code || ''; return { text: v.off ? n + ' was removed' : v.off === false ? n + ' was put back' : e.fresh ? 'New ' + ({ way: 'category', item: 'item', box: 'container', kit: 'kit', piece: 'piece' }[d.what] || 'record') + ': ' + n : n + ' was changed', items: [] };
+  const v = d.v || {}, x = (s[d.what] || {})[d.key] || {}, n = x.name || x.code || ''; return { text: v.off ? n + ' was deleted' : v.off === false ? n + ' was put back' : e.fresh ? 'New ' + ({ way: 'category', item: 'item', box: 'container', kit: 'kit', piece: 'piece' }[d.what] || 'record') + ': ' + n : n + ' was changed', items: [] };
 }
 /** The History: what was saved together is one entry, newest first. { id, t, by, list, undone, can (Undo is possible) }. */
 export function entries(s) {
@@ -142,6 +143,7 @@ export function entries(s) {
 /** One entry in plain words. */
 export function tellAll(s, g, label, person) {
   const l = g.list, f = l[0], d = f.d; if (l.length === 1) return tell(s, f, label, person);
+  const off = l.find((e) => e.kind === 'set' && e.d.what !== 'piece' && (e.d.v || {}).off); if (off) return { text: tell(s, off, label, person).text, items: l.filter((e) => e.kind === 'move' && e.d.to === 'stock').map((e) => tell(s, e, label, person).text) };          // deleted: how it was emptied is not told line by line
   const kinds = new Set(l.map((e) => e.kind)), stock = (p) => p === 'stock' || /^box:/.test(p), what = (e) => [...(e.d.lines || []).map((x) => x.n + ' ' + name(s, x.i)), ...(e.d.pieces || []).map((k) => named(s, k))];
   const swap = l.find((e) => e.d.how === 'replace'); if (swap) return { text: tell(s, swap, label, person).text, items: l.filter((e) => e !== swap).map((e) => tell(s, e, label, person).text) };
   if (kinds.size === 1 && kinds.has('move') && /^kit:/.test(d.to) && l.every((e) => e.d.to === d.to && stock(e.d.from))) return { text: label(d.to) + ' was filled', items: l.flatMap((e) => what(e).map((x) => x + ' from ' + label(e.d.from))) };
