@@ -40,12 +40,13 @@ service cloud.firestore {
 
     // ---------- Two people for the crucial buttons ----------
     // One Admin starts (pair/<action>), a second person signs in beside them and confirms: another Admin, or the main Incident Commander. Good for 30 minutes.
+    // For 'real', 'ids' and 'admin' the second person may also confirm on their own phone, anywhere (far): a day to answer, and a day to finish after it. Either of the two may finish: it runs on the phone of the second person when they are an Admin.
     // The shared owner account can neither start nor confirm. Everything that is confirmed is written in pairlog, which nobody can change.
     // The actions: patients (delete records or notes of patients), ids (finalize the IDs), restore (a backup), real (allow real patients), admin (add or remove an Admin).
     function adminOne() { return !owner() && verified() && myself().active == true && myself().manage == true; }
     function mainIc() { return !owner() && verified() && myself().active == true && myself().get('vid', '') != '' && myself().vid == config().get('mainIc', ''); }
     function pairOf(action) { return get(/databases/$(database)/documents/pair/$(action)).data; }
-    function both(action) { return adminOne() && pairOf(action).by == me() && pairOf(action).second != '' && pairOf(action).second != me() && pairOf(action).secondAt > request.time - duration.value(30, 'm'); }
+    function both(action) { return adminOne() && pairOf(action).second != '' && pairOf(action).second != pairOf(action).by && (pairOf(action).by == me() || (pairOf(action).get('far', false) && pairOf(action).second == me())) && pairOf(action).secondAt > request.time - (pairOf(action).get('far', false) ? duration.value(24, 'h') : duration.value(30, 'm')); }
     function bothFor(action, what) { return both(action) && pairOf(action).what == what; }
 
     // ---------- The practice lock ----------
@@ -101,7 +102,7 @@ service cloud.firestore {
 
     // ---------- One record each: people, settings, module switches ----------
     match /roster/main { allow get: if staff(); allow create, update: if manager() && goodDays() && goodIds(); }   // never deleted: it says which days are real
-    match /settings/main { allow get: if staff(); allow create, update: if manager() && goodApproval() && (!turnsReal() || both('real')); }        // never deleted
+    match /settings/main { allow get: if staff(); allow create, update: if manager() && goodApproval() && (!turnsReal() || (both('real') && realAsAsked())); }        // never deleted
     match /settings/scribes { allow get: if staff(); allow write: if manager(); }                                     // patient module: the IDs that can be a Scribe
     // The final IDs with the tracker's keys (emails), so that loading the people again keeps them. Admins only.
     match /settings/final { allow get: if manager(); allow create, update: if both('ids'); }
@@ -163,6 +164,8 @@ service cloud.firestore {
     function pm() { return get(/databases/$(database)/documents/settings/main).data.get('patients', {}); }
     function pOn() { return pm().get('on', false) == true; }
     function goodApproval() { return new().get('patients', {}).get('real', false) != true || (new().patients.approvedBy is string && new().patients.approvedBy.size() >= 3 && new().patients.approvedOn.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
+    // Asked from far: only what the second person read may be saved.
+    function realAsAsked() { return !pairOf('real').get('far', false) || pairOf('real').what == 'Approved by ' + new().patients.approvedBy + ', ' + new().patients.approvedOn; }
     function turnsReal() { return new().get('patients', {}).get('real', false) == true && (resource == null || old().get('patients', {}).get('real', false) != true); }
     function today() { return dayOf(request.time); }
     function realDay(d) { return d in list().dutyDates || d in list().get('oldDays', []); }
@@ -246,9 +249,11 @@ service cloud.firestore {
     // ---------- Two people: who started, who confirmed ----------
     match /pair/{action} {
       allow get: if officer();
-      allow create, update: if action in ['patients', 'ids', 'restore', 'real', 'admin'] && (starts() || confirms());
-      function starts() { return adminOne() && new().keys().hasOnly(['by', 'at', 'what', 'second', 'secondAt', 'log']) && new().by == me() && new().at == request.time && new().second == '' && new().what is string && new().what.size() <= 300; }
-      function confirms() { return resource != null && (adminOne() || mainIc()) && old().by != me() && old().second == '' && old().at > request.time - duration.value(15, 'm') && new().diff(old()).affectedKeys().hasOnly(['second', 'secondAt', 'log'])
+      allow create, update: if action in ['patients', 'ids', 'restore', 'real', 'admin'] && (starts() || confirms() || refuses());
+      function starts() { return adminOne() && new().keys().hasOnly(['by', 'at', 'what', 'second', 'secondAt', 'log', 'far', 'tell']) && (new().get('far', false) == false || (new().far == true && action in ['real', 'ids', 'admin'])) && new().get('tell', '') is string && new().get('tell', '').size() <= 600 && new().by == me() && new().at == request.time && new().second == '' && new().what is string && new().what.size() <= 300; }
+      function open() { return resource != null && (adminOne() || mainIc()) && old().by != me() && old().second == '' && old().get('no', '') == '' && old().at > request.time - (old().get('far', false) ? duration.value(24, 'h') : duration.value(15, 'm')); }
+      function refuses() { return open() && new().diff(old()).affectedKeys().hasOnly(['no']) && new().no == me(); }
+      function confirms() { return open() && new().diff(old()).affectedKeys().hasOnly(['second', 'secondAt', 'log'])
         && new().second == me() && new().secondAt == request.time && logged(new().log); }
       function logged(id) { return !exists(/databases/$(database)/documents/pairlog/$(id)) && getAfter(/databases/$(database)/documents/pairlog/$(id)).data.second == me() && getAfter(/databases/$(database)/documents/pairlog/$(id)).data.action == action; }
     }
