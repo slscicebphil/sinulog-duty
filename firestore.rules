@@ -237,7 +237,7 @@ service cloud.firestore {
       function practiceNote() { return manager() && practiceDay(old().day); }
     }
     match /watchkey/{id} {
-      allow read: if officer() && pOn();
+      allow read: if manager() || (officer() && pOn());
       allow create, update: if mayNote() && pOn() && new().by == me() && new().srv == request.time && new().keys().hasOnly(['key', 'pid', 'n', 'last', 'day', 'by', 'srv']);
       allow delete: if manager() && (practiceDay(old().day) || both('patients'));
     }
