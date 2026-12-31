@@ -275,9 +275,11 @@ service cloud.firestore {
       allow create: if request.auth != null && new().keys().hasOnly(['q', 'name', 'state', 'uid', 'day', 'at']) && new().state == 'asked' && new().uid == request.auth.uid && new().at == request.time && new().day == today()
         && new().q is string && new().q.size() >= 5 && new().q.size() <= 300 && new().name is string && new().name.size() <= 40
         && getAfter(/databases/$(database)/documents/faqdev/$(request.auth.uid)).data.last == id && getAfter(/databases/$(database)/documents/faqday/$(today())).data.last == id;
-      allow update: if manager() && new().by == me() && new().uid == old().uid && new().q is string && new().state in ['asked', 'check', 'official', 'closed'];
+      allow update: if manager() && !new().keys().hasAny(['by', 'answeredBy']) && getAfter(/databases/$(database)/documents/faqby/$(id)).data.by == me() && new().uid == old().uid && new().q is string && new().state in ['asked', 'check', 'official', 'closed'];
       allow delete: if manager();
     }
+    // Which Admin answered: apart, because the one who asked may read their own question.
+    match /faqby/{id} { allow read, delete: if manager(); allow create, update: if manager() && new().by == me() && new().keys().hasOnly(['by', 'name', 'answered', 'at']); }
     // 5 questions a day for a device, 100 for everyone together, so that a flood can't use up the free plan.
     match /faqdev/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
