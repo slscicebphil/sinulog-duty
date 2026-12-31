@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="../scanner/icon-192.png">
 <title>Sinulog Duty guide</title>
-<!-- The guide for officers and maintainers. All words are in GUIDE below. The QR codes are made from this page's own address, so they stay right if the pages move. -->
+<!-- The guide for officers and Admins. All words are in GUIDE below. The QR codes are made from this page's own address, so they stay right if the pages move. -->
 <style>
   :root { --navy:#1b2a5c; --muted:#5b6779; --line:#cbd5e1; }
   * { box-sizing:border-box; }
@@ -32,11 +32,11 @@
 </style>
 </head>
 <body>
-<header><a class="home" href="/team/">Home</a><h1>Sinulog Duty <span data-year></span> guide</h1><p>For officers and maintainers of Surf Life Saving Cebu</p></header>
+<header><a class="home" href="/team/">Home</a><h1>Sinulog Duty <span data-year></span> guide</h1><p>For officers and Admins of Surf Life Saving Cebu</p></header>
 <main>
   <section>
     <h2>Open the apps</h2>
-    <p>Point a phone’s camera at a code, or tap the button. Sign in with the Google Account that a maintainer approved.</p>
+    <p>Point a phone’s camera at a code, or tap the button. Sign in with the Google Account that an Admin approved.</p>
     <div class="apps" id="apps"></div>
   </section>
   <section id="steps">
@@ -52,7 +52,7 @@
 <script>
 const SCAN = new URL('../scanner/', location.href).href, DASH = new URL('../dashboard/', location.href).href, HOME = new URL('../', location.href).href, TEAM = new URL('/team/', location.href).href;
 const link = (u, t) => '<a href="' + u + '" target="_blank" rel="noopener">' + t + '</a>', list = (...x) => '<ul>' + x.map((y) => '<li>' + y + '</li>').join('') + '</ul>';
-const APPS = [['Team page', 'Start here: one sign-in, and a button for every app', TEAM], ['Phone scanner', 'For officers who scan ID cards', SCAN], ['Map dashboard', 'For the Base laptop', DASH], ['Maintainer page', 'People, officers, hours and backups', HOME]];
+const APPS = [['Team page', 'Start here: one sign-in, and a button for every app', TEAM], ['Phone scanner', 'For officers who scan ID cards', SCAN], ['Map dashboard', 'For the Base laptop', DASH], ['Admin page', 'People, officers, hours and backups', HOME]];
 const GUIDE = [
   ['Install on an iPhone', [
     ['Open the team page in Safari', 'Open ' + link(TEAM, 'the team page') + ' in Safari, not in Messenger’s own browser.'],
@@ -67,10 +67,10 @@ const GUIDE = [
     ['Open the scanner once', 'Tap <b>Scanner</b>, then <b>Start scanning</b>, then <b>Allow</b> the camera. Do this while you have internet. After that it also works with no signal.'],
     ['The old scanner icon', 'If you have one: open it, go to <b>Sync</b> and wait for <b>Everything is sent</b>. Then remove that icon.']]],
   ['Move between the apps', [
-    ['One sign-in', 'Sign in once on the ' + link(TEAM, 'team page') + '. The scanner, the duty map, Logistics and the maintainer page then know you.'],
+    ['One sign-in', 'Sign in once on the ' + link(TEAM, 'team page') + '. The scanner, the duty map, Logistics and the Admin page then know you.'],
     ['Home', 'Every app has a <b>Home</b> button. It takes you back to the team page. Scans that wait to be sent stay safe.'],
     ['Another Google Account', 'On the team page, open <b>Account</b>. Don’t do this on the Base laptop during duty: it also changes the duty map.'],
-    ['It says you have no access', 'Ask a maintainer to check the exact email of your Google Account.']]],
+    ['It says you have no access', 'Ask an Admin to check the exact email of your Google Account.']]],
   ['Scan people', [
     ['Before you leave for duty', 'Open the scanner once with signal, so the newest list of people is on your phone.'],
     ['Time in', 'Tap <b>Start scanning</b> and point at the QR code. The phone shows the name and asks. Check that it is really them, then tap <b>Time in now</b>. Nothing is saved before you tap. The earliest time in counts.'],
@@ -86,14 +86,14 @@ const GUIDE = [
     ['Send people', 'Click the place and press <b>Deploy here…</b>. Tick the people, give each one a role, then press <b>Deploy</b>.'],
     ['Fill an empty role', 'The card of each place lists every role, filled or not. Press <b>Assign…</b> beside an empty one and choose the person.'],
     ['Time people in when they arrive', 'Scan them when they come, not hours later: a scanned card is saved at once. If you type a name and choose it, the laptop asks <b>Time in or time out?</b> first. If a phone also scanned them, the earliest time counts.'],
-    ['Time out without a time in', 'Choose <b>Time out: they are leaving</b>. It counts when the time in arrives from a phone. If none arrives in 10 minutes, the bell says so. If nobody scanned them when they came, give a maintainer their name and arrival time.'],
+    ['Time out without a time in', 'Choose <b>Time out: they are leaving</b>. It counts when the time in arrives from a phone. If none arrives in 10 minutes, the bell says so. If nobody scanned them when they came, give an Admin their name and arrival time.'],
     ['Excused', 'Someone who must leave for a while first talks to the Incident Commander. Open their card and press <b>Excuse for a while…</b>. They can be away for up to 1 hour 30 minutes, not past 10 PM, and can’t be deployed. The laptop warns 15 minutes before.'],
     ['Back from Excused', 'Open their card, press <b>Back at Base, or more time…</b>, then <b>Back at Base now</b>. Only this laptop can. If they don’t come back, their hours end when they were excused. The time away is not counted.'],
     ['Timed out by mistake', 'Open their card and press <b>Timed out by mistake…</b>. No time is lost.'],
     ['Radio calls', 'Press <b>Field</b> for roll calls, requests and announcements. Stations report by radio, and you type it in.'],
     ['The TV', 'Press <b>Open TV view</b> and drag that window to the TV. It never shows health details.']]],
   ['Who can change the duty map', [
-    ['Two ways', 'Normally every officer can change it. A maintainer can limit it: ' + link(HOME, 'maintainer page') + ', <b>Duty map: who can change it</b>, <b>Turn ON</b>.'],
+    ['Two ways', 'Normally every officer can change it. An Admin can limit it: ' + link(HOME, 'Admin page') + ', <b>Duty map: who can change it</b>, <b>Turn ON</b>.'],
     ['When it is limited', 'Only the ticked officers, the main Incident Commander, and a stand-in while they hold the role can change the map. The one-day pass works as before.'],
     ['Everyone else', 'They see <b>View only</b>: the TV view on a laptop, the map or the list of places on a phone. It can be about 90 seconds old. They can still scan.'],
     ['To undo', 'Press <b>Turn OFF</b> in the same place. Every officer can change the map again.']]],
@@ -105,14 +105,14 @@ const GUIDE = [
     ['When the main one is back', 'The role goes back to the main Incident Commander by itself when they time in, or when they are back from Excused.'],
     ['What the role opens', 'No settings. Volunteers ask the Incident Commander for permission to be excused.']]],
   ['Scribe (only when patient records are on)', [
-    ['Before you start', 'A maintainer turns on <b>Patient records</b> on the maintainer page, presses <b>Load who can be a Scribe</b>, then saves the people. Real patients stay blocked until a maintainer allows them.'],
+    ['Before you start', 'An Admin turns on <b>Patient records</b> on the Admin page, presses <b>Load who can be a Scribe</b>, then saves the people. Real patients stay blocked until an Admin allows them.'],
     ['Choose a Scribe', 'On the Base laptop, send the volunteer to a station with the role <b>Scribe</b>. Two at most for each station. They need an email of their own, the one on their registration.'],
     ['The Scribe signs in', 'On the Base laptop: <b>Menu</b> > <b>Scribe QR code</b>. The Scribe scans it with their phone and signs in with that email. They see today’s papers of their own station only.'],
     ['Copy the paper', 'Copy each paper line, then press Save. Change the time to the time on the paper. If the age is not known, choose an age group.'],
     ['No signal', 'If it says NOT copied, it was not saved. Keep the paper, and press <b>Save</b> again when the signal is back.'],
     ['Before the papers go to the clinic', 'On the Base laptop: <b>Menu</b> > <b>Patients and papers</b>. The papers screen must say <b>All papers are copied</b>.']]],
   ['Logistics: the first time (only when it is on)', [
-    ['Open it', 'A maintainer turns it on: ' + link(HOME, 'maintainer page') + ', <b>Logistics</b>. On the Base laptop: <b>Menu</b> > <b>Logistics</b>. On a phone: <b>Logistics</b> on the ' + link(TEAM, 'team page') + '. Officers only.'],
+    ['Open it', 'An Admin turns it on: ' + link(HOME, 'Admin page') + ', <b>Logistics</b>. On the Base laptop: <b>Menu</b> > <b>Logistics</b>. On a phone: <b>Logistics</b> on the ' + link(TEAM, 'team page') + '. Officers only.'],
     ['Name the containers', 'Under <b>Set up</b>, press <b>New container</b> for each box or drawer of the stockpile. Write the same name on the box.'],
     ['Add the items', 'Press <b>New item</b>. Four short steps: the category, the name and picture, how many, then check. Only <b>Tools/Equipment</b> needs a picture. The app makes short codes for them, such as BPA-01: write the code on the thing.'],
     ['Count quickly', 'Press <b>Start counting</b> and choose a container. Type the numbers and press Enter to go to the next box.'],
@@ -128,7 +128,7 @@ const GUIDE = [
     ['No signal', 'If it says NOT saved, press <b>Save</b> again later, or write it on paper. Nothing is sent by itself.'],
     ['A mistake', 'Open <b>History</b> and press <b>Undo</b>. Never type a patient’s name in Logistics.']]],
   ['One-day laptop pass', [
-    ['What it is', 'Someone who is not an officer can run the Base laptop for one day. They see no health details and no emergency contacts, and can’t open the maintainer page, Edit Mode or the daily report.'],
+    ['What it is', 'Someone who is not an officer can run the Base laptop for one day. They see no health details and no emergency contacts, and can’t open the Admin page, Edit Mode or the daily report.'],
     ['Give it', 'The person times in first. On the dashboard: <b>Menu</b> > <b>One-day laptop pass…</b>. The Incident Commander or an officer with <b>Can give the pass</b> signs in, chooses the person, and types their Google email.'],
     ['They sign in', 'Press <b>Sign in as…</b>. What is waiting is sent first, then the last person’s copy is erased from the laptop.'],
     ['When an officer arrives', 'After an officer times in, the laptop asks <b>Take over?</b> They sign in with their own account, or press <b>Not now</b>.'],
@@ -137,28 +137,28 @@ const GUIDE = [
     ['After everyone has timed out', 'On the dashboard: <b>Menu</b> > <b>Daily report…</b>. Volunteers, hours, places and roles are filled in already.'],
     ['Type the rest', 'Patients and incidents as totals, supplies, expenses and remarks. Never type a patient’s name. An empty box prints “Not recorded”.'],
     ['Save it', 'Press <b>Print or save as PDF</b>. It is one A4 page. What you type stays on this laptop only.']]],
-  ['Maintainer: before a duty day', [
-    ['Load the newest people', 'Open the ' + link(HOME, 'maintainer page') + ', then <b>People</b>, and press <b>Load people from the tracker</b>. Read the preview before you save.'],
+  ['Admin: before a duty day', [
+    ['Load the newest people', 'Open the ' + link(HOME, 'Admin page') + ', then <b>People</b>, and press <b>Load people from the tracker</b>. Read the preview before you save.'],
     ['Correct a detail', 'Under <b>Corrections</b>, find the person and type the right value. It stays, also after the next load.'],
     ['Spare ID cards', 'On the same page, set <b>Spare ID cards in hand</b> to the number of cards you really have.'],
     ['Check the officers', 'On the same page, under <b>Officers</b>, check that everyone on duty is ticked Active. Do this the day before.'],
     ['Same version everywhere', 'On every phone, tap the yellow bar <b>Tap to update</b> if it shows. On the laptop, open the bell and press <b>Update now</b>. The version is at the bottom of each app.'],
     ['One practice scan', 'Do this on a day that is not a duty day. The orange bar must say <b>Practice</b>. Scan one card and check that the name shows on the laptop. On a duty day every scan is real, so never practise then.'],
-    ['Clear the practice records', 'First check that every phone says <b>Everything is sent</b>. Then open the ' + link(HOME, 'maintainer page') + ', <b>Practice records</b>, and press <b>See the practice records</b>. Read what goes, then press <b>Clear the practice records</b>. The records of duty days always stay.'],
+    ['Clear the practice records', 'First check that every phone says <b>Everything is sent</b>. Then open the ' + link(HOME, 'Admin page') + ', <b>Practice records</b>, and press <b>See the practice records</b>. Read what goes, then press <b>Clear the practice records</b>. The records of duty days always stay.'],
     ['Check the duty days', 'On the same page, open <b>Duty days</b>. If a date is wrong, correct the Duty Days tab in the tracker, then load the people again.']]],
-  ['Maintainer: after a duty day', [
+  ['Admin: after a duty day', [
     ['Everything is sent', 'Ask every officer to open <b>Sync</b> and check for <b>Everything is sent</b>.'],
     ['Nobody left on duty', 'On the dashboard, check who is still on duty, and that the Spare ID cards are back.'],
-    ['Save a backup', 'Open the ' + link(HOME, 'maintainer page') + ', then <b>Backup</b>, and press <b>Save a backup</b>.'],
+    ['Save a backup', 'Open the ' + link(HOME, 'Admin page') + ', then <b>Backup</b>, and press <b>Save a backup</b>.'],
     ['Hours for the tracker', 'Under <b>Hours</b>, choose the day and press <b>Save a file for the tracker</b>. Drag the file into Google Drive. In the tracker spreadsheet: <b>Tracker</b> > <b>Bring in records from Sinulog Duty</b>. The same file twice does no harm.'],
     ['Keep it private', 'Put the backup file in the group’s private Drive folder. It has names and health notes, so never send it in a group chat.']]],
   ['When something goes wrong', [
     ['One phone shows nothing new', 'Check its signal, then tap <b>Sync now</b>. If that fails, close the app and open it again.'],
-    ['It says you are not on the Officers list', 'Ask a maintainer to check your exact Google email under <b>Officers</b>. Scans that were not sent stay on the phone.'],
+    ['It says you are not on the Officers list', 'Ask an Admin to check your exact Google email under <b>Officers</b>. Scans that were not sent stay on the phone.'],
     ['Never do these while records are waiting', list('Don’t tap Erase', 'Don’t clear the browser’s data', 'Don’t remove the app')],
-    ['The orange Practice bar shows on a duty day', 'The date is missing from the list. Keep scanning: nothing is lost. A maintainer adds the date in the tracker’s Duty Days tab and loads the people again. The scans of that day then count.'],
+    ['The orange Practice bar shows on a duty day', 'The date is missing from the list. Keep scanning: nothing is lost. An Admin adds the date in the tracker’s Duty Days tab and loads the people again. The scans of that day then count.'],
     ['Everything stops updating', 'Keep scanning. If the free daily limit is used up, it starts again at 4 PM and the devices send what they kept.'],
-    ['Nothing works', 'Write the time, the ID and in or out on paper, and call a maintainer.']]]
+    ['Nothing works', 'Write the time, the ID and in or out on paper, and call an Admin.']]]
 ];
 const $ = (id) => document.getElementById(id); let g = 0, i = 0;
 $('apps').innerHTML = APPS.map(([t, d, u]) => { const q = qrcode(0, 'M'); q.addData(u); q.make(); return '<div class="app"><h3>' + t + '</h3><div class="muted">' + d + '</div>' + q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }) + '<small>' + u + '</small><a class="btn main" href="' + u + '" target="_blank" rel="noopener">Open</a></div>'; }).join('');

@@ -8,13 +8,14 @@
 <link rel="icon" href="scanner/icon-192.png">
 <title>Sinulog Duty</title>
 <!--
-  Sinulog Duty: the start page, for officers and maintainers. The scanner is in scanner/, the map dashboard in dashboard/, the shared parts in lib/.
-  Officers see how to open the apps. Maintainers also see people, officers, hours, backup, modules and clean-up.
+  Sinulog Duty: the start page, for officers and Admins. The scanner is in scanner/, the map dashboard in dashboard/, the shared parts in lib/.
+  Officers see how to open the apps. Admins also see people, officers, hours, backup, modules and clean-up.
 
   Who can get in: the officers list in Firebase and the access rules (firestore.rules), not this page. Hiding a section here is only for tidiness.
-  The tracker spreadsheet is only ever read, and only when a maintainer presses "Load people from the tracker". Its link is kept in Firebase.
+  The tracker spreadsheet is only ever read, and only when an Admin presses "Load people from the tracker". Its link is kept in Firebase.
   Never put a password, a key, a spreadsheet link or anyone's name or email in this file.
 
+  v0.11  31 Dec 2026 Get ready for duty, Finalize IDs, labels (lib/ready.js, final.js, names.js, labels.js); two people for the crucial buttons (lib/two.js); "Admin" is "Admin" now.
   v0.9.5 29 Dec 2026 Duty map: who can change it (tools/control.js). Starts OFF.
   v0.10.1  30 Dec 2026 A new choice here (Spare ID cards in hand, time rule, Main Incident Commander) or a new people list shows on an open dashboard at once.
   v0.10  29 Dec 2026 New Logistics screens.
@@ -71,16 +72,20 @@
   .hits button { width:100%; justify-content:flex-start; text-align:left; margin-top:6px; }
   input.typed { width:130px; text-transform:uppercase; }
   :focus-visible { outline:3px solid #f78c1e; outline-offset:2px; }
+  .over2 { position:fixed; inset:0; background:rgba(15,23,42,.6); display:flex; align-items:flex-start; justify-content:center; padding:24px 12px; overflow:auto; z-index:50; } .box2 { background:#fff; border-radius:14px; padding:18px; max-width:560px; width:100%; }
+  .box2 ul { list-style:disc; padding-left:20px; } .box2 li, .step ul:not(.people) li { border:0; padding:3px 0; } .step ul { list-style:disc; padding-left:20px; }
+  details.step { border:1px solid var(--line); border-radius:10px; padding:0 12px; margin:8px 0; } details.step[open] { padding-bottom:12px; border-color:var(--navy); } details.step > summary { border:0 !important; padding:10px 0 !important; margin:0 !important; width:100% !important; display:flex; flex-wrap:wrap; gap:0 12px; align-items:center; } details.step.ok { background:#f0fbf4; border-color:#86cfa0; } details.step.ok > summary b { color:#14532d; }
+  .askone { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:8px 0; } input.radio { width:22px; height:22px; min-height:0; flex:none; margin:0; accent-color:var(--navy); }
   [hidden] { display:none !important; }
 </style>
 </head>
 <body>
 <header><div><a class="home" href="/team/">Home</a><h1>Sinulog Duty <span data-year></span></h1><p>Surf Life Saving Cebu · Volunteer attendance and deployment</p></div></header>
 <main>
-  <section id="off" hidden><h2>Not connected to Firebase yet</h2><p>This app is almost ready. The maintainer still has to connect it to its Firebase project. After that, officers can sign in here.</p></section>
+  <section id="off" hidden><h2>Not connected to Firebase yet</h2><p>This app is almost ready. An Admin still has to connect it to its Firebase project. After that, officers can sign in here.</p></section>
   <section id="door">
     <h2>Sign in</h2>
-    <p id="who">Use the Google Account that a maintainer added for you.</p>
+    <p id="who">Use the Google Account that an Admin added for you.</p>
     <div class="row"><button id="in" class="main" disabled>Sign in with Google</button><button id="again" hidden>Check again</button><button id="out" hidden>Sign out</button></div>
     <div id="s1" class="st" role="status">Loading…</div>
   </section>
@@ -95,6 +100,13 @@
   <div id="stage" class="st" role="status"></div>
   <div id="remind" class="st bad" role="status"></div>
 
+  <details class="card" id="cReady" open><summary><h2>Get ready for duty</h2><span class="muted" id="hReady"></span></summary>
+    <p>Do these steps before the first duty day. They can be done on different days.</p>
+    <div id="readybox"></div>
+  </details>
+
+  <p class="muted" id="changesnote">Open dashboards update within seconds. Not showing? Press Menu &gt; Refresh now.</p>
+
   <details class="card" id="cPeople"><summary><h2>People</h2><span class="muted" id="hPeople"></span></summary>
     <label class="over" for="sheet">Link of the tracker spreadsheet</label>
     <input class="wide" id="sheet" type="url" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/…">
@@ -106,12 +118,13 @@
   </details>
 
   <details class="card" id="cOff"><summary><h2>Officers</h2><span class="muted" id="hOff"></span></summary>
-    <p><b>Active</b> can open the apps. <b>Maintainer</b> can also use everything on this page. <b>Approves waivers</b> can clear a person here with a waiver. <b>Can give the pass</b> can lend the Base laptop to someone for one day (dashboard, Menu). A tick is saved at once. Nobody can change their own.</p>
+    <p><b>Active</b> can open the apps. <b>Admin</b> can also use everything on this page; adding or taking away an Admin needs a second person. <b>Approves waivers</b> can clear a person here with a waiver. <b>Can give the pass</b> can lend the Base laptop to someone for one day (dashboard, Menu). A tick is saved at once. Nobody can change their own.</p>
     <ul id="offs" class="people"></ul>
     <h3>Add an officer</h3>
     <div class="row"><input id="oMail" type="email" autocomplete="off" placeholder="Google Account email" aria-label="Email of the new officer"><input id="oName" autocomplete="off" placeholder="Name" aria-label="Name of the new officer"><button id="oAdd">Add officer</button></div>
     <p class="muted">To use the tracker’s Officers tab, load people from the tracker. It shows who gets access and who loses it.</p>
     <div id="s3" class="st" role="status"></div>
+    <details id="twolog"><summary>What two people confirmed</summary><ul id="twolist"></ul></details>
   </details>
 
   <details class="card" id="cIc"><summary><h2>Main Incident Commander</h2><span class="muted" id="hIc"></span></summary>
@@ -230,6 +243,9 @@ import { makeFile } from './lib/handback.js';
 import { listDays, realDays, listWarning, daysGone } from './lib/practice.js';
 import { makeBackup, checkBackup, restoreBackup } from './lib/backup.js';
 import * as F from './lib/fb/firebase-firestore.js';
+import { apply } from './lib/final.js';
+import { twoPeople } from './lib/two.js';
+import { panel as readyPanel } from './lib/ready.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const $ = (id) => document.getElementById(id);
@@ -248,15 +264,15 @@ const act = (btn, out, fn) => { $(btn).onclick = async () => { $(btn).disabled =
 function showUse() { const u = B.usage(); $('use').textContent = 'This device today: ' + u.r + ' of 50,000 free reads and ' + u.w + ' of 20,000 free writes. All devices share those limits.'; }
 
 // ---------- Sign in ----------
-let me = null, people = null, officers = [], settings = {}, token = '', fixes = {};
+let me = null, people = null, officers = [], settings = {}, token = '', fixes = {}, final = null, ready = null;
 async function opened() {
   $('apps').hidden = $('boss').hidden = $('again').hidden = true; me = null;
   const u = await B.signedIn();
   $('in').hidden = !!u; $('in').disabled = false; $('out').hidden = !u;
-  if (!u) { $('who').textContent = 'Use the Google Account that a maintainer added for you.'; say('s1', ''); return; }
+  if (!u) { $('who').textContent = 'Use the Google Account that an Admin added for you.'; say('s1', ''); return; }
   $('who').textContent = 'Signed in as ' + u.email; say('s1', 'Checking your access…');
   try { me = await B.access(); }
-  catch (e) { $('again').hidden = false; return say('s1', e.code === 'NOT_OFFICER' ? 'You don\'t have access. Ask a maintainer to add ' + u.email + ', then press Check again.' : B.why(e), 'bad'); }
+  catch (e) { $('again').hidden = false; return say('s1', e.code === 'NOT_OFFICER' ? 'You don\'t have access. Ask an Admin to add ' + u.email + ', then press Check again.' : B.why(e), 'bad'); }
   me.email = String(me.email || u.email).toLowerCase();
   $('who').textContent = 'Signed in as ' + (me.name ? me.name + ' (' + me.email + ')' : me.email); say('s1', ''); $('apps').hidden = false;
   if (!me.manage) return;
@@ -266,13 +282,19 @@ act('in', 's1', async () => { say('s1', 'Waiting for the Google window…'); awa
 act('again', 's1', opened);
 act('out', 's1', async () => { token = ''; dropPreview(); closeAsks(); await B.signOut(); await opened(); });
 
-// ---------- What the maintainer sees ----------
+// ---------- What an Admin sees ----------
 let lastScan = 0;
 async function fill() {
   [settings, people, officers, fixes] = await Promise.all([B.readSettings(), B.getPeople(), B.readOfficers(), B.readFixes()]); settings = settings || {}; if (window.dutySeason && people) dutySeason.set(people.dutyYear);
+  final = people && people.final ? await B.readFinal() : null;
   lastScan = await newestScan().catch(() => 0);
   $('sheet').value = settings.sheet || ''; paint(); if (!people) $('cPeople').open = true;
+  if (!ready) ready = readyPanel($('readybox'), readyTools); else ready.draw();
 }
+const readyTools = { B, el, dayName, when, count, millis, now: () => ({ people, settings, officers }), final: () => (final && people && String(final.year) === String(people.dutyYear) ? final : null), head: (x) => { $('hReady').textContent = x; },
+  changed: async () => { await fill(); }, backup: () => backUp(true), tracker: async () => { if (fromFiles && Date.now() - fromFiles.at < 3600000) return { tabs: fromFiles.tabs, link: '' }; if (!settings.sheet && !$('sheet').value) { $('cPeople').open = true; throw new Error('Paste the link of the tracker in the part People first.'); } return trackerTabs(() => {}); },
+  save: async (tabs, f, link) => { const r = readTabs(tabs), gone = daysGone(people, r.people); if (gone.off.length) throw new Error('The Duty Days tab has fewer days than the app. Load the people again first, and look at the duty days.'); if (!r.people.noticeVersion) r.people.noticeVersion = people.noticeVersion || ''; if (!r.people.usableSpares) r.people.usableSpares = people.usableSpares || ''; await B.savePeople(r.people, undefined, { mails: r.mails, final: f }); if (link && link !== settings.sheet) await B.saveSettings({ sheet: link }); },
+  idsFile: async () => { const { idsFile } = await import('./lib/handback.js'); save('Final IDs for the tracker ' + final.year + ' ' + B.ymd(final.at) + '.json', JSON.stringify(idsFile(final, B.auth.app.options.projectId, B.VERSION)), 'application/json'); } };
 /** When the newest scan came in. Looks only at what came after the last backup. */
 async function newestScan() {
   const parts = [F.orderBy('srv', 'desc'), F.limit(25)], since = millis(settings.lastBackup); if (since) parts.unshift(F.where('srv', '>', F.Timestamp.fromMillis(since)));
@@ -301,15 +323,15 @@ function paint() {
 
 // ---------- People: load, look, save ----------
 const sheetId = (s) => { const m = String(s).match(/\/d\/([\w-]{20,})/) || String(s).trim().match(/^([\w-]{20,})$/); return m ? m[1] : ''; };
-act('load', 's2', async () => {
-  dropPreview();
+/** The tracker's tabs, read only. tell = where the progress is shown. */
+async function trackerTabs(tell) {
   const id = sheetId($('sheet').value); if (!id) { $('sheet').focus(); throw new Error('Paste the link of the tracker spreadsheet first. It starts with https://docs.google.com/spreadsheets/'); }
   if (!token) {
-    say('s2', 'Waiting for the Google window…');
+    tell('Waiting for the Google window…');
     const { GoogleAuthProvider, reauthenticateWithPopup } = await signInParts, p = new GoogleAuthProvider(); p.addScope(SCOPE); p.setCustomParameters({ login_hint: B.auth.currentUser.email });
     token = GoogleAuthProvider.credentialFromResult(await reauthenticateWithPopup(B.auth.currentUser, p)).accessToken;
   }
-  say('s2', 'Reading the tracker…');
+  tell('Reading the tracker…');
   const keys = Object.keys(TAB_NAMES), q = keys.map((k) => 'ranges=' + encodeURIComponent("'" + TAB_NAMES[k] + "'")).join('&');
   const res = await fetch('https://sheets.googleapis.com/v4/spreadsheets/' + id + '/values:batchGet?' + q + '&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING', { headers: { Authorization: 'Bearer ' + token } }).catch(() => { throw { code: 'network' }; });
   if (!res.ok) {
@@ -319,13 +341,14 @@ act('load', 's2', async () => {
       : res.status === 403 ? 'This Google Account cannot open that spreadsheet. Ask its owner to share it with you.' : res.status === 404 ? 'No spreadsheet was found at that link.' : tab ? 'The ' + tab + ' tab is missing from that spreadsheet. Is it the tracker?' : 'The spreadsheet could not be read (' + res.status + '). Try again in a minute.');
   }
   const got = (await res.json()).valueRanges || [], tabs = {}; keys.forEach((k, i) => { tabs[k] = (got[i] && got[i].values) || []; });
-  await preview(tabs, 'https://docs.google.com/spreadsheets/d/' + id + '/edit');
-});
+  return { tabs, link: 'https://docs.google.com/spreadsheets/d/' + id + '/edit' };
+}
+act('load', 's2', async () => { dropPreview(); const x = await trackerTabs((m) => say('s2', m)); await preview(x.tabs, x.link); });
 const signInParts = import('./lib/fb/firebase-auth.js');                       // loaded before the press, so the browser does not block the Google window
 signInParts.catch(() => {});
 
 // Files: each tab saved as CSV (File > Download > Comma-separated values). They may be chosen together or one by one.
-let fileTabs = {};
+let fileTabs = {}, fromFiles = null;                                      // fromFiles: Finalize IDs can use them too, for an hour
 $('pick').onclick = () => { $('files').value = ''; $('files').click(); };
 $('files').onchange = async () => {
   const list = [...$('files').files]; if (!list.length) return; dropPreview();
@@ -334,7 +357,7 @@ $('files').onchange = async () => {
     const have = Object.keys(TAB_NAMES).filter((k) => fileTabs[k]), need = ['ids', 'clean', 'days'].filter((k) => !fileTabs[k]);
     const words = (odd.length ? 'Not a tab of the tracker, so not used:\n' + odd.map((x) => '• ' + x).join('\n') + '\n' : '') + (have.length ? 'Ready:\n' + have.map((k) => '• ' + TAB_NAMES[k]).join('\n') + '\n' : '');
     if (need.length) return say('s2', words + 'Still needed:\n' + need.map((k) => '• ' + TAB_NAMES[k]).join('\n') + '\nIn the tracker, open each tab, then File > Download > Comma-separated values. Press Load from files again to add them.', odd.length ? 'bad' : 'warn');
-    const tabs = fileTabs; fileTabs = {}; await preview(tabs, ''); if (odd.length) say('s2', words.trim(), 'warn');
+    const tabs = fileTabs; fileTabs = {}; fromFiles = { tabs, at: Date.now() }; await preview(tabs, ''); if (odd.length) say('s2', words.trim(), 'warn');
   } catch (e) { fileTabs = {}; say('s2', B.why(e), 'bad'); }
 };
 
@@ -344,20 +367,25 @@ const more = (title, items) => { const d = el('details'), ul = el('ul'); d.appen
 const person = (p) => p.name + ' (' + p.id + ')';
 /** Who gets access and who loses it if the Officers tab is used. The person pressing the button never changes. */
 function officerChanges(list, goes = (x) => x) {
-  const now = {}, tab = {}, out = { writes: [], gain: [], lose: [], up: [], down: [] }; officers.forEach((o) => { now[o.email] = o; }); (list || []).forEach((o) => { tab[o.email] = o; });
+  const now = {}, tab = {}, out = { writes: [], gain: [], lose: [], up: [], down: [], admins: [] }; officers.forEach((o) => { now[o.email] = o; }); (list || []).forEach((o) => { tab[o.email] = o; });
   Object.values(tab).forEach((o) => {
     if (o.email === me.email) return; const was = now[o.email], pickOf = (k) => (o[k] === null || o[k] === undefined ? !!(was && was[k]) : o[k]), manage = pickOf('manage'), approve = pickOf('approve'), give = pickOf('give'), vid = o.vid || (was && was.vid && goes(was.vid)) || '', line = o.name + ' (' + o.email + ')';
     if (!was && !o.active) return; if (was && was.active === o.active && was.manage === manage && was.approve === approve && was.give === give && (was.vid ? goes(was.vid) : '') === vid && was.name === o.name) return;
     out.writes.push({ email: o.email, name: o.name, active: o.active, manage, approve, give, vid });
     if (o.active && give && !(was && was.give)) out.up.push(line + ': can give the one-day pass'); if (was && was.give && !give) out.down.push(line + ': can no longer give the one-day pass');
-    if (o.active && !(was && was.active)) out.gain.push(line + (manage ? ', as maintainer' : '')); if (!o.active && was && was.active) out.lose.push(line);
-    if (o.active && was && was.active) { if (manage && !was.manage) out.up.push(line + ': maintainer'); if (!manage && was.manage) out.down.push(line + ': no longer a maintainer'); }
+    if (o.active && !(was && was.active)) out.gain.push(line + (manage ? ', as Admin' : '')); if (!o.active && was && was.active) out.lose.push(line);
+    if (o.active && was && was.active) { if (manage && !was.manage) out.up.push(line + ': Admin'); if (!manage && was.manage) out.down.push(line + ': no longer an Admin'); }
   });
-  officers.filter((o) => o.active && !tab[o.email] && o.email !== me.email).forEach((o) => { out.writes.push({ email: o.email, active: false, manage: false, give: false, approve: false }); out.lose.push(o.name + ' (' + o.email + '), not in the tab'); });
+  // An Admin is added or taken away only under Officers, by two people: the tab never does it
+  out.writes = out.writes.filter((w) => { const was = now[w.email], a = !!(was && was.active && was.manage), b = !!(w.active && w.manage); if (a === b) return true; const line = w.name + ' (' + w.email + ')'; out.admins.push(line + (a ? ': stays an Admin' : ': not made an Admin')); ['gain', 'lose', 'up', 'down'].forEach((k) => { out[k] = out[k].filter((x) => !x.startsWith(line)); }); if (a) return false; w.manage = false; if (w.active && !(was && was.active)) out.gain.push(line); return w.active || !!was; });
+  officers.filter((o) => o.active && !tab[o.email] && !o.manage && o.email !== me.email).forEach((o) => { out.writes.push({ email: o.email, active: false, manage: false, give: false, approve: false }); out.lose.push(o.name + ' (' + o.email + '), not in the tab'); });
   return out;
 }
+/** The final IDs win over the numbers in the tracker, in the same year. */
+const yearOf = (tabs) => { const r = (tabs.settings || []).find((x) => /^duty year$/i.test(String(x[0]).trim())), m = r ? String(r[1]) : (String((tabs.ids || []).map((x) => x.join(' ')).join(' ')).match(/@(\d{4})-SLV/) || [])[1]; return String(m || '').replace(/\.0+$/, ''); };
+const withFinal = (tabs) => (final && String(final.year) === yearOf(tabs) ? apply(tabs, final) : tabs);
 async function preview(tabs, link) {
-  say('s2', 'Checking…');
+  say('s2', 'Checking…'); if (withFinal(tabs) !== tabs) { tabs = withFinal(tabs); }
   const r = readTabs(tabs), rep = r.report, mv = people && String(people.dutyYear || '') === String(r.people.dutyYear || '') ? moves(people, r.people, fixes) : { to: {}, lost: [] }, goes = (id) => mv.to[id] || (mv.lost.includes(id) ? '' : id), again = Object.keys(mv.to), kept = Object.fromEntries(Object.keys(fixes).filter(goes).map((id) => [goes(id), fixes[id]])), fixed = B.withFixes(r.people, kept), c = compare(people, fixed), taken = daysGone(people, r.people); let scans = null, held = null;
   if (taken.off.length) held = await B.countDays(taken.off).catch(() => null);
   if (!r.people.noticeVersion && people) r.people.noticeVersion = people.noticeVersion || '';
@@ -366,7 +394,7 @@ async function preview(tabs, link) {
   const here = new Set((scans || []).map((s) => s.vid)), lost = c.removed.filter((p) => here.has(p.id)), pv = $('pv'), wrap = [];
   const fact = (n, t) => { const d = el('div'); d.append(el('b', String(n)), document.createTextNode(t)); return d; }, facts = el('div', undefined, 'facts');
   facts.append(fact(rep.volunteers, 'volunteers'), fact(rep.doctors, 'doctors'), fact(rep.spare, 'Spare IDs'), fact(rep.cleared, 'cleared'), fact(rep.notCleared.length, 'not cleared'), fact(rep.noConsent.length, 'without consent'), fact(rep.minors.length, 'under 18'), fact(rep.days.count, 'duty days'));
-  wrap.push(el('h2', 'Check before saving'), facts);
+  wrap.push(el('h2', 'Check before saving'), facts); if (final && String(final.year) === String(r.people.dutyYear)) wrap.push(el('p', 'The IDs are the final ones. Names that are new in the tracker get no ID here: use Get ready for duty > Finalize the IDs.', 'muted'));
   if (rep.days.count) wrap.push(el('p', 'Duty days: ' + (rep.days.count === 1 ? dayName(rep.days.first) : dayName(rep.days.first) + ' to ' + dayName(rep.days.last)) + '.'));
   if (rep.test) wrap.push(el('p', count(rep.test, 'test ID is', 'test IDs are') + ' left out.', 'muted'));
   if (rep.notCleared.length) wrap.push(more('Not cleared (' + rep.notCleared.length + ')', rep.notCleared.map((p) => person(p) + (p.reason ? ': ' + p.reason : ''))));
@@ -403,6 +431,7 @@ async function preview(tabs, link) {
       const l = el('label', undefined, 'tick'); use = el('input'); use.type = 'checkbox'; use.id = 'useOff'; use.checked = !off.lose.length && !off.down.length; l.append(use, el('span', 'Use the tracker’s Officers tab')); wrap.push(l);
       [['Gets access', off.gain], ['Loses access', off.lose], ['Gets more rights', off.up], ['Loses a right', off.down]].forEach(([t, x], i) => { if (x.length) wrap.push(el('div', t + ':\n' + x.map((y) => '• ' + y).join('\n'), 'st ' + (i % 2 ? 'bad' : 'ok'))); });
       if (!off.gain.length && !off.lose.length && !off.up.length && !off.down.length) wrap.push(el('p', 'Only names, IDs or waiver ticks change.', 'muted'));
+      if (off.admins.length) wrap.push(el('div', 'Admins change only under Officers, with a second person:\n' + off.admins.map((y) => '• ' + y).join('\n'), 'st warn'));
       wrap.push(el('p', 'Your own access never changes here.', 'muted'));
     }
   }
@@ -435,10 +464,11 @@ function officerRow(o) {
   const tick = (key, word) => { const l = el('label', undefined, 'tick'), c = el('input'); c.type = 'checkbox'; c.checked = !!o[key]; c.disabled = self || (key !== 'active' && !o.active); c.setAttribute('aria-label', word + ': ' + (o.name || o.email));
     c.onchange = async () => {
       const next = Object.assign({}, o, { [key]: c.checked }); if (!next.active) next.manage = next.give = next.approve = false; c.disabled = true;
-      try { await B.saveOfficers([{ email: o.email, active: !!next.active, manage: !!next.manage, approve: !!next.approve, give: !!next.give }]); officers = officers.map((x) => x.email === o.email ? next : x); paint(); say('s3', (o.name || o.email) + (!next.active ? ' no longer has access.' : ' has access.' + (next.manage ? ' Maintainer.' : '') + (next.approve ? ' Approves waivers.' : '') + (next.give ? ' Can give the pass.' : '')), 'ok'); }
+      const was = !!(o.active && o.manage), is = !!(next.active && next.manage), write = () => B.saveOfficers([{ email: o.email, active: !!next.active, manage: !!next.manage, approve: !!next.approve, give: !!next.give }]);
+      try { if (was !== is) { if (!await twoPeople(B, 'admin', o.email, (is ? 'Make ' : 'Take away the Admin rights of ') + (o.name || o.email) + ' (' + o.email + ')' + (is ? ' an Admin.' : '.'), write)) { c.checked = !c.checked; c.disabled = false; return say('s3', 'Cancelled. Nothing was changed.'); } } else await write(); officers = officers.map((x) => x.email === o.email ? next : x); paint(); say('s3', (o.name || o.email) + (!next.active ? ' no longer has access.' : ' has access.' + (next.manage ? ' Admin.' : '') + (next.approve ? ' Approves waivers.' : '') + (next.give ? ' Can give the pass.' : '')), 'ok'); }
       catch (e) { c.checked = !c.checked; c.disabled = false; say('s3', B.why(e), 'bad'); }
     }; l.append(c, el('span', word)); return l; };
-  ticks.append(tick('active', 'Active'), tick('manage', 'Maintainer'), tick('approve', 'Approves waivers'), tick('give', 'Can give the pass'));
+  ticks.append(tick('active', 'Active'), tick('manage', 'Admin'), tick('approve', 'Approves waivers'), tick('give', 'Can give the pass'));
   // Their own ID: needed for the offer to take over the laptop, and for the Incident Commander to give a pass
   const link = el('span', undefined, 'muted'), hit = persons().find((p) => p.ID === o.vid), b = el('button', hit ? 'Change ID' : 'Link their ID'); link.textContent = hit ? 'ID: ' + hit.ID + ' ' + hit.Name + ' ' : 'No ID linked. ';
   b.onclick = () => { const i = el('input'); i.placeholder = 'ID, for example 001 (empty = none)'; const ok = el('button', 'Save'); link.replaceChildren(i, ok); i.focus();
@@ -450,7 +480,7 @@ act('oAdd', 's3', async () => {
   const email = $('oMail').value.trim().toLowerCase(), name = $('oName').value.replace(/\s+/g, ' ').trim();
   if (!/^[^@\s/]+@[^@\s/]+\.[a-z]{2,}$/.test(email)) throw new Error('Type the full email of their Google Account.'); if (!name) throw new Error('Type their name too.');
   const was = officers.find((o) => o.email === email); if (was) throw new Error((was.name || email) + ' is already on the list' + (was.active ? '.' : '. Tick Active to give access again.'));
-  const o = { email, name, active: true, manage: false, approve: false, give: false, vid: '' }; await B.saveOfficers([o]); officers.push(o); $('oMail').value = $('oName').value = ''; paint(); say('s3', name + ' can now sign in. Tick Maintainer if they should also use this page.', 'ok');
+  const o = { email, name, active: true, manage: false, approve: false, give: false, vid: '' }; await B.saveOfficers([o]); officers.push(o); $('oMail').value = $('oName').value = ''; paint(); say('s3', name + ' can now sign in. Tick Admin if they should also use this page.', 'ok');
 });
 
 // ---------- Main Incident Commander ----------
@@ -566,8 +596,8 @@ $('bfile').onchange = async () => {
 };
 $('rno').onclick = () => { backup = null; $('rs').hidden = true; say('s8', 'Cancelled. Nothing was changed.'); };
 act('rgo', 's8', async () => {
-  if (!backup) return; $('rno').disabled = true; say('s8', 'Restoring…');
-  try { const r = await restoreBackup(B, F, backup, { people: $('rp').checked, officers: $('ro').checked }, progress); backup = null; $('rs').hidden = true; await fill(); say('s8', 'Done. ' + count(r.added, 'record', 'records') + ' added, ' + r.already + ' already here' + (r.replaced ? ', ' + r.replaced + ' replaced' : '') + '.' + (r.notes || []).map((x) => '\n• ' + x).join(''), 'ok'); }
+  if (!backup) return; $('rno').disabled = true;
+  try { const r = await twoPeople(B, 'restore', 'Backup made ' + String(backup.madeAt || ''), 'Put back this backup: ' + $('rst').firstChild.textContent + '.', (tell) => { say('s8', 'Restoring…'); return restoreBackup(B, F, backup, { people: $('rp').checked, officers: $('ro').checked }, (a, b, c) => { progress(a, b, c); tell(a + (c ? ': ' + b + ' of ' + c : '') + '…'); }); }); if (!r) return say('s8', 'Cancelled. Nothing was changed.'); backup = null; $('rs').hidden = true; await fill(); say('s8', 'Done. ' + count(r.added, 'record', 'records') + ' added, ' + r.already + ' already here' + (r.replaced ? ', ' + r.replaced + ' replaced' : '') + '.' + (r.notes || []).map((x) => '\n• ' + x).join(''), 'ok'); }
   catch (e) { say('s8', 'The restore stopped. ' + B.why(e) + '\nIt is safe to press Restore again. Nothing is counted twice.', 'bad'); }
   finally { $('rno').disabled = false; }
 });
@@ -594,6 +624,9 @@ act('perf', 's9', async () => {
 });
 $('pfile').onclick = () => save('Sinulog Duty performance ' + report.day + '.json', JSON.stringify(Object.assign({ meaning: { tasks: TASKS, counts: COUNTS } }, report), null, 1), 'application/json');
 
+// ---------- What two people confirmed ----------
+$('twolog').ontoggle = async () => { if (!$('twolog').open) return; try { const { ACTIONS } = await import('./lib/two.js'), l = await B.pairLog(); $('twolist').replaceChildren(...(l.length ? l.map((x) => { const li = el('li'); li.append(el('b', (ACTIONS[x.action] || x.action) + ': ' + x.what), el('span', when(x.at) + ' · started by ' + x.by + ' · confirmed by ' + x.second, 'muted')); return li; }) : [el('li', 'Nothing yet.')])); } catch (e) { $('twolist').replaceChildren(el('li', B.why(e))); } };
+
 // ---------- Modules: loaded when the section is opened ----------
 let modsOn = false;
 $('cMods').ontoggle = async () => { if (!$('cMods').open || modsOn) return; modsOn = true; try { (await import('./lib/modpanel.js')).panel($('modlist'), B, F); } catch (e) { modsOn = false; $('modlist').replaceChildren(el('div', B.why(e), 'st bad')); } };
@@ -610,7 +643,8 @@ $('cLogi').ontoggle = async () => { if (!$('cLogi').open || logiOpen) return; lo
 function closeAsks() { $('sure').hidden = true; $('layt').checked = false; }
 $('no').onclick = () => { closeAsks(); say('s10', 'Cancelled. Nothing was cleared.'); };
 act('clr', 's10', async () => {
-  closeAsks(); say('s10', 'Looking…'); const p = await B.practicePlan(), c = p.counts, box = $('suret'), ul = (l) => { const u = el('ul'); u.append(...l.map((x) => el('li', x))); return u; };
+  closeAsks(); const chk = (settings.ready || {}).check; if (!chk || !(millis(settings.lastBackup) > chk.at)) throw new Error('First check the practice scans and save a backup: Get ready for duty, step 1.');
+  say('s10', 'Looking…'); const p = await B.practicePlan(), c = p.counts, box = $('suret'), ul = (l) => { const u = el('ul'); u.append(...l.map((x) => el('li', x))); return u; };
   const kept = c.keptWalkins + c.keptLinks;
   if (!c.records && !p.extra.length && !c.layout) return say('s10', 'There are no practice records to clear.' + (kept ? ' ' + kept + ' walk-ins or Spare ID links of practice days stay, because a duty day uses them.' : ''), 'ok');
   box.replaceChildren(ul([...p.days.map((d) => dayName(d.day) + ': ' + count(d.scans, 'scan', 'scans') + ', ' + count(d.actions, 'other action', 'other actions')), ...(c.walkins ? [count(c.walkins, 'practice walk-in', 'practice walk-ins')] : []), ...(c.links ? [count(c.links, 'practice Spare ID link', 'practice Spare ID links')] : []), ...(c.patients ? [count(c.patients, 'made-up patient', 'made-up patients')] : [])]),

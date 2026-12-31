@@ -13,7 +13,7 @@
 </script>
 <link rel="icon" href="../scanner/icon-192.png">
 <!--
-  Patient records, a module of Sinulog Duty v0.10.1. Made by tools/build.js from patient app 0.6. Change tools/patients.js, not this file.
+  Patient records, a module of Sinulog Duty v0.11.0. Made by tools/build.js from patient app 0.6. Change tools/patients.js, not this file.
   Nothing about a patient is kept on the device: it is on the screen only while the page is open.
 -->
 <style>
@@ -115,7 +115,7 @@ body.scribe nav,body.scribe #right{display:none}body.scribe .wrap{max-width:640p
 // 1. SETTINGS
 // ====================================================================================================================
 const APP_VERSION = '0.6';
-/** true only on a duty day, after a maintainer typed who approved real patients. Firebase refuses them otherwise, whatever this page says. */
+/** true only on a duty day, after an Admin typed who approved real patients. Firebase refuses them otherwise, whatever this page says. */
 let REAL_PATIENTS = false;
 function setReal(r) { REAL_PATIENTS = r === true; const b = typeof document !== 'undefined' && document.getElementById('test'); if (b) b.style.display = REAL_PATIENTS ? 'none' : ''; }
 
@@ -124,7 +124,7 @@ function setReal(r) { REAL_PATIENTS = r === true; const b = typeof document !== 
 let PLACES = [['BASE', 'Base', 'Base'], ['S1', 'Station 1', 'Station'], ['S2', 'Station 2', 'Station'], ['S3', 'Station 3', 'Station'], ['S4', 'Station 4', 'Station'],
   ['S5', 'Station 5', 'Station'], ['S6', 'Station 6', 'Station'], ['S7', 'Station 7', 'Station'], ['S8', 'Station 8', 'Station'], ['CA', 'Center Aisle', 'Position'],
   ['SP1', 'Spotter 1', 'Position'], ['SP2', 'Spotter 2', 'Position'], ['SP3', 'Spotter 3', 'Position'], ['SP4', 'Spotter 4', 'Position'], ['PM', 'Porta Mayor', 'Position']];
-/** Only stations can hold patients (decided by the maintainer, 23 Dec 2026). Every list to choose from uses this one, never PLACES. */
+/** Only stations can hold patients (decided by an Admin, 23 Dec 2026). Every list to choose from uses this one, never PLACES. */
 let STATIONS = PLACES.filter(p => p[2] === 'Station');
 const isStation = (code) => STATIONS.some(s => s[0] === code);
 
@@ -1685,7 +1685,7 @@ document.addEventListener('change', (e) => { const t = e.target; if (t.id === 'p
 const Scribe_ = (() => {
   const CHECK = 20000, STALE = 10 * MIN; let okAt = 0, asking = null, stale = false, said = '', C = null, cN = 0, timer = 0;
   /** The connection (scribe.js). A failed start is tried again under another name, because a browser remembers a failed file. */
-  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.10.1' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
+  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.11.0' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
   /** Takes the tracker's answer: who, which station now, and today's patients there. */
   async function take(d) {
     const was = me && me.station; setReal(d.real); useContext({ places: d.places, days: [[d.day, d.dayName || 'Duty day']], volunteers: [[d.who.id, d.who.name, 'Scribe']] });

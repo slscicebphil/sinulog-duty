@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <title>SLSCI Sinulog ToD</title>
 <!--
-  Sinulog Duty scanner v0.10.1. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty scanner v0.11.0. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -244,7 +244,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these two lines at handover) ----------------
-const APP_VERSION = 'Duty 0.10.1';
+const APP_VERSION = 'Duty 0.11.0';
 const TEST = false;
 const PREFIX = 'duty.scan.';
 let bridgeP = null, bridgeN = 0;
@@ -344,7 +344,7 @@ const cap = (s) => { s = String(s || '').trim().replace(/\s+/g, ' ');   // "dela
 /** v1.4: the tracker can store Sex from back end v0.15 on; until then the field stays hidden, so nothing typed is lost. */
 const hasSex = () => { const v = String((data && data.version) || '0').split('.').map(Number); return v[0] > 0 || (v[1] || 0) >= 15; };
 /** Back on duty needs back end v0.16. */
-/** One time in and one time out a day (the maintainer page can switch it off). Then nobody comes back by a scan; Excused is for that, on the Base laptop. */
+/** One time in and one time out a day (the Admin page can switch it off). Then nobody comes back by a scan; Excused is for that, on the Base laptop. */
 const oneOut = () => !!(data && (data.oneOut !== undefined ? data.oneOut : data.rules && data.rules.oneOut));
 const hasBack = () => !oneOut() && (() => { const v = String((data && data.version) || '0').split('.').map(Number); return v[0] > 0 || (v[1] || 0) >= 16; })();
 const sexOptions = (sel) => '<option value="">Not given</option>' + ['Male', 'Female'].map(x => `<option${x === sel ? ' selected' : ''}>${x}</option>`).join('');
@@ -468,7 +468,7 @@ function decide(scanned, holder, t, link) {
     feedback('repeat'); showResult(card, link ? 'Spare ID given. They are already recorded.' : 'Already recorded ' + Math.max(1, Math.round((t - lastMine) / 60000)) + ' min ago: nothing new was saved', false); return;
   }
   if (!st.tin) {
-    // an old copy may not know they are already on duty, so the officer can always say they are leaving (asked for by the maintainer, 29 December)
+    // an old copy may not know they are already on duty, so the officer can always say they are leaving (asked for by an Admin, 29 December)
     const old = noNews();
     feedback(card.warnings.length ? 'warn' : 'ok');
     openSheet(`<h2>Time in?</h2>${who(card)}
@@ -523,7 +523,7 @@ function noTimeInSheet() {
     <div class="row" style="margin-top:8px"><button data-came="${i}">They were arriving: time in at ${hhmm(x.at)}</button><button class="ghost" data-gone="${i}">They really left</button></div></div>`).join('')}<div class="actions"><button class="ghost" id="nt-x">Decide later</button></div>`);
   const done = (x) => { store.set('asked', store.get('asked', []).slice(-300).concat(hist.filter(h => h.holder === x.h.holder && h.action === 'Out').map(h => h.scanId))); };
   $('sheet').querySelectorAll('[data-came]').forEach(b => b.onclick = () => { const x = list[b.dataset.came]; done(x); record(x.h.id, x.h.holder, x.at + 1000, 'In', '', 'Was arriving; time out pressed by mistake'); feedback('ok'); noTimeInSheet(); });
-  $('sheet').querySelectorAll('[data-gone]').forEach(b => b.onclick = () => { const x = list[b.dataset.gone]; done(x); openSheet('<h2>Tell Base</h2><p><b>' + esc(nameOf(x.h.holder)) + '</b> left at ' + hhmm(x.at) + ', but nobody timed them in. Give Base their name and the time they arrived, so that a maintainer can add their hours.</p><div class="actions"><button id="nt-ok">OK</button></div>'); $('nt-ok').onclick = noTimeInSheet; });
+  $('sheet').querySelectorAll('[data-gone]').forEach(b => b.onclick = () => { const x = list[b.dataset.gone]; done(x); openSheet('<h2>Tell Base</h2><p><b>' + esc(nameOf(x.h.holder)) + '</b> left at ' + hhmm(x.at) + ', but nobody timed them in. Give Base their name and the time they arrived, so that an Admin can add their hours.</p><div class="actions"><button id="nt-ok">OK</button></div>'); $('nt-ok').onclick = noTimeInSheet; });
   $('nt-x').onclick = closeSheet;
 }
 function alreadySheet() {
@@ -683,7 +683,7 @@ function makeLink(card, holder, t) {
 // ---------------- Walk-ins ----------------
 const NOTICE = () => `<div class="sens" style="font-size:14px"><b>Data Privacy notice (${esc((data && data.noticeVersion) || 'v1')})</b><br>
   Surf Life Saving Cebu collects your name, mobile number, health notes and emergency contact for this Tour of Duty:
-  attendance, your safety while on duty, deployment and certificates. Only officers and the tracker's maintainers see them.
+  attendance, your safety while on duty, deployment and certificates. Only officers and the tracker's Admins see them.
   You may ask to see, correct or delete your details. <a href="../privacy.html" target="_blank">Read the full notice</a>.</div>
   <label class="check"><input type="checkbox" id="cs-w"> I agree to Surf Life Saving Cebu collecting and using my details for this Tour of Duty. <span class="hint">(walk-in ticks)</span></label>
   <label class="check"><input type="checkbox" id="cs-o"> I explained this notice and witnessed their consent. <span class="hint">(officer ticks)</span></label>`;
@@ -884,12 +884,12 @@ $('btn-home').addEventListener('click', async (e) => {
   e.preventDefault(); let kept = false; try { kept = !!(await caches.match('/team/')); } catch (x) { /* no offline files */ }
   if (kept) location.href = '/team/'; else toast('No internet. The home page opens when you are connected again.');
 });
-/** Signed in, but not approved: no sign-in button here. A maintainer adds the account, or the person chooses another one on the Account page. */
+/** Signed in, but not approved: no sign-in button here. An Admin adds the account, or the person chooses another one on the Account page. */
 async function noAccess() {
   let mail = ''; try { mail = (await bridge()).me(); } catch (e) { /* no internet */ }
   if (session) return;
   $('gate-title').textContent = 'You don\'t have access';
-  $('gate-text').textContent = (mail ? mail + ' is signed in on this phone, but it' : 'This account') + ' is not on the list of approved officers. Ask a maintainer to add it.';
+  $('gate-text').textContent = (mail ? mail + ' is signed in on this phone, but it' : 'This account') + ' is not on the list of approved officers. Ask an Admin to add it.';
   $('gbtn').innerHTML = '<div class="noacc"><button class="dark" id="na-again" style="min-height:46px;padding:10px 18px">Check again</button><a href="/account/">Wrong Google Account? Open your account</a></div>';
   $('na-again').onclick = async () => { try { if (!(await bridge()).me()) { showGate('Sign in', 'Officers only. Sign in once with internet.'); return; } } catch (e) { toast('No internet. Try again.'); return; } $('na-again').disabled = true; $('na-again').textContent = 'Checking…'; session = { token: 'firebase', exp: Date.now() + 60 * 86400000 }; store.set('session', session); auth = { email: (await bridge()).me() }; store.set('auth', auth); syncNow(true); };
 }
@@ -927,6 +927,7 @@ let duty = store.get('duty', null);
 function forgetSent() { const w = new Set(queue.links.map(l => l.linkId)); links = links.filter(l => w.has(l.linkId)); store.set('links', links); hist = hist.filter(h => !h.sent); store.set('hist', hist); }
 function setDuty(b) { const s = b.dutyInfo(); if (s && JSON.stringify(s) !== JSON.stringify(duty)) { if (duty && duty.epoch !== s.epoch) forgetSent(); duty = s; store.set('duty', s); render(); } }
 const isPractice = (d) => !!duty && !duty.days.includes(d ? ymd(d) : ymd(Date.now()));
+const lockNow = () => { const t = new Date(Date.now() + 28800000), next = new Date(Date.now() + 115200000).toISOString().slice(0, 10); return !!duty && !!duty.first && t.getUTCHours() >= 18 && duty.first === next && isPractice(); };        // the practice lock (firestore.rules)
 const practiceTag = (d) => isPractice(d) ? '<span class="practice">Practice</span>' : '';
 
 /** Firebase says something changed somewhere: show it at once. */
@@ -1000,7 +1001,7 @@ function wipe(reason) {
     reason === 'removed' ? 'Your email is no longer on the approved Officers list, so this phone\'s copy of the roster was erased.'
       : reason === 'ended' ? 'The last duty day has passed, so this phone\'s copy of the roster was erased.'
         : 'This phone\'s copy was erased. Sign in again with signal to use the scanner.');
-  if (kept) { store.set('queue', kept); store.set('seq', seqKept); $('gate-text').textContent = 'Your access was removed, so the list of people was erased from this phone. ' + left + ' record(s) were not sent yet and are still here. Don\'t clear this browser. Tell a maintainer: once an approved officer signs in on this phone, they are sent.'; }
+  if (kept) { store.set('queue', kept); store.set('seq', seqKept); $('gate-text').textContent = 'Your access was removed, so the list of people was erased from this phone. ' + left + ' record(s) were not sent yet and are still here. Don\'t clear this browser. Tell an Admin: once an approved officer signs in on this phone, they are sent.'; }
   if (reason === 'removed' && !kept) noAccess();
 }
 
@@ -1036,7 +1037,7 @@ function render() {
   $('nav-sum').classList.toggle('hidden', !sumReady());
   $('who').textContent = auth && auth.email ? auth.email.split('@')[0] : '';
   const b = [];
-  if (isPractice()) b.push('<div class="info" id="practice-bar" style="background:#f78c1e;color:#1b1b1b;font-weight:700">Practice: today is not a duty day, so nothing counts.' + (duty.warn ? ' ' + esc(duty.warn) : '') + '</div>');
+  if (isPractice()) b.push('<div class="info" id="practice-bar" style="background:#f78c1e;color:#1b1b1b;font-weight:700">' + (lockNow() ? 'Practice is closed until midnight. Scans made now are not kept.' : 'Practice: today is not a duty day, so nothing counts.') + (duty.warn ? ' ' + esc(duty.warn) : '') + '</div>');
   if (updateWorker) b.push('<div class="update">A new version of the scanner is ready.<button class="ghost" id="bn-upd">Tap to update</button></div>');
   if (data && data.syncedAt && Date.now() - data.syncedAt > STALE_MS) b.push('<div class="stale">Roster last updated ' + ago(data.syncedAt) + '. Get signal and sync before duty.</div>');
   if (data && !tokenOk() && pending() && navigator.onLine) b.push('<div class="info">' + pending() + ' waiting: sign in to send them.<button class="ghost" id="bn-si">Sign in</button></div>');

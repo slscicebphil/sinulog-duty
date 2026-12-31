@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.10.1. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.11.0. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -388,7 +388,7 @@
   <button id="m-sync">Refresh now</button>
   <button id="m-same">Same as yesterday (place statuses)</button>
   <button id="m-cards">Spare ID cards…</button>
-  <button id="m-manage">Maintainer page</button>
+  <button id="m-manage">Admin page</button>
   <button id="m-pass">One-day laptop pass…</button>
   <button id="m-rep">Daily report…</button>
   <button id="m-problems">Problems</button>
@@ -490,7 +490,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.10.1';
+const APP_VERSION = 'Duty 0.11.0';
 const TEST = false;
 const VIEW = /[?&]view\b/.test(location.search), FULL = /[?&]full\b/.test(location.search), TV = VIEW || /[?&]tv\b/.test(location.search);        // VIEW: for officers who only look (tools/control.js)
 const PREFIX = VIEW ? 'duty.view.' : 'duty.dash.';
@@ -524,7 +524,7 @@ function tagQueue() { if (isPass()) ['scans', 'walkins', 'updates', 'links', 'op
 const pendingCount = () => ['views', 'scans', 'walkins', 'updates', 'links', 'ops'].reduce((n, k) => n + queue[k].length, 0);
 let ui = store.get('ui', { filter: 'all', layout: '' });
 /**
- * TV view settings (v0.4, decided by the maintainer): when the TV window opens it copies what the laptop shows (labels, legend,
+ * TV view settings (v0.4, decided by an Admin): when the TV window opens it copies what the laptop shows (labels, legend,
  * filter, markups, map position); after that it keeps its own copy ('tvui'), so changes on the laptop don't reach it.
  */
 const UI_KEY = TV ? 'tvui' : 'ui';
@@ -599,7 +599,7 @@ const isSpareId = (id) => /SLV\*\d+$/.test(String(id || '').toUpperCase()) || /^
 /** The tracker can store Sex from back end v0.15 on; until then the field is hidden, so nothing typed is lost. */
 const hasSex = () => { const v = String((data && data.version) || '0').split('.').map(Number); return v[0] > 0 || (v[1] || 0) >= 15; };
 /** Back on duty needs back end v0.16. */
-/** One time in and one time out a day (the maintainer page can switch it off). Then nobody comes back by a scan; Excused is for that, on the Base laptop. */
+/** One time in and one time out a day (the Admin page can switch it off). Then nobody comes back by a scan; Excused is for that, on the Base laptop. */
 const oneOut = () => !!(data && (data.oneOut !== undefined ? data.oneOut : data.rules && data.rules.oneOut));
 const hasBack = () => !oneOut() && (() => { const v = String((data && data.version) || '0').split('.').map(Number); return v[0] > 0 || (v[1] || 0) >= 16; })();
 /** When an Excused given at this moment ends: 1 hour 30 minutes later, or at 10 PM if that comes first. */
@@ -703,7 +703,7 @@ function peopleNow() {
 }
 const live = () => peopleNow().filter(p => p.state !== 'Timed Out');
 // ---- Base roles (v0.5): the tracker's list, who holds what, and which runners are out
-const baseRoles = () => { const o = (r) => (r.code === 'IC' ? 0 : r.name === 'Dashboard Manager' ? 1 : 2); return ((data && data.baseRoles) || []).slice().sort((a, b) => o(a) - o(b)); };       // the others keep the maintainer's order
+const baseRoles = () => { const o = (r) => (r.code === 'IC' ? 0 : r.name === 'Dashboard Manager' ? 1 : 2); return ((data && data.baseRoles) || []).slice().sort((a, b) => o(a) - o(b)); };       // the others keep an Admin's order
 const baseText = (role, lead) => role.kind === 'Team' ? role.name + (lead ? ' · Team Leader' : ' · Member') : role.name;
 /** The Base role someone holds: { name, lead }, or null. */
 function heldBy(q) {
@@ -754,8 +754,8 @@ function noScribe(id, pl, others) {
   if (others.filter(q => q.id !== id && q.role === SCRIBE).length >= scribeMax()) return pl.name + ' already has ' + scribeMax() + ' Scribes.';
   const m = data && data.patients && data.patients.mail;
   if (m && m.indexOf(id) === -1 && isWalkin(person(id))) return isPass() ? 'Only an officer can deploy a walk-in as Scribe.' : person(id).name + ' is a walk-in without an email that can be used. Open their card > Update details, type their own email (nobody else may have the same one), and wait a few seconds.';
-  if (m && data.patients.none && !/^@TEST-/.test(id)) return 'The app does not know yet who can be a Scribe. It is not about ' + person(id).name + '. A maintainer opens the Maintainer page > Patient records and presses Load who can be a Scribe.';
-  return m && m.indexOf(id) === -1 && !/^@TEST-/.test(id) ? person(id).name + ' has no email of their own on file, or gave no consent, so the patient app can\'t open for them. A maintainer can add it (Maintainer page > Corrections > Email), or choose someone else.' : '';
+  if (m && data.patients.none && !/^@TEST-/.test(id)) return 'The app does not know yet who can be a Scribe. It is not about ' + person(id).name + '. An Admin opens the Admin page > Patient records and presses Load who can be a Scribe.';
+  return m && m.indexOf(id) === -1 && !/^@TEST-/.test(id) ? person(id).name + ' has no email of their own on file, or gave no consent, so the patient app can\'t open for them. An Admin can add it (Admin page > Corrections > Email), or choose someone else.' : '';
 }
 const roleAt = (p, r) => { if (r === SCRIBE) return hasScribe(p) ? r : 'Member'; const k = leadKind(r); return (k && leadRoles(p).find(x => leadKind(x) === k)) || r; };
 const newNames = () => !Object.values(places()).some(p => p.type === 'Station' && leadRoles(p).some(x => x === TL_NAMES[0] || x === ATL_NAMES[0]));
@@ -783,7 +783,7 @@ const isPreset = (n) => String(n || '').replace(/\s+/g, ' ').trim().toLowerCase(
 const namedLayouts = () => Object.keys((data && data.layouts) || {}).filter(n => !isDayLayout(n)).sort((a, b) => isPreset(b) - isPreset(a) || (a < b ? -1 : 1));
 const layoutLabel = (n) => (isPreset(n) ? 'Locked preset: ' : '') + n;
 const pinOf = (code) => { const lay = currentLayout(); return lay ? lay.pins.find(p => String(p.code).toUpperCase() === code) : null; };
-/** A place needs its pin on the map before it can be set Active or Occupied (decided by the maintainer, 14 Dec 2026). */
+/** A place needs its pin on the map before it can be set Active or Occupied (decided by an Admin, 14 Dec 2026). */
 const hasPin = (code) => { const lay = currentLayout(); return !!(lay && lay.pins.some(p => String(p.code).toUpperCase() === code && !isNaN(+p.x) && p.x !== '')); };
 const anyPins = () => { const lay = currentLayout(); return !!(lay && lay.pins.length); };
 function dutyDayLabel() {
@@ -904,7 +904,7 @@ function el(tag, attrs, parent, text) {
 const COLOR = { Active: '#1f9d55', Occupied: '#2b6cb0', Inactive: '#c62828', Base: '#22201c' };
 const PURPLE = '#7b4fc9';
 /**
- * Pin symbols (v0.3.1, chosen by the maintainer 15 Dec 2026), drawn as vectors so they stay sharp at any zoom. White on the pin's
+ * Pin symbols (v0.3.1, chosen by an Admin 15 Dec 2026), drawn as vectors so they stay sharp at any zoom. White on the pin's
  * round frame; "currentColor" parts take the frame's colour. Stations: Star of Life. Spotters: binoculars. Center Aisle:
  * a group. Porta Mayor: an arched door. Base: the SLSCI logo inside a house-shaped frame.
  */
@@ -932,7 +932,7 @@ const SYMBOLS = `
 </symbol>
 <clipPath id="clip-logo"><circle cx="0" cy="10" r="25"/></clipPath>
 <radialGradient id="pin-glow"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".55" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
-/** v0.4 (approved by the maintainer): a thin dark navy outer ring and a soft white glow behind every pin, so it shows on any colour. */
+/** v0.4 (approved by an Admin): a thin dark navy outer ring and a soft white glow behind every pin, so it shows on any colour. */
 const NAVY = '#1b2a5c';
 const HOUSE = 'M0,-50 L50,-6 L39,-6 L39,46 L-39,46 L-39,-6 L-50,-6 Z';
 function ensureDefs() {
@@ -1163,12 +1163,12 @@ function placeClicked(code) {
   else { edit.armed = code; edit.tool = 'pins'; renderEditUi(); toast('Now click the spot on the map for ' + places()[code].name + '.'); }
 }
 
-// ---------------- Place cards: up to 3 open at once (decided by the maintainer, 15 Dec 2026) ----------------
+// ---------------- Place cards: up to 3 open at once (decided by an Admin, 15 Dec 2026) ----------------
 const MAX_CARDS = 3, CARD_STEP = 28;
 let cards = [];      // { code, slot, x, y, z, t }
 let zTop = 0, opened = 0;
 /**
- * Up to 3 cards (decided by the maintainer, 15 Dec 2026). Each card has one of 3 fixed spots: the first at the top right of the map,
+ * Up to 3 cards (decided by an Admin, 15 Dec 2026). Each card has one of 3 fixed spots: the first at the top right of the map,
  * the next ones a little below-left. A 4th card takes the spot of the oldest one, so cards never creep towards the centre.
  */
 function slotPos(slot) {
@@ -1250,7 +1250,7 @@ function renderCard(code, box) {
     .sort((x, y) => (roleOrder(x.role) - roleOrder(y.role)) || (person(x.id).name || '').localeCompare(person(y.id).name || ''));
   const fill = (r) => (st === 'Inactive' || placeLocked(code) ? '' : ` <button data-fill="${esc(r)}" style="padding:0 9px;font-size:13px">Assign…</button>`);
   const lines = here.map(q => `<tr><td>${esc(isBase ? 'At Base' : q.role || 'Member')}</td><td><a href="#" data-id="${esc(q.id)}" draggable="true">${esc(person(q.id).name || q.name)}</a>${isDoctor(person(q.id)) ? ' <span class="tag doc">Doctor</span>' : ''}${q.pending ? '<span class="pend">waiting</span>' : ''}${isBase ? '' : ` <button class="dots" data-dots="${esc(q.id)}" data-tip="Move, change role or time out" style="padding:0 7px">⋯</button>`}</td></tr>`);
-  // v0.4.3: a missing leader shows in red once people are there (decided by the maintainer 16 Dec)
+  // v0.4.3: a missing leader shows in red once people are there (decided by an Admin 16 Dec)
   if (!isBase && st !== 'Occupied') leadRoles(p).slice().sort((x, y) => roleOrder(y) - roleOrder(x)).forEach(r => {
     if (!here.some(q => q.role === r)) lines.unshift(`<tr${here.length ? ' class="warnrow"' : ''}><td>${esc(r)}</td><td>${here.length ? 'No ' + esc(r) + ' yet' : 'empty'}${fill(r)}</td></tr>`);
   });
@@ -1320,7 +1320,7 @@ function renderCard(code, box) {
   box.querySelectorAll('[data-rm]').forEach(x => x.onclick = () => { const t = teams.find(y => y.id === x.dataset.rm); ask('Remove team?', 'Remove ' + t.label + '? Its members go back to Base.', 'Remove team', () => queueOp('removeTeam', { team: t.id }, 'Remove ' + t.label)); });
 }
 /**
- * The TV's read-only place card (v0.4, decided by the maintainer): the place's description, status and head count, and the names
+ * The TV's read-only place card (v0.4, decided by an Admin): the place's description, status and head count, and the names
  * of the people there (and of its Standby Teams waiting at Base) with their roles. No buttons, no person cards, never
  * sensitive details.
  */
@@ -1410,7 +1410,7 @@ function personCard(id) {
   const state = !q ? 'Not timed in today' : q.excused ? 'Excused until ' + hhmm(q.excused.until) : q.state === 'Timed Out' ? 'Timed out today' : q.state;
   openSheet(`<h2>${esc(p.name || id)}</h2>
     <table class="lineup"><tr><td>ID</td><td>${esc(id)}</td></tr><tr><td>Title</td><td>${esc(p.category || '—')}</td></tr>${hasSex() ? `<tr><td>Sex</td><td>${esc(p.sex || 'N/A')}</td></tr>` : ''}
-    <tr><td>Clearance</td><td>${esc(p.clearance || '—')}</td></tr><tr><td>Status</td><td>${esc(state)}${q && q.stints && q.stints.length > 1 ? ' · on duty today: ' + esc(stintText(q)) : q && q.timeIn ? ' · in at ' + hhmm(q.timeIn) + (q.timeOut ? ', out at ' + hhmm(q.timeOut) : '') : ''}${q && q.timeIn ? practiceTag(q.timeIn) : ''}${q && q.pending ? '<span class="pend">waiting to upload</span>' : ''}</td></tr>
+    <tr><td>Clearance</td><td>${esc(p.clearance || '—')}</td></tr>${p.flag ? '<tr><td>Final list</td><td id="pflag">' + esc(p.flag) + '</td></tr>' : ''}<tr><td>Status</td><td>${esc(state)}${q && q.stints && q.stints.length > 1 ? ' · on duty today: ' + esc(stintText(q)) : q && q.timeIn ? ' · in at ' + hhmm(q.timeIn) + (q.timeOut ? ', out at ' + hhmm(q.timeOut) : '') : ''}${q && q.timeIn ? practiceTag(q.timeIn) : ''}${q && q.pending ? '<span class="pend">waiting to upload</span>' : ''}</td></tr>
     <tr><td>Place</td><td>${esc(pl ? pl.name + (q.role ? ' · ' + q.role : '') : q && q.state === 'On Standby' ? (teamsNow().find(t => t.id === q.team) || {}).label || 'Standby' : '—')}</td></tr></table>
     <div>${p.minor === 'Yes' ? '<span class="tag minor">Minor</span>' : ''}</div>
     <div id="pc-sens"></div>
@@ -1457,7 +1457,7 @@ function personCard(id) {
   };
 }
 
-// ---------------- Edit Mode: placing pins (Phase 4 Step 3a, planned with the maintainer 14 Dec 2026) ----------------
+// ---------------- Edit Mode: placing pins (Phase 4 Step 3a, planned with an Admin 14 Dec 2026) ----------------
 // Laptop only. Pins are kept per day in the tracker as the layout "Day · YYYY-MM-DD"; each day starts with the last saved
 // day's pins. Changes stay on this laptop (store 'draft') until Save and lock, which needs internet.
 let edit = null;   // { pins: [{ code, x, y, level }], dirty, armed }
@@ -1467,8 +1467,8 @@ const round1 = (n) => Math.round(n * 10) / 10;
 
 /**
  * Where a pin sits, in base map v1.1 coordinates (north up). The Pilgrim Center floor between the bleachers (centre aisle,
- * altar area) is open ground (the maintainer, 15 Dec 2026); only its bleachers and end-block decks ask a level. "top" asks On top or underneath; "building" asks Ground floor
- * or upstairs (decided by the maintainer, to be safe); anything else is open ground (Ground by itself). The first match wins.
+ * altar area) is open ground (an Admin, 15 Dec 2026); only its bleachers and end-block decks ask a level. "top" asks On top or underneath; "building" asks Ground floor
+ * or upstairs (decided by an Admin, to be safe); anything else is open ground (Ground by itself). The first match wins.
  */
 const ZONES = [
   { id: 'deck-w', kind: 'top', name: 'the west end block (deck)', rect: [209, 329, 241, 354] },
@@ -1565,7 +1565,7 @@ function leaveEdit() {
   if (edit.dirty) ask('Leave Edit Mode?', 'Your pin changes are not saved and will be thrown away.', 'Throw away changes', go);
   else go();
 }
-// ---------------- Markups (v0.4, decided by the maintainer): drawings on the map, saved with the layout ----------------
+// ---------------- Markups (v0.4, decided by an Admin): drawings on the map, saved with the layout ----------------
 // Pen, Line, Arrow, Box and Circle (see-through fill, text in the middle), Text (a plain textbox) and Select (click or
 // drag a box; drag to move; Copy, Paste, Delete, Undo). Colours never use the status colours (green, blue, red, purple, teal).
 const MK_COLORS = [['#111111', 'Black'], ['#ffffff', 'White'], ['#facc15', 'Yellow'], ['#f97316', 'Orange'], ['#ec4899', 'Pink'], ['#6b7280', 'Grey']];
@@ -1830,7 +1830,7 @@ document.addEventListener('keydown', (e) => {
   else if ((k === 'delete' || k === 'backspace') && edit.sel.length) { mkDelete(); e.preventDefault(); }
 });
 
-// ---------------- Places (v0.4, decided by the maintainer): add, edit, remove and bring back, from Edit Mode ----------------
+// ---------------- Places (v0.4, decided by an Admin): add, edit, remove and bring back, from Edit Mode ----------------
 // Saved in the tracker's Stations tab at once (needs internet). Removing unticks Active, so the place's history stays.
 function afterPlaces(r) {
   if (!r || !r.places) return;
@@ -2156,7 +2156,7 @@ async function doSave(named, btn, onlyNamed) {
   }
 }
 
-// ---------------- One action at a time per place (decided by the maintainer, 15 Dec 2026) ----------------
+// ---------------- One action at a time per place (decided by an Admin, 15 Dec 2026) ----------------
 // While online, a place waits for the tracker to confirm its last action before it takes another; other places still
 // work. With no internet nothing is locked: actions are saved on the laptop and sent in order, as before.
 let busyPlaces = {}, settling = {};
@@ -2264,7 +2264,7 @@ function showResult(label, r) {
     <div class="actions"><button class="dark" id="rs-ok">OK</button></div>`), $('rs-ok').onclick = closeSheet;
   else toast((r && r.message) || label + ': done.');
 }
-/** A refusal. A lineup the tracker refuses offers Overridden Deployment, Set as Standby Team or Cancel (decided by the maintainer);
+/** A refusal. A lineup the tracker refuses offers Overridden Deployment, Set as Standby Team or Cancel (decided by an Admin);
  *  anything else just says why. */
 function refusedSheet(label, msg, lineup) {
   msg = String(msg || '').replace(/,? or use Deploy anyway\.?/i, '.').replace(/\s*Use Swap anyway to send them now\.?/i, '');
@@ -2357,7 +2357,7 @@ function leaveIn(id) {
 }
 /** Ten minutes later there is still no time in: somebody has to look at it. */
 function strayNotes() {
-  (store.get('strays', null) || []).forEach(s => { if (ymd(s.at) === ymd(Date.now()) && Date.now() - s.at > 600000 && !peopleNow().some(x => x.id === s.id)) note('stray-' + s.id + '-' + s.at, person(s.id).name + ' was timed out here at ' + hhmm(s.at) + ', but no time in has arrived. Is a phone still without signal? If nobody scanned them when they came, give a maintainer their name and arrival time.'); });
+  (store.get('strays', null) || []).forEach(s => { if (ymd(s.at) === ymd(Date.now()) && Date.now() - s.at > 600000 && !peopleNow().some(x => x.id === s.id)) note('stray-' + s.id + '-' + s.at, person(s.id).name + ' was timed out here at ' + hhmm(s.at) + ', but no time in has arrived. Is a phone still without signal? If nobody scanned them when they came, give an Admin their name and arrival time.'); });
 }
 function handleId(id) {
   if (!/^@/.test(id)) { tioMsg('Not a Tour of Duty ID: ' + esc(id), true); return; }
@@ -2382,10 +2382,11 @@ function decide(scanned, holder, linkId) {
   const p = person(holder);
   const known = !!byId[holder] || /^@TEST-/.test(holder) || peopleNow().some(x => x.id === holder);
   const q = peopleNow().find(x => x.id === holder);
-  // Walk-ins need a Spare ID (decided by the maintainer, 15 Dec 2026): one timed in without a card is asked for one first
+  // Walk-ins need a Spare ID (decided by an Admin, 15 Dec 2026): one timed in without a card is asked for one first
   if (!q && isWalkin(p) && !linkId && !spareState().all.some(c => holderOf(c) === holder)) { needSpare(holder); return; }
   const warns = [];
   if (p.clearance && !/^Cleared/.test(p.clearance)) warns.push('Not cleared' + (p.reason ? ': ' + p.reason : ''));
+  if (/^Flagged/.test(p.flag || '')) warns.push(p.flag);
   if (p.minor === 'Yes') warns.push('Minor');
   const tag = warns.map(w => ' <span class="tag warn">' + esc(w) + '</span>').join('');
   if (recent[holder] && t - recent[holder] < REPEAT_MS && (!q || q.state !== 'Timed Out')) {
@@ -2393,7 +2394,7 @@ function decide(scanned, holder, linkId) {
   }
   if (!q) {
     // v0.11: a note only; the person is timed in as usual
-    const miss = p.missing || [], note = !miss.length ? '' : `<div id="missing" style="margin-top:6px"><b>Missing: ${esc(miss.join(', '))}.</b> ${miss.includes('email') ? 'We need the email to send the certificate. ' : ''}Add it: ${isWalkin(p) ? 'open their card > Update details' : 'Menu > Maintainer page > Corrections'}.</div>`;
+    const miss = p.missing || [], note = !miss.length ? '' : `<div id="missing" style="margin-top:6px"><b>Missing: ${esc(miss.join(', '))}.</b> ${miss.includes('email') ? 'We need the email to send the certificate. ' : ''}Add it: ${isWalkin(p) ? 'open their card > Update details' : 'Menu > Admin page > Corrections'}.</div>`;
     const go = () => { record(scanned, holder, 'In', linkId); tioMsg('<b>Time in</b> · ' + esc(p.name) + ' · ' + hhmm(t) + tag + practiceTag() + note, warns.length > 0 || !!note); };
     if (known) { go(); return; }
     openSheet(`<h2>Unknown ID</h2><p><b>${esc(holder)}</b> is not on this laptop's copy of the roster.</p>
@@ -2574,7 +2575,7 @@ function renderSpareCount() {
 function sparePicker() {
   const { all, free } = spareState();
   if (!free.length) { toast(all.length ? 'All Spare IDs are in use. Walk-ins need a Spare ID: time one out first.' : 'No Spare IDs made yet.'); return; }
-  // v0.4.3 (decided by the maintainer 16 Dec): cards are handed out in order, lowest free number first
+  // v0.4.3 (decided by an Admin 16 Dec): cards are handed out in order, lowest free number first
   if (free.length) { linkFlow(free[0]); return; }
   openSheet(`<h2>Use a Spare ID</h2><p class="muted">Pick the number on the card you are handing over. ${free.length} free of ${all.length}.</p>
     <div class="pick">${free.map(c => { const h = holderOf(c); return `<div class="row" style="cursor:pointer" data-id="${esc(c)}"><span class="nm"><b>${esc(c)}</b></span><small>${h ? 'last with ' + esc(person(h).name) : 'not used yet'}</small></div>`; }).join('')}</div>
@@ -2640,7 +2641,7 @@ function makeLink(card, holder) {
 }
 const NOTICE = () => `<div class="sens"><b>Data Privacy notice (${esc((data && data.noticeVersion) || 'v1')})</b><br>
   Surf Life Saving Cebu collects your name, mobile number, health notes and emergency contact for this Tour of Duty:
-  attendance, your safety while on duty, deployment and certificates. Only officers and the tracker's maintainers see them.
+  attendance, your safety while on duty, deployment and certificates. Only officers and the tracker's Admins see them.
   You may ask to see, correct or delete your details. <a href="../privacy.html" target="_blank">Read the full notice</a>.</div>
   <label class="check"><input type="checkbox" id="cs-w"> I agree to Surf Life Saving Cebu collecting and using my details for this Tour of Duty. <span class="muted">(walk-in ticks)</span></label>
   <label class="check"><input type="checkbox" id="cs-o"> I explained this notice and witnessed their consent. <span class="muted">(officer ticks)</span></label>`;
@@ -2800,7 +2801,7 @@ function deployCheck(ids, roles, to) {
     if (r === SCRIBE) { const no = hasScribe(pl) ? noScribe(ids[i], pl, placed) : pl.name + ' has no Scribe role.'; if (no) return { error: no }; }
     placed.push({ id: ids[i], role: r });
   }
-  // v0.4.3 (bug found by the maintainer 16 Dec): the first team at an empty station needs its leaders
+  // v0.4.3 (bug found by an Admin 16 Dec): the first team at an empty station needs its leaders
   if (st !== 'Occupied' && !already.length) {
     leadRoles(pl).forEach(r => {
       if (!placed.some(x => x.role === r)) problems.push('No ' + r + ' in this team: set one with the role list');
@@ -3049,7 +3050,7 @@ function addToTeam(team) {
   });
 }
 
-// ---------------- Base roles (v0.5, Phase 4 Step 3c, decided by the maintainer 15 and 22 Dec 2026) ----------------
+// ---------------- Base roles (v0.5, Phase 4 Step 3c, decided by an Admin 15 and 22 Dec 2026) ----------------
 // One person, one Base role. Assigning works offline; adding and removing roles needs internet. The rules are in Base.gs too.
 /** What leaving the role means, for the questions before moving or timing out a holder. */
 function roleWarning(q) {
@@ -3328,7 +3329,7 @@ function renderHeader() {
   $('tv-clock').textContent = hhmm(Date.now());
   const b = [];
   if (TV) duty = store.get('duty', null);
-  if (isPractice()) b.push('<div class="test" id="practice-bar" style="background:#f78c1e;color:#1b1b1b;font-weight:700">Practice: today is not a duty day, so nothing counts.' + (duty.warn && !TV ? ' ' + esc(duty.warn) : '') + '</div>');
+  if (isPractice()) b.push('<div class="test" id="practice-bar" style="background:#f78c1e;color:#1b1b1b;font-weight:700">' + (lockNow() ? 'Practice is closed until midnight. Scans made now are not kept.' : 'Practice: today is not a duty day, so nothing counts.') + (duty.warn && !TV ? ' ' + esc(duty.warn) : '') + '</div>');
   if (updateWorker && VIEW) updateWorker.postMessage('skip');
   if (updateWorker && !TV) note('update-' + APP_VERSION, 'A new version of the dashboard is ready. Press Update now (takes a few seconds).', 'update');
   if (data && !isToday()) b.push('<div>This is the copy from ' + esc(data.date) + '. Connect to the internet to load today.</div>');
@@ -3361,7 +3362,7 @@ function renderHeader() {
   if ($('bn-edit2')) $('bn-edit2').onclick = enterEdit;
   $('m-about').textContent = 'Dashboard v' + APP_VERSION + ' · ' + devName() + (auth && auth.email ? ' · ' + auth.email : '') + (data && data.version ? ' · tracker v' + data.version : '');
 }
-// ======================= v0.4.3 (Step 3b round 3, decided by the maintainer 16 Dec 2026) =======================
+// ======================= v0.4.3 (Step 3b round 3, decided by an Admin 16 Dec 2026) =======================
 // Rule from now on: everything must be clear enough to use without extra explanation.
 const STATUS_TIP = {
   Active: 'Active: our team runs this place today.',
@@ -3692,8 +3693,8 @@ if (!TV) $('spare-left').onclick = () => sparePicker();
 if (!TV) $('btn-help').onclick = () => guide(edit ? 'edit' : '');
 // ======================= end v0.4.3 =======================
 
-// ======================= v0.9: Manage (asked for by the maintainer, 24 Dec 2026; needs back end v0.21) =======================
-// Only what may need changing during duty (rule from the maintainer): officers, waivers, corrections, the Spare ID cards in hand and
+// ======================= v0.9: Manage (asked for by an Admin, 24 Dec 2026; needs back end v0.21) =======================
+// Only what may need changing during duty (rule from an Admin): officers, waivers, corrections, the Spare ID cards in hand and
 // the main Incident Commander (v0.10, needs back end v0.22).
 // Stations are changed in Edit Mode > Places…; what is set once a year stays in the spreadsheet. It has its own Google sign-in every time, because this laptop stays signed in
 // and is shared. Nothing here is saved on the laptop: closing Manage forgets the pass and the lists.
@@ -4063,12 +4064,12 @@ function mgIcAsk(p, t, typed) {
 /** Closes by itself when the 15 minutes are over, so the shared laptop is not left open. */
 setInterval(() => { if (mg && !working && Date.now() > mg.exp) mgSignIn('Your 15 minutes are over, so Manage closed itself. Sign in again to go on.'); }, 5000);
 
-// ======================= v0.11: Summary (asked for by the maintainer, 24 Dec 2026; needs back end v0.23) =======================
+// ======================= v0.11: Summary (asked for by an Admin, 24 Dec 2026; needs back end v0.23) =======================
 // The spreadsheet's Summary and Check List tabs, so officers don't need to open it. The words come from the tracker (Summary.gs), so the
 // tab, this page and the phones always say the same. The numbers are kept for when there is no internet; the Check List's names are not.
 let sum = { open: false, tab: 'numbers', data: null, busy: false, error: '', groups: {} };
 const sumReady = () => false;                                 // the Summary stays in the spreadsheet
-const SUM_WHERE = [['app', 'You can fix these here'], ['masterlist', 'Fix these in the masterlist'], ['person', 'Ask these people'], ['maintainer', 'For the maintainer'], ['none', 'Nothing to do']];
+const SUM_WHERE = [['app', 'You can fix these here'], ['masterlist', 'Fix these in the masterlist'], ['person', 'Ask these people'], ['maintainer', 'For an Admin'], ['none', 'Nothing to do']];
 function showSum(open) {
   if (!open && !sum.open) return;
   if (open && noPass()) return;
@@ -4085,7 +4086,7 @@ async function sumLoad() {
   try {
     const d = await call('summaryFull', {});
     sum.data = Object.assign(d, { at: Date.now() });
-    const keep = Object.assign({}, sum.data); delete keep.checks; delete keep.maintainer; store.set('summary', keep);
+    const keep = Object.assign({}, sum.data); delete keep.checks; delete keep.Admin; store.set('summary', keep);
   } catch (e) { if (e.code === 'NOT_OFFICER') { sum.busy = false; wipe('removed'); return; } sum.error = e.message + '.'; }
   sum.busy = false; renderSum();
 }
@@ -4109,7 +4110,7 @@ function renderSum() {
 }
 const sumRow = (label, n, total, bar) => `<div class="s-row"><span>${esc(label)}</span>${bar ? `<span class="s-bar"><i style="width:${total ? Math.round(n * 100 / total) : 0}%"></i></span>` : '<span></span>'}<span class="n"><b>${esc(n)}</b>${bar ? ` <small>of ${esc(total)}</small>` : ''}</span></div>`;
 /**
- * v0.11: each section is a small window with a minimize button (asked for by the maintainer, 26 Dec 2026). A minimized one waits as a tile with its icon
+ * v0.11: each section is a small window with a minimize button (asked for by an Admin, 26 Dec 2026). A minimized one waits as a tile with its icon
  * and main number; one click brings it back. The tracker decides the order: training first before the duty days, duty first from day one.
  * This laptop remembers what was minimized, apart for each season.
  */
@@ -4126,7 +4127,7 @@ function sumSetMin(k, on) {
   const to = document.querySelector(on ? `#sum [data-max="${k}"]` : `#sum [data-min="${k}"]`); if (to) to.focus();
 }
 function sumNumbers(d, n) {
-  const card = (t, v, s) => `<div class="s-card"><span>${t}</span><b>${esc(v)}</b> <small>${esc(s)}</small></div>`, of = 'of ' + d.total, ofC = 'of ' + d.cleared, m = d.maintainer, duty = d.season === 'duty';
+  const card = (t, v, s) => `<div class="s-card"><span>${t}</span><b>${esc(v)}</b> <small>${esc(s)}</small></div>`, of = 'of ' + d.total, ofC = 'of ' + d.cleared, m = d.Admin, duty = d.season === 'duty';
   const total = (g) => g.key === 'details' ? d.cleared : g.key === 'idCards' ? 0 : d.total;
   const list = d.groups.map(g => ({ k: g.key, title: g.title, note: g.note, n: (g.rows[0] || ['', 0])[1], html: g.rows.map(r => sumRow(r[0], r[1], total(g), g.key !== 'idCards')).join('') }));
   if (d.idChanges) list.splice(duty ? 2 : list.length, 0, { k: 'changes', title: 'Changed Since the IDs Were Made', note: 'Details of people who already have an ID, newest first. The full list is in the ID Changes tab.', n: d.idChanges.length === 30 ? '30+' : d.idChanges.length,
@@ -4140,7 +4141,7 @@ function sumNumbers(d, n) {
       : card('Registered', d.total, 'people') + card('Cleared for duty', d.cleared, of) + card('Trained', d.trained, of) + card('With a uniform', d.uniformed, of)}</div>
     ${n ? `<div class="s-status" style="display:flex;align-items:center;gap:12px"><span style="flex:1">${n} ${n === 1 ? 'thing needs' : 'things need'} fixing in the volunteers' details.</span><button class="dark" id="s-go">Open the Check List</button></div>` : ''}
     ${dock}<div class="s-grid">${col(0)}${col(1)}</div>
-    ${m ? `<details data-g="maint" style="margin-top:16px"${sum.groups.maint ? ' open' : ''}><summary>For maintainers: is everything working?</summary><div class="in">
+    ${m ? `<details data-g="maint" style="margin-top:16px"${sum.groups.maint ? ' open' : ''}><summary>For Admins: is everything working?</summary><div class="in">
       <p>Last refresh: ${m.refresh ? esc(mgWhen(m.refresh)) : 'not yet'} · Background job: ${m.job ? esc(mgWhen(m.job)) : 'not yet'} · Automatic run time in the last 24 hours: about ${esc(m.minutes)} of 90 minutes</p>
       ${m.health.map(h => `<div class="row"><span class="nm">${esc(h[0])}</span><small${/^OK/.test(h[1]) ? '' : ' style="background:var(--amber);color:var(--amberText);padding:2px 8px;border-radius:6px;text-align:left"'}>${esc(h[1])}</small></div>`).join('')}
       <p>Masterlist tabs the tracker does not read:</p><ul>${(m.otherTabs || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li>None</li>'}</ul>
@@ -4164,7 +4165,7 @@ if (!TV) {
   $('sum-r').onclick = () => sumLoad();
 }
 // ======================= end v0.11 =======================
-// ======================= v0.12: the one-day laptop pass (asked for by the maintainer, 26 Dec 2026; needs back end v0.25) =======================
+// ======================= v0.12: the one-day laptop pass (asked for by an Admin, 26 Dec 2026; needs back end v0.25) =======================
 // Someone who is not in the Officers list runs this laptop for one day. The tracker decides what they may see and do (Pass.gs); this part
 // hides what they can't use, offers the laptop to an officer who times in, and changes hands safely:
 //  - the new person's sign-in must succeed before anything changes;
@@ -4417,7 +4418,7 @@ if (!TV) {
   }, 5000);
 }
 // ======================= end v0.12 =======================
-// ======================= v0.13: Daily report (asked for by the maintainer, needed on 7 January 2027; needs back end v0.26) =======================
+// ======================= v0.13: Daily report (asked for by an Admin, needed on 7 January 2027; needs back end v0.26) =======================
 // One A4 page for the founder and the CEO of SLSCI. The numbers come from the tracker (Report.gs), read only. What people type stays on this
 // laptop and is never sent to the tracker. An empty box prints "Not recorded", never 0. Not for a person with the one-day pass.
 let rep = { open: false, date: '', data: null, busy: false, error: '' };
@@ -4548,12 +4549,12 @@ $('btn-home').addEventListener('click', async (e) => {
   e.preventDefault(); let kept = false; try { kept = !!(await caches.match('/team/')); } catch (x) { /* no offline files */ }
   if (kept) location.href = '/team/'; else toast('No internet. The home page opens when you are connected again.');
 });
-/** Signed in, but not approved: no sign-in button here. A maintainer adds the account, or the person chooses another one on the Account page. */
+/** Signed in, but not approved: no sign-in button here. An Admin adds the account, or the person chooses another one on the Account page. */
 async function noAccess() {
   let mail = ''; try { mail = (await bridge()).me(); } catch (e) { /* no internet */ }
   if (session) return;
   $('gate-title').textContent = 'You don\'t have access';
-  $('gate-text').textContent = (mail ? mail + ' is signed in on this laptop, but it' : 'This account') + ' is not on the list of approved officers. Ask a maintainer to add it.';
+  $('gate-text').textContent = (mail ? mail + ' is signed in on this laptop, but it' : 'This account') + ' is not on the list of approved officers. Ask an Admin to add it.';
   $('gbtn').innerHTML = '<div class="noacc"><button class="dark" id="na-again" style="min-height:46px;padding:10px 18px">Check again</button><a href="/account/">Wrong Google Account? Open your account</a></div>';
   $('na-again').onclick = async () => { try { if (!(await bridge()).me()) { showGate('Sign in', 'Officers only. Sign in once with internet.'); return; } } catch (e) { toast('No internet. Try again.'); return; } $('na-again').disabled = true; $('na-again').textContent = 'Checking…'; session = { token: 'firebase', exp: Date.now() + 60 * 86400000 }; store.set('session', session); auth = { email: (await bridge()).me() }; store.set('auth', auth); refresh(true, true); };
 }
@@ -4600,6 +4601,7 @@ let duty = store.get('duty', null);
 function forgetSent() { const w = new Set(queue.links.map(l => l.linkId)); links = links.filter(l => w.has(l.linkId)); store.set('links', links); }
 function setDuty(b) { const s = b.dutyInfo(); if (s && JSON.stringify(s) !== JSON.stringify(duty)) { if (duty && duty.epoch !== s.epoch) forgetSent(); duty = s; store.set('duty', s); if (data) { data.bootAt = 0; soon(300); } render(); } }
 const isPractice = (d) => !!duty && !duty.days.includes(d ? ymd(d) : ymd(Date.now()));
+const lockNow = () => { const t = new Date(Date.now() + 28800000), next = new Date(Date.now() + 115200000).toISOString().slice(0, 10); return !!duty && !!duty.first && t.getUTCHours() >= 18 && duty.first === next && isPractice(); };        // the practice lock (firestore.rules)
 const practiceTag = (d) => isPractice(d) ? '<span class="practice">Practice</span>' : '';
 
 /** Firebase says something changed somewhere: show it at once. */
@@ -4736,7 +4738,7 @@ function wipe(reason) {
     reason === 'removed' ? 'This account is no longer on the approved Officers list, so this laptop\'s copy was erased.'
       : reason === 'ended' ? 'The last duty day has passed, so this laptop\'s copy was erased.'
         : 'This laptop\'s copy was erased. Sign in again with internet to use the dashboard.');
-  if (kept) { store.set('queue', kept); store.set('seq', seqKept); $('gate-text').textContent = 'Your access was removed, so the list of people was erased from this laptop. ' + left + ' record(s) were not sent yet and are still here. Don\'t clear this browser. Tell a maintainer: once an approved officer signs in on this laptop, they are sent.'; }
+  if (kept) { store.set('queue', kept); store.set('seq', seqKept); $('gate-text').textContent = 'Your access was removed, so the list of people was erased from this laptop. ' + left + ' record(s) were not sent yet and are still here. Don\'t clear this browser. Tell an Admin: once an approved officer signs in on this laptop, they are sent.'; }
   if (reason === 'removed' && !kept) noAccess();
 }
 
@@ -4751,7 +4753,7 @@ function patientsMod() {
   modLoad.onload = () => patientsMod(); modLoad.onerror = () => { modLoad.remove(); modLoad = null; };
   document.head.append(modLoad);
 }
-/** The Logistics module lives in its own files, loaded only while the maintainer page says it is ON, and only for an officer. */
+/** The Logistics module lives in its own files, loaded only while the Admin page says it is ON, and only for an officer. */
 let logiLoad = false;
 function logisticsMod() {
   const on = !!(data && data.logistics) && !isPass() && !TV;
@@ -4830,7 +4832,7 @@ function guide() {
     once a minute (the amber pill at the top says when; click it to <b>Send now</b>), and each action keeps the time you did it.
     With no internet it simply waits. Same as yesterday, Places… and saving pins need internet.
     Anything refused later is listed under Menu > Problems.</p>
-    <p><b>Maintainer page</b> (Menu): maintainers load people, give officers access, make backups and see the hours there.</p>
+    <p><b>Admin page</b> (Menu): Admins load people, give officers access, make backups and see the hours there.</p>
     <p><b>Daily report…</b> (Menu, needs internet): one A4 page about a duty day. The tracker fills in the volunteers, hours and places; you type the patients, incidents, supplies and expenses. An empty box prints “Not recorded”.
     Never type a patient's name. Then <b>Print or save as PDF</b>.</p>
     <p><b>One-day laptop pass…</b> (Menu, needs internet): lets someone who is not an officer run this laptop for today. Only the Incident Commander and people with <b>Can Give Pass</b> can give it.
