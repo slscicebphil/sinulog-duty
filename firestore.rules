@@ -117,6 +117,13 @@ service cloud.firestore {
       allow update: if manager() || (officer() && new().people.keys().hasAll(old().people.keys()));      // details can be added and changed, nobody can be dropped
     }
 
+    // Missing details that an officer filled in, 'ID|Field' for each. An officer only adds; changing or taking away is for Admins.
+    match /health/added {
+      allow get: if officer();
+      allow create: if officer() && new().keys().hasOnly(['people', 'at', 'by']);
+      allow update: if manager() || (officer() && new().keys().hasOnly(['people', 'at', 'by']) && new().people.diff(old().people).changedKeys().size() == 0 && new().people.diff(old().people).removedKeys().size() == 0);
+    }
+
     // ---------- The one-day pass ----------
     match /pass/now {
       allow get: if officer() || (verified() && old().email == me());
@@ -183,7 +190,8 @@ service cloud.firestore {
       // A walk-in is not in the tracker's list: the officer's laptop adds their fingerprint when they are deployed as Scribe. It can never replace someone else's.
       function walkin(v) { return v.matches('^@[0-9]{4}-W[A-Z0-9]{2,8}-[0-9]{1,5}$'); }
       allow get: if (verified() && mark == mailMark()) || officer();
-      allow create: if manager() || (officer() && pOn() && mark.matches('^[0-9a-f]{64}$') && new().keys().hasOnly(['vid']) && walkin(new().vid));
+      allow create: if manager() || (officer() && pOn() && mark.matches('^[0-9a-f]{64}$') && new().keys().hasOnly(['vid']) && walkin(new().vid))
+        || (officer() && new().keys().hasOnly(['vid', 'name']) && new().name is string && new().vid.matches('^@[0-9]{4}-SLVD?[0-9]{3,}$') && mark == hashing.sha256(getAfter(/databases/$(database)/documents/health/added).data.people[new().vid + '|Email'].v).toHexString().lower());      // an email that was missing, in the same save
       allow delete: if manager() || (officer() && walkin(old().vid));
       allow list, update: if manager();
     }
