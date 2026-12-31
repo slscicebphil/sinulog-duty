@@ -51,7 +51,7 @@ service cloud.firestore {
 
     // ---------- The practice lock ----------
     // From 6 PM on the day before the first duty day until midnight, no practice scan or action is taken. There is no way around it, and it always ends by itself.
-    function locked(day) { return (request.time + duration.value(8, 'h')).hours() >= 18 && day != 'setup' && dayOf(request.time + duration.value(1, 'd')) == list().dutyDates[0] && !(day in list().dutyDates); }
+    function locked(day) { return (request.time + duration.value(8, 'h')).hours() >= 18 && day != 'setup' && exists(/databases/$(database)/documents/roster/main) && list().get('dutyDates', []).size() > 0 && dayOf(request.time + duration.value(1, 'd')) == list().dutyDates[0] && !(day in list().dutyDates); }
 
     // ---------- What is being saved ----------
     function old() { return resource.data; }
@@ -255,11 +255,12 @@ service cloud.firestore {
       function refuses() { return open() && new().diff(old()).affectedKeys().hasOnly(['no']) && new().no == me(); }
       function confirms() { return open() && new().diff(old()).affectedKeys().hasOnly(['second', 'secondAt', 'log'])
         && new().second == me() && new().secondAt == request.time && logged(new().log); }
-      function logged(id) { return !exists(/databases/$(database)/documents/pairlog/$(id)) && getAfter(/databases/$(database)/documents/pairlog/$(id)).data.second == me() && getAfter(/databases/$(database)/documents/pairlog/$(id)).data.action == action; }
+      function logged(id) { return !exists(/databases/$(database)/documents/pairlog/$(id)) && getAfter(/databases/$(database)/documents/pairlog/$(id)).data.second == me() && getAfter(/databases/$(database)/documents/pairlog/$(id)).data.action == action && getAfter(/databases/$(database)/documents/pairlog/$(id)).data.get('no', false) == false; }
     }
     match /pairlog/{id} {
       allow read: if manager();
-      allow create: if (adminOne() || mainIc()) && new().keys().hasOnly(['action', 'what', 'by', 'second', 'at']) && new().second == me() && new().at == request.time && new().by == pairOf(new().action).by && new().what == pairOf(new().action).what;
+      allow create: if (adminOne() || mainIc()) && new().keys().hasOnly(['action', 'what', 'by', 'second', 'at', 'tell', 'no']) && new().second == me() && new().at == request.time && new().by == pairOf(new().action).by && new().what == pairOf(new().action).what
+        && (!('tell' in new()) || new().tell == pairOf(new().action).get('tell', '')) && (!('no' in new()) || (new().no == true && getAfter(/databases/$(database)/documents/pair/$(new().action)).data.get('no', '') == me()));   // no: they said no
     }
 
     // ---------- Reports: one for each day, and one for the whole Tour of Duty (tour-2027). Never a patient's name ----------
