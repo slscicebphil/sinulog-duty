@@ -24,7 +24,7 @@ What Firebase holds, who may read and write it, and the decisions behind the rul
 | `reports/<day>`, `reports/tour-<year>` | the daily reports and the Tour of Duty report, see Reports | officers, never the pass | officers; `n` goes up by one. Delete: Admins, practice days only |
 | `shared/roles` | the order of the roles on a place's card | officers, the pass | officers who may change the duty map |
 | `pair/<action>` | who started a crucial button and who confirmed it, see Two people | officers | the two people |
-| `pairlog/<id>` | what two people confirmed: `{ action, what, by, second, at }` | Admins | the second person, once. Never changed or deleted |
+| `pairlog/<id>` | what the second person answered: `{ action, what, tell, by, second, at }`, and `no: true` when they refused. Shown on the Admin page, card Second person | Admins | the second person, once. Never changed or deleted |
 | `faq/<id>` | a question from the website: `{ q, name, state, uid, day, at }`, later the answer | Admins, and the device that asked | anyone may ask, 5 a day for a device and 100 a day in all; Admins answer |
 | `faqby/<id>` | which Admin answered. Apart, because the one who asked may read their question | Admins | Admins |
 | `faqdev/<uid>`, `faqday/<day>` | the counters of those limits | the device; anyone signed in | together with a question |
@@ -37,6 +37,7 @@ Everything else: refused. "Officer" = signed in, email verified, `officers/<emai
 - An Admin starts. The second person signs in on the same device, only to confirm: another Admin, or the main Incident Commander.
 - They have 15 minutes to confirm. Firebase then accepts the action for 30 minutes at most. The page ends the permission as soon as the work is done or cancelled, so a confirming counts once.
 - **On another phone (0.16):** `real`, `ids` and `admin` only (`FAR` in `lib/two.js`). `pair/<action>` then has `far: true` and `tell` (what the second person reads). They open `confirm.html`, which shows everything that waits; one press can say yes to all. They have 24 hours to answer (`no` = they said no), and after a yes there are 24 hours to finish. When the second person is an Admin, their phone does the work at once (`runFar`): nobody presses Finish. Otherwise, and always for `ids`, the Admin who asked finishes it: the list with names stays only on that device (`localStorage`, `duty.ids.wait`, two days at most), and the words that were confirmed hold a code of the list. For `real`, Firebase saves only the name and date that were confirmed.
+- **The card on the Admin page (0.17):** what waits, for every Admin, and the history from `pairlog`. A request nobody answered in 24 hours stays there for the one who asked (Ask again). Only one of each action can wait.
 - For `admin` and for one patient, the confirming is good only for the email or patient that was named.
 
 ## Get ready for duty and final IDs (0.11)

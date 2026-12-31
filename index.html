@@ -15,6 +15,7 @@
   The tracker spreadsheet is only ever read, and only when an Admin presses "Load people from the tracker". Its link is kept in Firebase.
   Never put a password, a key, a spreadsheet link or anyone's name or email in this file.
 
+  v0.17  31 Dec 2026 A card on top for everything that waits for a second person, with the history.
   v0.16  31 Dec 2026 The second person for real patients and the final IDs may confirm on another phone (confirm.html).
   v0.11  31 Dec 2026 Get ready for duty, Finalize IDs, labels (lib/ready.js, final.js, names.js, labels.js); two people for the crucial buttons (lib/two.js); "Admin" is "Admin" now.
   v0.9.5 29 Dec 2026 Duty map: who can change it (tools/control.js). Starts OFF.
@@ -99,7 +100,14 @@
 
   <div id="boss" hidden>
   <div id="stage" class="st" role="status"></div>
-  <div id="asked"></div>
+  <details class="card" id="cTwo"><summary><h2>Second person: waiting and history</h2><span class="muted" id="hTwo"></span></summary>
+    <p>Everything that needs a second person: allowing real patients, the final IDs, an Admin, putting back a backup, and deleting patient records.</p>
+    <h3>Waiting now</h3>
+    <div id="asked"></div>
+    <div class="row"><button id="twocopy" hidden>Copy the link for the second person</button><button id="twonew">Look again</button></div>
+    <div id="sTwo" class="st" role="status"></div>
+    <details id="twolog"><summary>History: what changed, and who confirmed</summary><p class="muted">The newest 50. Nobody can change or delete this list.</p><ul id="twolist"></ul></details>
+  </details>
   <div id="remind" class="st bad" role="status"></div>
 
   <details class="card" id="cReady" open><summary><h2>Get ready for duty</h2><span class="muted" id="hReady"></span></summary>
@@ -127,7 +135,6 @@
     <div class="row"><input id="oMail" type="email" autocomplete="off" placeholder="Google Account email" aria-label="Email of the new officer"><input id="oName" autocomplete="off" placeholder="Name" aria-label="Name of the new officer"><button id="oAdd">Add officer</button></div>
     <p class="muted">To use the tracker’s Officers tab, load people from the tracker. It shows who gets access and who loses it.</p>
     <div id="s3" class="st" role="status"></div>
-    <details id="twolog"><summary>What two people confirmed</summary><ul id="twolist"></ul></details>
   </details>
 
   <details class="card" id="cIc"><summary><h2>Main Incident Commander</h2><span class="muted" id="hIc"></span></summary>
@@ -238,7 +245,7 @@
   <p class="muted" id="ver"></p>
 </main>
 <script src="lib/year.js"></script>
-<script type="importmap">{"imports":{"./lib/backup.js":"./lib/backup.js?v=0.16.1","./lib/bridge.js":"./lib/bridge.js?v=0.16.1","./lib/config.js":"./lib/config.js?v=0.16.1","./lib/final.js":"./lib/final.js?v=0.16.1","./lib/handback.js":"./lib/handback.js?v=0.16.1","./lib/labels.js":"./lib/labels.js?v=0.16.1","./lib/logistics-page.js":"./lib/logistics-page.js?v=0.16.1","./lib/logistics.js":"./lib/logistics.js?v=0.16.1","./lib/modpanel.js":"./lib/modpanel.js?v=0.16.1","./lib/mods.js":"./lib/mods.js?v=0.16.1","./lib/names.js":"./lib/names.js?v=0.16.1","./lib/patients-alert.js":"./lib/patients-alert.js?v=0.16.1","./lib/patients-history.js":"./lib/patients-history.js?v=0.16.1","./lib/patients-page.js":"./lib/patients-page.js?v=0.16.1","./lib/patients-store.js":"./lib/patients-store.js?v=0.16.1","./lib/patients.js":"./lib/patients.js?v=0.16.1","./lib/people.js":"./lib/people.js?v=0.16.1","./lib/practice.js":"./lib/practice.js?v=0.16.1","./lib/qrcode.js":"./lib/qrcode.js?v=0.16.1","./lib/ready.js":"./lib/ready.js?v=0.16.1","./lib/reports-page.js":"./lib/reports-page.js?v=0.16.1","./lib/reports.js":"./lib/reports.js?v=0.16.1","./lib/rules.js":"./lib/rules.js?v=0.16.1","./lib/stats.js":"./lib/stats.js?v=0.16.1","./lib/two.js":"./lib/two.js?v=0.16.1","./lib/year.js":"./lib/year.js?v=0.16.1","./lib/fb/firebase-app.js":"./lib/fb/firebase-app.js?v=0.16.1","./lib/fb/firebase-auth.js":"./lib/fb/firebase-auth.js?v=0.16.1","./lib/fb/firebase-firestore.js":"./lib/fb/firebase-firestore.js?v=0.16.1"}}</script>
+<script type="importmap">{"imports":{"./lib/backup.js":"./lib/backup.js?v=0.17.0","./lib/bridge.js":"./lib/bridge.js?v=0.17.0","./lib/config.js":"./lib/config.js?v=0.17.0","./lib/final.js":"./lib/final.js?v=0.17.0","./lib/handback.js":"./lib/handback.js?v=0.17.0","./lib/labels.js":"./lib/labels.js?v=0.17.0","./lib/logistics-page.js":"./lib/logistics-page.js?v=0.17.0","./lib/logistics.js":"./lib/logistics.js?v=0.17.0","./lib/modpanel.js":"./lib/modpanel.js?v=0.17.0","./lib/mods.js":"./lib/mods.js?v=0.17.0","./lib/names.js":"./lib/names.js?v=0.17.0","./lib/patients-alert.js":"./lib/patients-alert.js?v=0.17.0","./lib/patients-history.js":"./lib/patients-history.js?v=0.17.0","./lib/patients-page.js":"./lib/patients-page.js?v=0.17.0","./lib/patients-store.js":"./lib/patients-store.js?v=0.17.0","./lib/patients.js":"./lib/patients.js?v=0.17.0","./lib/people.js":"./lib/people.js?v=0.17.0","./lib/practice.js":"./lib/practice.js?v=0.17.0","./lib/qrcode.js":"./lib/qrcode.js?v=0.17.0","./lib/ready.js":"./lib/ready.js?v=0.17.0","./lib/reports-page.js":"./lib/reports-page.js?v=0.17.0","./lib/reports.js":"./lib/reports.js?v=0.17.0","./lib/rules.js":"./lib/rules.js?v=0.17.0","./lib/stats.js":"./lib/stats.js?v=0.17.0","./lib/two.js":"./lib/two.js?v=0.17.0","./lib/year.js":"./lib/year.js?v=0.17.0","./lib/fb/firebase-app.js":"./lib/fb/firebase-app.js?v=0.17.0","./lib/fb/firebase-auth.js":"./lib/fb/firebase-auth.js?v=0.17.0","./lib/fb/firebase-firestore.js":"./lib/fb/firebase-firestore.js?v=0.17.0"}}</script>
 <script type="module">
 import * as B from './lib/bridge.js';
 import { summary, together, TASKS, COUNTS } from './lib/stats.js';
@@ -502,11 +509,37 @@ function editOfficer(o, li, ed) {
     });
   };
 }
-/** Something else is waiting for the second person on another phone, or can be finished now: one line on top, with the way to it. */
+/** The card on top: what waits for a second person (asked from another phone), and the way to it. For every Admin, not only for the one who asked. */
+const WHERE = { real: 'cPat', ids: 'cReady', admin: 'cOff' }, TWOLINK = new URL('confirm.html', location.href).href;
+let twoRun = 0;
 async function askedElse() {
-  const l = await Promise.all([['real', 'cPat'], ['ids', 'cReady']].map(async ([a, id]) => [a, id, await B.pairGet(a)]));
-  $('asked').replaceChildren(...l.filter(([, , p]) => p && p.mine).map(([a, id, p]) => { const w = el('div', ACTIONS[a] + ': ' + (p.second ? 'confirmed by ' + p.second + '. You can finish it now.' : p.no ? p.no + ' said no.' : 'waiting for the second person.'), 'st ' + (p.second ? 'ok' : 'warn')), b = el('button', 'Open'); b.onclick = () => { $(id).open = true; $(id).scrollIntoView({ block: 'start' }); }; const r = el('div', undefined, 'row'); r.append(b); w.append(r); return w; }));
+  const run = ++twoRun, l = (await Promise.all(Object.keys(WHERE).map(async (a) => [a, await B.pairGet(a, true)]))).filter(([, p]) => p && (!p.late || p.mine)); if (run !== twoRun) return;
+  const turn = ([, p]) => (p.late || (p.mine ? !!(p.second || p.no) : !p.second && !p.no)), n = l.filter(turn).length, open = l.filter(([, p]) => !p.second && !p.no && !p.late);
+  $('hTwo').textContent = n ? n + (n === 1 ? ' needs you' : ' need you') : l.length ? l.length + ' waiting' : 'Nothing is waiting'; $('hTwo').classList.toggle('red', n > 0); if (n) $('cTwo').open = true; $('twocopy').hidden = !open.some(([, p]) => p.mine);
+  $('asked').replaceChildren(...(l.length ? l.map(([a, p]) => {
+    if (p.late) return lateCard(a, p); const w = el('div', undefined, 'st ' + (p.second ? 'ok' : p.no ? 'bad' : 'warn')), r = el('div', undefined, 'row'), end = (t) => when(t + 86400000);
+    w.append(el('b', ACTIONS[a] + ': ' + (p.second ? 'confirmed by ' + p.second + '. Not finished yet' : p.no ? p.no + ' said no' : 'waiting for the second person')), el('p', p.tell || p.what), el('p', 'Asked by ' + p.by + ', ' + when(p.at) + '. ' + (p.second ? 'Finish it before ' + end(p.secondAt) + '.' : p.no ? 'Nothing was changed.' : 'To be answered before ' + end(p.at) + '.'), 'muted'));
+    if (p.mine) { const b = el('button', p.second ? 'Finish it' : 'Open'); b.onclick = () => { $(WHERE[a]).open = true; ($('farcard') && $(WHERE[a]).contains($('farcard')) ? $('farcard') : $(WHERE[a])).scrollIntoView({ block: 'start' }); }; r.append(b); }
+    else if (!p.second && !p.no) { const b = el('a', 'Read it and answer'); b.className = 'btn'; b.href = TWOLINK + location.search; r.append(b); }
+    if (r.childNodes.length) w.append(r); return w; }) : [el('p', 'Nothing is waiting.', 'muted')]));
+  if ($('twolog').open) await twoHistory(new Set(l.filter(([, p]) => p.second).map(([, p]) => p.log)));
 }
+/** Its day is over: nothing was changed. The one who asked can ask again, or take it off the list. */
+function lateCard(a, p) {
+  const w = el('div', undefined, 'st'), r = el('div', undefined, 'row'), x = el('button', 'Take it off the list'), off = async () => { if (a === 'ids') try { localStorage.removeItem('duty.ids.wait'); } catch (e) { /* no storage */ } await B.pairStart(a, ''); };
+  w.append(el('b', ACTIONS[a] + ': ' + (p.second ? 'confirmed, but not finished in time' : p.no ? p.no + ' said no' : 'nobody answered in time')), el('p', p.tell || p.what), el('p', 'Asked by you, ' + when(p.at) + '. Nothing was changed.', 'muted'));
+  const run = (b, fn) => { b.onclick = async () => { r.querySelectorAll('button').forEach((y) => { y.disabled = true; }); try { await fn(); } catch (e) { say('sTwo', B.why(e), 'bad'); r.querySelectorAll('button').forEach((y) => { y.disabled = false; }); } }; };
+  if (!p.no) { const b = el('button', a === 'ids' ? 'Open Finalize the IDs' : 'Ask again', 'main'); if (a === 'ids') b.onclick = () => { $('cReady').open = true; const s = $('step2'); if (s) { s.open = true; s.scrollIntoView({ block: 'start' }); } }; else run(b, async () => { await B.pairStart(a, p.what, true, p.tell); await (a === 'admin' ? askedAdmin('') : fill()); say('sTwo', 'Asked again. Send the link to the second person.', 'ok'); }); r.append(b); }
+  run(x, off); r.append(x); w.append(r); return w;
+}
+/** Every answer of a second person. unfinished = confirmed, but the one who asked has not pressed Finish. */
+async function twoHistory(unfinished) {
+  try { const l = await B.pairLog(); $('twolist').replaceChildren(...(l.length ? l.map((x) => { const li = el('li'); li.append(el('b', (ACTIONS[x.action] || x.action) + (x.no ? ': NO, not changed' : unfinished && unfinished.has(x.id) ? ': confirmed, not finished yet' : ': confirmed')), el('p', x.tell || x.what), el('span', when(x.at) + ' · asked by ' + x.by + ' · ' + (x.no ? 'refused by ' : 'confirmed by ') + x.second, 'muted')); return li; }) : [el('li', 'Nothing yet.')])); }
+  catch (e) { $('twolist').replaceChildren(el('li', B.why(e))); }
+}
+{ let t = 0; const soon = () => { clearTimeout(t); t = setTimeout(() => { if (!$('boss').hidden) askedElse().catch(() => {}); }, 400); }; window.addEventListener('pair', soon); document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(); }); $('twolog').ontoggle = () => { if ($('twolog').open) soon(); };
+  act('twonew', 'sTwo', async () => { await askedElse(); say('sTwo', ''); });
+  $('twocopy').onclick = async () => { const t2 = 'Please look at this for Sinulog Duty. Open it in Chrome or Safari and sign in with your own Google account: ' + TWOLINK; try { await navigator.clipboard.writeText(t2); say('sTwo', 'Copied. Paste it in Messenger.', 'ok'); } catch (e) { say('sTwo', t2); } }; }
 /** An Admin is added or taken away, and the second person was asked on another phone. */
 async function askedAdmin(text, kind) {
   const p = await B.pairGet('admin').catch(() => null), box = $('offask'); if (!p || !p.mine) { box.replaceChildren(); if (text) say('s3', text, kind); return; }
@@ -662,7 +695,6 @@ act('perf', 's9', async () => {
 $('pfile').onclick = () => save('Sinulog Duty performance ' + report.day + '.json', JSON.stringify(Object.assign({ meaning: { tasks: TASKS, counts: COUNTS } }, report), null, 1), 'application/json');
 
 // ---------- What two people confirmed ----------
-$('twolog').ontoggle = async () => { if (!$('twolog').open) return; try { const { ACTIONS } = await import('./lib/two.js'), l = await B.pairLog(); $('twolist').replaceChildren(...(l.length ? l.map((x) => { const li = el('li'); li.append(el('b', (ACTIONS[x.action] || x.action) + ': ' + x.what), el('span', when(x.at) + ' · started by ' + x.by + ' · confirmed by ' + x.second, 'muted')); return li; }) : [el('li', 'Nothing yet.')])); } catch (e) { $('twolist').replaceChildren(el('li', B.why(e))); } };
 
 // ---------- Modules: loaded when the section is opened ----------
 let modsOn = false;
