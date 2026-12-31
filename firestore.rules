@@ -42,7 +42,7 @@ service cloud.firestore {
     // One Admin starts (pair/<action>), a second person signs in beside them and confirms: another Admin, or the main Incident Commander. Good for 30 minutes.
     // For 'real', 'ids' and 'admin' the second person may also confirm on their own phone, anywhere (far): a day to answer, and a day to finish after it. Either of the two may finish: it runs on the phone of the second person when they are an Admin.
     // The shared owner account can neither start nor confirm. Everything that is confirmed is written in pairlog, which nobody can change.
-    // The actions: patients (delete records or notes of patients), ids (finalize the IDs), restore (a backup), real (allow real patients), admin (add or remove an Admin).
+    // The actions: patients (delete records or notes of patients), ids (finalize the IDs), restore (a backup), real (allow real patients), admin (add or remove an Admin), logistics (empty Logistics).
     function adminOne() { return !owner() && verified() && myself().active == true && myself().manage == true; }
     function mainIc() { return !owner() && verified() && myself().active == true && myself().get('vid', '') != '' && myself().vid == config().get('mainIc', ''); }
     function pairOf(action) { return get(/databases/$(database)/documents/pair/$(action)).data; }
@@ -249,7 +249,7 @@ service cloud.firestore {
     // ---------- Two people: who started, who confirmed ----------
     match /pair/{action} {
       allow get: if officer();
-      allow create, update: if action in ['patients', 'ids', 'restore', 'real', 'admin'] && (starts() || confirms() || refuses());
+      allow create, update: if action in ['patients', 'ids', 'restore', 'real', 'admin', 'logistics'] && (starts() || confirms() || refuses());
       function starts() { return adminOne() && new().keys().hasOnly(['by', 'at', 'what', 'second', 'secondAt', 'log', 'far', 'tell']) && (new().get('far', false) == false || (new().far == true && action in ['real', 'ids', 'admin'])) && new().get('tell', '') is string && new().get('tell', '').size() <= 600 && new().by == me() && new().at == request.time && new().second == '' && new().what is string && new().what.size() <= 300; }
       function open() { return resource != null && (adminOne() || mainIc()) && old().by != me() && old().second == '' && old().get('no', '') == '' && old().at > request.time - (old().get('far', false) ? duration.value(24, 'h') : duration.value(15, 'm')); }
       function refuses() { return open() && new().diff(old()).affectedKeys().hasOnly(['no']) && new().no == me(); }
@@ -308,13 +308,13 @@ service cloud.firestore {
       allow read: if manager() || (officer() && lOn());
       allow create: if lName(id) && new().keys().hasOnly(['kind', 'd', 'by', 'srv']) && new().kind in ['set', 'move', 'count', 'go', 'state', 'undo'] && new().d is string && new().d.size() <= 20000 && new().by is string && new().srv is timestamp
         && ((officer() && lOn() && honest()) || both('restore'));
-      allow delete: if manager() && lEmpty();
+      allow delete: if manager() && lEmpty() && both('logistics');
     }
     match /logipics/{id} {
       allow get: if manager() || (officer() && lOn());
       allow list: if manager();
       allow create: if lName(id) && new().keys().hasOnly(['pic', 'by', 'srv']) && new().pic is string && new().pic.size() <= 90000 && new().pic[0:23] == 'data:image/jpeg;base64,' && ((officer() && lOn() && honest()) || both('restore'));
-      allow delete: if manager() && lEmpty();
+      allow delete: if manager() && lEmpty() && both('logistics');
     }
     // ---------- End of Logistics ----------
 
