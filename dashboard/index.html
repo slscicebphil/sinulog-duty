@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.20.0. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.21.0. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -392,6 +392,62 @@
   @media (min-width:700px) and (max-width:1600px) { .homebtn span { display:none; } }
   .homebtn:focus-visible { outline:3px solid #f78c1e; outline-offset:2px; }
   .noacc { display:flex; flex-direction:column; gap:12px; align-items:center; }
+
+  /* ---------- The new look (tools/look.js) ---------- */
+  :root { --muted:#526075; --ink:#1b2540; --go:#fdc82e; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline:3px solid #f78c1e; outline-offset:1px; }
+  .right h3, .left h3 { font-size:13px; letter-spacing:.3px; color:var(--ink); }
+  .tag { font-size:12px; } .pend { font-size:12px; }
+  /* The top bar: what is used all day is white, what is used once a day is in the Menu */
+  body:not(.phone) header button { min-height:40px; font-weight:600; }
+  body:not(.phone) header #btn-tv, body:not(.phone) header #btn-edit:not(.on) { background:transparent; color:#e8eefc; border-color:rgba(255,255,255,.38); font-weight:400; }
+  body:not(.phone) header #btn-tv:hover, body:not(.phone) header #btn-edit:not(.on):hover { background:rgba(255,255,255,.14); }
+  body:not(.phone) header #btn-vols { margin-left:4px; } body:not(.phone) header #btn-bell { margin-left:6px; }
+  body:not(.phone) header #hq { min-height:40px; } header .pill { font-size:13px; }
+  @media (min-width:861px) and (max-width:1500px) { #hq { width:232px !important; } }
+  @media (min-width:861px) and (max-width:1240px) { #hq { width:180px !important; } }
+  /* Left: time in, then the people */
+  body:not(.phone) .left { width:348px; } #tio { font-size:16px; min-height:46px; }
+  .lk-row { display:flex; gap:8px; align-items:stretch; margin-top:8px; } .lk-row .btns { margin:0 !important; flex:none; } .lk-row .btns button { min-height:42px; font-weight:600; color:var(--navy); border-color:var(--navy); height:100%; }
+  .left .lk-row #spare-count { margin:0; flex:1; min-width:0; font-size:13px; line-height:1.3; display:flow-root; align-content:center; text-wrap:balance; }
+  .left .card { background:#fff; border:1px solid var(--line2); } .left .card b { font-size:18px; color:var(--ink); } .left .card span { font-size:12px; color:#475569; white-space:nowrap; letter-spacing:-.1px; }
+  .left .chip { font-size:12.5px; padding:4px 8px; margin:0 3px 5px 0; }
+  .ltabs button { min-height:40px; font-size:15px; } .left .llist .row { min-height:34px; padding:6px 4px; font-size:14.5px; } .left .llist .row small { font-size:12.5px; }
+  .left .llist > .muted:only-child, .left .llist > p:only-child { margin:12px 0; padding:16px 12px; text-align:center; border:1.5px dashed var(--line2); border-radius:10px; }
+  /* Right: alerts side by side, then every place on one line */
+  body:not(.tv) .right { padding-top:8px; } body:not(.phone) .right h3 { margin:8px 0 5px; } body:not(.phone) .right h3:first-child { margin-top:0; }
+  #alerts { display:flex; flex-wrap:wrap; gap:5px; } #alerts .alert { flex:1 1 auto; margin:0; padding:6px 9px; font-size:13px; line-height:1.3; border-radius:0 7px 7px 0; }
+  #alerts .alert:hover { background:#ffe7bd; }
+  #alerts > .muted:only-child { flex:1; padding:9px 12px; border-radius:8px; background:#eaf7ef; color:#14532d; } #alerts > .muted:only-child::before { content:"✓ "; font-weight:700; }
+  #places { table-layout:fixed; } #places td:nth-child(2) { width:76px; } #places td:nth-child(3) { width:52px; } #places td:nth-child(4) { width:56px; }
+  #places td { padding:3px 4px; height:30px; font-size:13.5px; } #places tr:first-child td { font-size:12.5px; height:22px; padding:0 4px 2px; }
+  #places tr[data-code] td:first-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-left:8px; border-left:4px solid transparent; } #places tr[data-code] td:nth-child(3) { font-weight:700; font-variant-numeric:tabular-nums; }
+  #places .lk-n { float:right; margin:2px 0 0 6px; font-weight:700; background:#f78c1e; color:#1b1b1b; border-radius:9px; padding:0 7px; }
+  #places tr:has(.lk-n) td { background:#fffaf0; } #places tr:has(.lk-n) td:first-child { border-left-color:#f78c1e; } #places tr:has(.lk-n):hover td { background:#fdf0d8; }
+  #places .status { min-width:66px; text-align:center; vertical-align:middle; } #places .s-Inactive { background:#fff; color:#a01c1c; box-shadow:inset 0 0 0 1.5px #dba0a0; }
+  /* The map: the note about the pins no longer lies on the legend */
+  body:not(.tv):not(.phone) .layoutbox { top:12px; bottom:auto; left:12px; right:auto; } body:not(.tv):not(.phone) #closeall { top:48px; }
+  .legend { font-size:12.5px; gap:6px 8px; color:var(--ink); }
+  /* A place's card */
+  .pcard .pc-head h2 { color:var(--navy); } body:not(.phone) .pcard .pc-head h2 { font-size:18px; } body:not(.phone) .pcard .x { min-width:38px; min-height:36px; font-size:18px; }
+  body:not(.phone) .pcard .btns button { min-height:38px; padding:6px 12px; font-size:14px; } .pcard .pill, .pcard .status { font-size:13px; }
+  body:not(.phone) table.lineup { font-size:14px; } body:not(.phone) .pcard table.lineup td { vertical-align:middle; padding:4px 2px; } body:not(.phone) .pcard table.lineup button { min-height:32px; padding:3px 12px !important; font-size:13.5px !important; }
+  .pcard .lk-main { position:sticky; bottom:-12px; z-index:1; background:#fff; margin:0 -14px; padding:9px 14px 10px; border-top:1px solid var(--line); box-shadow:0 -6px 10px -8px rgba(15,23,42,.35); } body.phone .pcard .lk-main { bottom:calc(-18px - var(--sab)); }
+  .pcard .lk-main [data-act=dep] { flex:1 1 100%; min-height:46px !important; font-size:16px !important; font-weight:700; background:var(--go); border-color:#d9a514; color:#1b1b1b; } .pcard .lk-main [data-act=dep]:hover { background:#ffd84f; } .pcard .lk-main [data-act=dep]:disabled { opacity:.5; }
+  .pcard .lk-low { margin-top:12px; padding-top:8px; border-top:1px solid var(--line); } .pcard .lk-low button { border-color:transparent; background:var(--band); color:#475569; }
+  .sheet { padding:20px 22px; } body:not(.phone) .sheet { width:min(560px, 92vw); } body:not(.phone) .sheet h2 { font-size:20px; color:var(--navy); } body:not(.phone) .sheet .actions button { min-height:44px; padding:8px 18px; font-weight:600; font-size:15px; } body:not(.phone) .sheet .pick .row { min-height:40px; } body:not(.phone) .sheet .pick .row select { font-size:14px; min-height:34px; } body:not(.phone) .sheet input[type=checkbox], body:not(.phone) .sheet input[type=radio] { width:19px; height:19px; flex:none; } body:not(.phone) .sheet label, body:not(.phone) .sheet label.check { font-size:14px; }
+  /* The Menu, in groups. Patients and Logistics are in the top bar of a laptop; Edit Mode and TV view are in the Menu, because they are used once a day */
+  body:not(.phone) header #btn-tv, body:not(.phone) header #btn-edit:not(.on) { display:none; } body.phone #btn-pat, body.phone #btn-logi, body.phone #m-tv, body.phone #m-edit { display:none; } body:not(.phone) #menu #m-pat, body:not(.phone) #menu #m-logi { display:none; }
+  header #btn-pat.offl, header #btn-logi.offl { opacity:.6; }
+  #menu .lk-h { font-size:13px; font-weight:700; color:var(--navy); padding:9px 12px 3px; } #menu .lk-h:not(:first-child) { border-top:1px solid var(--line2); margin-top:4px; }
+  body:not(.phone) #menu { gap:0; min-width:330px; max-height:calc(100vh - 66px); overflow:auto; } body:not(.phone) #menu button { min-height:36px; font-size:15px; }
+  #menu #m-signout { border-top:1px solid var(--line2) !important; border-radius:0; margin-top:4px; color:#a01c1c; }
+  /* TV */
+  body.tv header h1 { display:block; } body.tv #tv-clock { font-size:26px; font-weight:700; background:none; color:#fff; } body.tv #alerts .alert { font-size:16px; padding:6px 10px; } body.tv #places td { font-size:16.5px; height:36px; padding:4px 6px; } body.tv #places td:nth-child(2) { width:100px; } body.tv #places td:nth-child(3), body.tv #places td:nth-child(4) { width:78px; } body.tv #places tr:first-child td { font-size:14px; height:26px; } body.tv .layoutbox { bottom:auto; top:12px; right:12px; }
+  /* Phone */
+  body.phone #ph-open:not(:empty) { margin:0 0 6px; } body.phone .lk-row { margin-top:4px; } body.phone .lk-row .btns button { font-size:15px; } body.phone .left .lk-row #spare-count { font-size:14px; padding:4px 9px; } body.phone #spare-count a { min-height:38px; padding:8px 0 8px 8px; }
+  body.phone #alerts .alert { font-size:15px; padding:9px 11px; min-height:44px; display:flex; align-items:center; gap:4px; } body.phone #places td { height:46px; padding:6px 4px; font-size:16px; } body.phone #places tr[data-code] td:first-child { padding-left:8px; } body.phone #places tr:first-child td { height:28px; } body.phone #places .status { min-width:62px; } body.phone #places td:nth-child(2) { width:72px; } body.phone #places td:nth-child(4) { width:60px; }
+  body.phone #places .tag.warn { font-size:13px; display:inline-block; max-width:100%; white-space:normal; line-height:1.25; padding:2px 6px; } body.phone #places td:nth-child(3) { width:50px; } body.phone #menu .lk-h { font-size:15px; padding:14px 12px 4px; } body.phone #menu .lk-h:not(:first-child) { border-top:0; margin-top:0; } body.phone #counts .card span { white-space:normal; }
 </style>
 </head>
 <body>
@@ -427,6 +483,7 @@
   <span class="pill dim tvhide" id="job"></span>
   <button class="tvhide" id="btn-vols" data-tip="Everyone with an ID: filter, sort and search">Volunteers</button>
   <button class="tvhide hidden" id="btn-sum" data-tip="The results of the whole Tour of Duty so far, and what is outstanding">Summary</button>
+  <button class="tvhide hidden" id="btn-pat">Patients</button><button class="tvhide hidden" id="btn-logi">Logistics</button>
   <button class="tvhide" id="btn-tv">Open TV view</button>
   <button class="tvhide" id="btn-edit" title="Place and move pins on the map">Edit Mode</button>
   <button class="tvhide" id="btn-bell" data-tip="Notifications" aria-label="Notifications" style="position:relative">🔔<span id="bell-n" class="hidden"></span></button>
@@ -438,20 +495,26 @@
 </header>
 <div id="menu" class="hidden">
   <button id="m-ph-vols" class="phonly">Volunteers: the full list</button>
+  <button id="m-sum" class="phonly">Summary: the results so far</button>
   <button id="m-ph-field" class="phonly">Field: roll call, requests, messages</button>
   <button id="m-ph-scan" class="phonly">Scan ID cards with the camera</button>
-  <button id="m-sync">Refresh now</button>
+  <div class="lk-h">Start of the day</div>
   <button id="m-same">Same as yesterday (place statuses)</button>
+  <button id="m-tv">Open TV view</button>
+  <button id="m-edit">Edit Mode: place and move pins</button>
+  <div class="lk-h">During duty</div>
   <button id="m-cards">Spare ID cards…</button>
-  <button id="m-manage">Admin page</button>
   <button id="m-pass">One-day laptop pass…</button>
-  <button id="m-sum" class="phonly">Summary: the results so far</button>
+  <div class="lk-h">Reports</div>
   <button id="m-rep">Daily report…</button>
   <button id="m-tour">Tour of Duty report…</button>
+  <div class="lk-h">Settings and help</div>
+  <button id="m-manage">Admin page</button>
+  <button id="m-sync">Refresh now</button>
   <button id="m-problems">Problems</button>
   <button id="m-guide">How this works</button>
-  <button id="m-signout">Sign out</button>
   <button id="m-ph-edit" class="phonly">Edit Mode: only on a laptop</button>
+  <button id="m-signout">Sign out</button>
   <div id="m-open"></div>
   <div class="muted" id="m-about" style="padding:6px 8px;font-size:12px"></div>
 </div>
@@ -487,8 +550,7 @@
     <div id="tio-res"></div></div>
     <div id="tio-msg" class="hidden"></div>
     <div id="ph-open"></div>
-    <div class="btns"><button id="btn-walkin">+ Walk-in (Spare ID)</button></div>
-    <div id="spare-count" class="note"></div>
+    <div class="lk-row"><div class="btns"><button id="btn-walkin">+ Walk-in (Spare ID)</button></div><div id="spare-count" class="note"></div></div>
     <div class="cards" id="counts" aria-label="Counts"></div>
     <h3>Filter <span class="muted" style="text-transform:none;letter-spacing:0">(list and map)</span></h3>
     <div id="chips"></div>
@@ -552,7 +614,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.20.0';
+const APP_VERSION = 'Duty 0.21.0';
 const TEST = false;
 const VIEW = /[?&]view\b/.test(location.search), FULL = /[?&]full\b/.test(location.search), TV = VIEW || /[?&]tv\b/.test(location.search); let phoneOn = false, resting = false;        // VIEW: for officers who only look (tools/control.js)
 const PREFIX = VIEW ? 'duty.view.' : 'duty.dash.';
@@ -1204,7 +1266,7 @@ function drawPins() {
   });
   const nopins = $('nopins');
   if (!items.length && !edit) {
-    nopins.innerHTML = '<b>No pins on the map yet.</b><br>' + (TV ? 'Use the Places list.' : 'Click <b>Edit Mode</b> at the top to place them. Until then, use the Places list on the right.');
+    nopins.innerHTML = '<b>No pins on the map yet.</b><br>' + (TV ? 'Use the Places list.' : 'Press <b>Menu</b>, then <b>Edit Mode</b>, to place them. Until then, use the Places list on the right.');
     nopins.classList.remove('hidden');
   } else nopins.classList.add('hidden');
   const cur = currentLayout();
@@ -1336,9 +1398,9 @@ function renderPlaces() {
       const n = live().filter(q => pl[k].type === 'Base' ? q.state === BASE_STATE : q.state === 'Deployed' && q.place === k).length;
       const held = pl[k].type === 'Base' ? baseHolders().length : 0;
       const here = pl[k].type === 'Base' ? n + (held ? ' + ' + held + ' assigned' : '') : (n + (b.max ? ' / ' + b.max : ''));
-      const al = alertsOf(b).length, alert = al ? ' <span class="tag warn">' + al + '</span>' : '';
+      const al = alertsOf(b).length, alert = al ? '<span class="tag lk-n" title="Alerts here: ' + al + '">' + al + '</span>' : '';
       const lv = subOf(k);
-      return `<tr data-code="${esc(k)}"><td><b>${esc(pl[k].label)}</b> <span class="muted">${esc(pl[k].name)}${lv ? ' · ' + esc(lv) : ''}</span>${alert}</td>
+      return `<tr data-code="${esc(k)}"><td title="${esc(pl[k].name + (lv ? ' · ' + lv : ''))}">${alert}<b>${esc(pl[k].label)}</b> <span class="muted">${esc(pl[k].name)}${lv ? ' · ' + esc(lv) : ''}</span></td>
         <td><span class="status s-${esc(st)}">${esc(st)}</span></td><td style="text-align:right">${esc(here)}</td>
         <td style="text-align:right">${(b.standbyTeams || []).length || ''}</td></tr>`;
     }).join('');
@@ -1473,18 +1535,18 @@ function renderCard(code, box) {
   // Occupied details typed on this laptop show at once, before the tracker confirms them
   const qs = queue.ops.filter(o => o.action === 'status' && o.data.code === code && o.data.status === 'Occupied').pop();
   const occText = qs ? qs.data.organization + ' · ' + qs.data.personnel + ' personnel · until ' + (qs.data.until || 'unknown') + ' (waiting)' : b.occupied;
-  const sb = (x, label) => `<button data-st="${x}"${st === x ? ' class="on"' : ''}${x !== 'Inactive' && !pinned ? ' aria-disabled="true" data-why="' + esc(p.name + ' has no pin on the map yet, so it can\'t be ' + x + '. Press Edit Mode at the top, put its pin on the map, then press Save and lock.') + '"' : ''}>${label}</button>`;
+  const sb = (x, label) => `<button data-st="${x}"${st === x ? ' class="on"' : ''}${x !== 'Inactive' && !pinned ? ' aria-disabled="true" data-why="' + esc(p.name + ' has no pin on the map yet, so it can\'t be ' + x + '. Press Menu, then Edit Mode, put its pin on the map, then press Save and lock.') + '"' : ''}>${label}</button>`;
   box.innerHTML = `<div class="pc-head"><h2>${esc(p.label)} · ${esc(p.name)}</h2>${cards.length >= 2 ? '<button class="ca" data-act="closeall">Close all</button>' : ''}<button class="x" data-act="x" aria-label="Close">×</button></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${pills.join('')}${waitingStatus ? '<span class="pend">status waiting to upload</span>' : ''}</div>
     ${!isBase && st === 'Occupied' && occText ? '<div class="muted" style="margin-bottom:6px">' + esc(occText) + '</div>' : ''}
     ${locked ? '<div class="note wait">Waiting for the tracker to confirm the last action here. Other places still work.</div>' : ''}
-    ${isBase || pinned ? '' : '<div class="note warn">No pin on the map yet. Place its pin in Edit Mode (button at the top) before setting it Active or Occupied.</div>'}
+    ${isBase || pinned ? '' : '<div class="note warn">No pin on the map yet. Place its pin in Edit Mode (in the Menu) before setting it Active or Occupied.</div>'}
     ${cbRow}
     ${isBase ? '' : `<div class="btns" style="margin:0 0 8px">${sb('Active', 'Active')}${p.type === 'Station' ? sb('Occupied', 'Occupied…') : ''}${sb('Inactive', 'Inactive')}<button data-act="cb">Chairs and beds…</button></div>`}
     ${isBase ? baseRolesHtml() : ''}
     <table class="lineup">${inOrder(code, lines).join('') || '<tr><td colspan="2" class="muted">' + (isBase && baseRoles().length ? 'Nobody deployable.' : 'Nobody here.') + '</td></tr>'}</table>
-    ${isBase ? '' : `<div class="btns">${st !== 'Inactive' ? '<button class="dark" data-act="dep">Deploy here…</button>' : ''}${here.length ? (st !== 'Occupied' ? '<button data-act="roles">Edit roles</button>' : '') + '<button data-act="mv">Move all…</button><button data-act="cball">Return all to Base</button>' : ''}</div>`}
+    ${isBase ? '' : `<div class="btns${st !== 'Inactive' ? ' lk-main' : ''}">${st !== 'Inactive' ? '<button class="dark" data-act="dep">Deploy here…</button>' : ''}${here.length ? (st !== 'Occupied' ? '<button data-act="roles">Edit roles</button>' : '') + '<button data-act="mv">Move all…</button><button data-act="cball">Return all to Base</button>' : ''}</div>`}
     ${isBase ? '' : `${teamHtml}<div class="btns"><button data-act="team">+ New Standby Team</button></div>`}
-    <div class="btns"><button data-act="lbl">${labelShown(code) ? "Hide this place's name tag" : "Show this place's name tag"}</button>${mayOrder(code) ? '<button data-act="order">Order of the roles…</button>' : ''}</div>`;
+    <div class="btns lk-low"><button data-act="lbl">${labelShown(code) ? "Hide this place's name tag" : "Show this place's name tag"}</button>${mayOrder(code) ? '<button data-act="order">Order of the roles…</button>' : ''}</div>`;
   const act = (k) => box.querySelector('[data-act="' + k + '"]');
   act('x').onclick = () => closeCard(code);
   if (act('closeall')) act('closeall').onclick = closeAllCards;
@@ -3144,7 +3206,7 @@ function moveAll(code) {
 function setStatus(code, status) {
   const pl = places()[code];
   if (placeLocked(code)) { lockedToast(code); return; }
-  if (status !== 'Inactive' && !hasPin(code)) { blocked(pl.name + ' has no pin on the map yet, so it can\'t be ' + status + '. Press Edit Mode at the top, put its pin on the map, then press Save and lock.'); return; }
+  if (status !== 'Inactive' && !hasPin(code)) { blocked(pl.name + ' has no pin on the map yet, so it can\'t be ' + status + '. Press Menu, then Edit Mode, put its pin on the map, then press Save and lock.'); return; }
   if (status === 'Inactive' && live().some(q => q.state === 'Deployed' && q.place === code)) { { const l = live().filter(q => q.state === 'Deployed' && q.place === code); blocked(pl.name + ' still has ' + (l.length < 3 ? l.map(q => person(q.id).name).join(' and ') : l.length + ' volunteers') + ', so it can\'t be Inactive. Use Move all or Return all to Base on its card first.'); }; return; }
   if (status !== 'Occupied') { queueOp('status', { code, status }, pl.name + ': ' + status); return; }
   const cur = ((data && data.status) || []).find(x => x.code === code) || {};
@@ -4790,9 +4852,13 @@ function tvFollow() {
 function broadcast() { if (chan) chan.postMessage({ type: 'data', ui }); }
 if (chan) chan.onmessage = (e) => { if (TV && e.data) { tvFollow(); } };
 window.addEventListener('storage', (e) => { if (TV && (e.key === PREFIX + 'data' || e.key === PREFIX + 'queue')) tvFollow(); });
+{ const press = (a, b) => { $(a).onclick = () => { $('menu').classList.add('hidden'); if ($(b)) $(b).click(); }; }; press('btn-pat', 'm-pat'); press('btn-logi', 'm-logi'); press('m-tv', 'btn-tv'); press('m-edit', 'btn-edit');
+  const tidy = () => { [['btn-pat', 'm-pat'], ['btn-logi', 'm-logi']].forEach(([a, b]) => { const off = !$(b), dim = !navigator.onLine; if ($(a).classList.contains('hidden') !== off) $(a).classList.toggle('hidden', off); $(a).classList.toggle('offl', dim); });
+    const no = $('btn-edit').classList.contains('hidden'); if ($('m-edit').classList.contains('hidden') !== no) $('m-edit').classList.toggle('hidden', no); if ($('m-qr') && $('m-qr').previousElementSibling !== $('m-edit')) $('m-edit').after($('m-qr')); ['m-pat', 'm-logi'].forEach(i => { if ($(i) && $(i).parentNode === $('menu') && !$(i).dataset.put) { $(i).dataset.put = '1'; $('m-cards').before($(i)); } }); };
+  new MutationObserver(tidy).observe($('menu'), { childList: true }); new MutationObserver(tidy).observe($('btn-edit'), { attributes: true, attributeFilter: ['class'] }); addEventListener('online', tidy); addEventListener('offline', tidy); tidy(); }
 $('btn-tv').onclick = () => {
   const w = window.open(location.pathname + '?tv', 'tod-tv', 'popup=yes,width=1280,height=720');
-  if (!w) blocked('The browser stopped the TV view from opening. Allow pop-ups for this page (the sign beside the address), then press Open TV view again.');
+  if (!w) blocked('The browser stopped the TV view from opening. Allow pop-ups for this page (the sign beside the address), then press Menu and Open TV view again.');
   else toast('Drag the TV view window onto the TV, then press F11 there for full screen.');
 };
 
@@ -4893,7 +4959,7 @@ function guide() {
     a colour to change it. Choose <b>Pins / map</b> to move the map or the pins again. Markups are saved with the pins (Save and lock).
     <b>✎</b> beside the zoom buttons hides or shows them; <b>≡</b> hides or shows the legend; <b>⊘</b> hides everything at once
     (legend, labels, markups, pins box) and brings back exactly what was showing when pressed again.</p>
-    <p><b>Edit Mode</b> (button at the top): first choose today's pins or a saved layout. Places with no pin are listed in a strip along the bottom of the map. Drag one onto the map,
+    <p><b>Edit Mode</b> (in the Menu; while it is on, <b>Leave Edit Mode</b> is at the top): first choose today's pins or a saved layout. Places with no pin are listed in a strip along the bottom of the map. Drag one onto the map,
     or click it and then click the spot. Drag a pin to move it; click a pin to change its level or take it off the map.
     On bleachers, end-block decks, the courtyard terrace and the planter ledge you are asked <i>On top or underneath?</i>;
     on buildings, <i>Ground floor or upstairs?</i>. Each day starts with the last saved pins. <b>Save and lock</b> (needs internet)
@@ -4931,7 +4997,7 @@ $('m-same').onclick = () => { $('menu').classList.add('hidden'); sameAsYesterday
 $('m-cards').onclick = () => { $('menu').classList.add('hidden'); cardsSheet(); };
 $('m-problems').onclick = () => { $('menu').classList.add('hidden'); showProblems(); };
 function sameAsYesterday() {
-  if (!anyPins()) { blocked('There are no pins on the map yet, and a place needs its pin before it can be Active. Press Edit Mode at the top and put the pins on the map first.'); return; }
+  if (!anyPins()) { blocked('There are no pins on the map yet, and a place needs its pin before it can be Active. Press Menu, then Edit Mode, and put the pins on the map first.'); return; }
   ask('Same as yesterday?', 'Set the places that were Active on the last duty day Active again today? Places without a pin on the map are skipped.', 'Set them Active', async () => {
     const pinned = Object.keys(places()).filter(hasPin);
     const r = await runNow('sameAsYesterday', { only: pinned }, 'Same as yesterday');

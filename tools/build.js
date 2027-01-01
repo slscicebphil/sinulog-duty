@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), acorn = require('acorn');
 const from = process.argv[2], root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(from, f), 'utf8');
 const out = (f, t) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); t = t.replace(/\bFritz\b/g, 'the maintainer'); fs.writeFileSync(path.join(root, f), /^lib\/fb/.test(f) ? t : words(t)); };   // these files are public: no names
 const { words } = require('./words.js');                              // "maintainer" is "Admin" for everyone who reads it
-const PAGE = '0.20.0';                                                // raise with every change to scanner, dashboard or lib
+const PAGE = '0.21.0';                                                // raise with every change to scanner, dashboard or lib
 
 // ---------- 1. The rules: only the functions that are really used, without comments ----------
 const PRESET = JSON.parse(fs.readFileSync(__dirname + '/preset.json', 'utf8')), PRESET_DAY = '2026-12-26';   // the locked layout, and the day it starts from here
@@ -339,6 +339,7 @@ d = swap(d, "    data = Object.assign(data || {}, res, { fetchedAt: Date.now() }
 d = swap(d, "keeps today's pins in the tracker, and can", "keeps today's pins for everyone, and can");
 d = swap(d, 'The tracker fills in the volunteers, hours and places; you type the patients, incidents, supplies and expenses.', 'The app fills in the volunteers, hours, places, patients and supplies; you type the incidents and expenses. Everyone can open what is saved.');
 d = blocks.dashboard(d, swap);                                        // after everything that changes the page's texts
+d = require('./look.js').dashboard(d, swap);                           // the new look (workshop/layout-review.md). Take this line out and the old one is back
 d = modules(d, 'dashboard');
 out('dashboard/index.html', d);
 out('dashboard/manifest.webmanifest', manifest(read('web-pages/dashboard/manifest.webmanifest'), 'Sinulog Duty Dashboard').split('../icon-').join('../scanner/icon-'));
