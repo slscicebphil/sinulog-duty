@@ -174,7 +174,7 @@ const GUIDE = [
     ['4 and 5. Dates, officers, Incident Commander', 'Read them and press the button when they are right.'],
     ['6. The final check', 'Do it after the last practice scan. On the day before the first duty day, practice stops at 6 PM: scans made after that are not kept. Nobody can change this. At midnight it ends by itself, and every scan of a duty day is real.']]],
   ['Admin: what needs two people', [
-    ['Which buttons', list('Finalize the IDs', 'Add or remove an Admin', 'Restore a backup', 'Allow real patients', 'Delete patient records', 'Empty Logistics')],
+    ['Which buttons', list('Finalize the IDs', 'Add or remove an Admin', 'Restore a backup', 'Allow real patients', 'Delete patient records', 'Empty Logistics', 'Give or take a master key') + 'An Admin with a <b>master key</b> needs no second person, except to delete patient records.'],
     ['How', 'Press the button. The second person signs in on the same device with their own Google Account, only to confirm. You stay signed in.'],
     ['When you are not together', 'For real patients, the final IDs and Admins: press <b>Ask someone on another phone</b> and send them the link. They open it in Chrome or Safari, sign in with their own Google Account, and answer within a day. Real patients and Admins change as soon as another Admin says yes. The final IDs: open the Admin page on the same device again and press <b>Finish</b>, within a day.'],
     ['How long it lasts', 'On the same device, the second person has 15 minutes to confirm. It counts for one time only: the next button asks again.'],
@@ -191,18 +191,46 @@ const GUIDE = [
     ['Same version everywhere', 'On every phone, tap the yellow bar <b>Tap to update</b> if it shows. On the laptop, open the bell and press <b>Update now</b>. The version is at the bottom of each app.'],
     ['One practice scan', 'Do this on a day that is not a duty day. The orange bar must say <b>Practice</b>. Scan one card and check that the name shows on the laptop. On a duty day every scan is real, so never practise then.'],
     ['Clear the practice records', 'First check that every phone says <b>Everything is sent</b>. Then open the ' + link(HOME, 'Admin page') + ', <b>Practice records</b>, and press <b>See the practice records</b>. Read what goes, then press <b>Clear the practice records</b>. It works only after you checked the practice scans and saved a backup: <b>Get ready for duty</b>, step 1. The records of duty days always stay.'],
-    ['Check the duty days', 'On the same page, open <b>Duty days</b>. If a date is wrong, correct the Duty Days tab in the tracker, then load the people again.']]],
+    ['Check the duty days', 'On the same page, open <b>Duty days</b>. If a date is wrong, correct it in <b>Duty dates</b> on the Admin page (see: change the duty dates).']]],
   ['Admin: after a duty day', [
     ['Everything is sent', 'Ask every officer to open <b>Sync</b> and check for <b>Everything is sent</b>.'],
     ['Nobody left on duty', 'On the dashboard, check who is still on duty, and that the Spare ID cards are back.'],
     ['Save a backup', 'Open the ' + link(HOME, 'Admin page') + ', then <b>Backup</b>, and press <b>Save a backup</b>.'],
     ['Hours for the tracker', 'Under <b>Hours</b>, choose the day and press <b>Save a file for the tracker</b>. Drag the file into Google Drive. In the tracker spreadsheet: <b>Tracker</b> > <b>Bring in records from Sinulog Duty</b>. The same file twice does no harm.'],
     ['Keep it private', 'Put the backup file in the group’s private Drive folder. It has names and health notes, so never send it in a group chat.']]],
+  ['Admin: add a missed time', [
+    ['Open it', 'Somebody came or left, and nobody scanned them? Open the ' + link(HOME, 'Admin page') + ', then <b>Add a missed time</b>.'],
+    ['Find the person', 'Type the name or ID and tap the person. Walk-ins are not in this list.'],
+    ['Choose the day', 'Under <b>Day</b>, choose the day. The page shows the times that count now.'],
+    ['Fill in what was missed', 'Choose <b>Time in</b> or <b>Time out</b>. Type the real time and a short reason. Officers can read the reason, so write nothing about health. If both are missing, add the time in first.'],
+    ['Check', 'Press <b>Check</b>. Read what will count. Nothing is saved yet. The earliest time in and the first time out count. If your time would not count, the page says why.'],
+    ['Save', 'If it is right, press <b>Save</b>. Wait until it says <b>Saved</b>.']]],
+  ['Admin: change the duty dates', [
+    ['Open it', 'Open the ' + link(HOME, 'Admin page') + ', then <b>Duty dates</b>. Records on these dates are real. Records on any other day are practice.'],
+    ['Add a date', 'Under <b>Add a date</b>, choose the date and type its name. Press <b>Add this date</b>. If the date is today or in the past, the page asks first: its practice records become real.'],
+    ['Rename or take off a date', 'Press <b>Rename</b> or <b>Take off</b> beside the date. A duty day of today or before can’t be taken off. <b>Undo</b> takes a change back before you save.'],
+    ['Save everything', 'Press <b>Review and save</b>. Read <b>This will change</b>, then press <b>Save</b>.'],
+    ['Confirm the dates', 'Did you add or take off a date? Open <b>Get ready for duty</b>, step 4, and confirm the dates again.'],
+    ['Change the tracker too', 'Make the same change in the Duty Days tab of the tracker. If you don’t, the old dates come back the next time the people are loaded.']]],
+  ['Admin: change several officers', [
+    ['Open it', 'Open the ' + link(HOME, 'Admin page') + ', then <b>Officers</b>.'],
+    ['Tick the changes', 'Tick or untick what you want, for as many people as you like. The other rights need <b>Active</b>: tick it first. You can’t change your own rights. Nothing is saved yet.'],
+    ['Look at them', 'Press <b>Review and save</b> in the bar at the bottom. Read the list under <b>Is this right?</b> Press <b>Back</b> to change something.'],
+    ['Save', 'Press <b>Save all</b>: the button also says how many. With only one change it says <b>Save this change</b>.'],
+    ['The second person', 'They are asked only if somebody becomes an Admin or stops being one. All those changes are confirmed together. If you hold a master key, nobody is asked.'],
+    ['Check that it is saved', 'Wait until it says <b>Saved</b>. If you cancel the second person, those changes stay there, not saved.']]],
+  ['Admin: master keys', [
+    ['What a key does', 'An Admin with a master key needs no second person for these:' + list('Add or remove an Admin', 'Finalize the IDs', 'Restore a backup', 'Allow real patients', 'Empty Logistics')],
+    ['What a key never does', '<b>Deleting patient records always takes two people</b>, also with a master key.'],
+    ['Open it', 'Open the ' + link(HOME, 'Admin page') + ', then <b>Master keys</b>. There are only two keys. It shows who has them.'],
+    ['Give a spare key', 'Choose an Admin beside the spare key and press <b>Give this key</b>. A second person confirms. If you hold the other key, nobody is asked.'],
+    ['Pass on your own key', 'Choose an Admin beside your key and press <b>Hand over</b>. To give it back, press <b>Put my key back</b>. Both need no second person.'],
+    ['Move the key of someone else', 'Press <b>Take this key away</b>, or choose another Admin and press <b>Hand over</b>. A second person confirms.']]],
   ['When something goes wrong', [
     ['One phone shows nothing new', 'Check its signal, then tap <b>Sync now</b>. If that fails, close the app and open it again.'],
     ['It says you are not on the Officers list', 'Ask an Admin to check your exact Google email under <b>Officers</b>. Scans that were not sent stay on the phone.'],
     ['Never do these while records are waiting', list('Don’t tap Erase (under Sync, on a phone)', 'Don’t clear the browser’s data', 'Don’t remove the app')],
-    ['The orange Practice bar shows on a duty day', 'The date is missing from the list. Keep scanning: nothing is lost. An Admin adds the date in the tracker’s Duty Days tab and loads the people again. The scans of that day then count.'],
+    ['The orange Practice bar shows on a duty day', 'The date is missing from the list. Keep scanning: nothing is lost. An Admin adds the date in <b>Duty dates</b> on the Admin page. The scans of that day then count.'],
     ['Everything stops updating', 'Keep scanning. If the free daily limit is used up, it starts again at 4 PM and the devices send what they kept.'],
     ['Nothing works', 'Write the time, the ID and in or out on paper, and call an Admin.']]]
 ];
