@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), acorn = require('acorn');
 const from = process.argv[2], root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(from, f), 'utf8');
 const out = (f, t) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); t = t.replace(/\bFritz\b/g, 'the maintainer'); fs.writeFileSync(path.join(root, f), /^lib\/fb/.test(f) ? t : words(t)); };   // these files are public: no names
 const { words } = require('./words.js');                              // "maintainer" is "Admin" for everyone who reads it
-const PAGE = '0.22.1';                                                // raise with every change to scanner, dashboard or lib
+const PAGE = '0.23.0';                                                // raise with every change to scanner, dashboard or lib
 
 // ---------- 1. The rules: only the functions that are really used, without comments ----------
 const PRESET = JSON.parse(fs.readFileSync(__dirname + '/preset.json', 'utf8')), PRESET_DAY = '2026-12-26';   // the locked layout, and the day it starts from here
@@ -329,6 +329,7 @@ d = require('./note-alert.js').dashboard(d, swap);                     // the al
 d = require('./reports.js').dashboard(d, swap);                        // the daily report and the Tour of Duty report
 d = require('./phone.js').dashboard(require('./roles.js').dashboard(d, swap), swap);                 // the full dashboard on a phone; the order of the roles on a place's card
 d = require('./summary.js').dashboard(d, swap);                        // the page Summary: the results of the whole Tour of Duty
+d = require('./rotation.js').dashboard(d, swap);                       // for rotations: where people were on earlier days, and where not yet
 d = offline.dashboard(d, swap);
 // 0.14: a scan that was just sent stays on the screen until the next picture has it. Before, that person looked not timed in for a second or two.
 d = swap(d, 'function peopleNow() {\n', 'let lately = [];                                  // scans sent, not yet in the picture\nfunction peopleNow() {\n');

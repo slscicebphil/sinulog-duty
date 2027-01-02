@@ -1,6 +1,6 @@
 # Sinulog Duty
 
-Volunteer attendance and deployment for the Sinulog Tour of Duty of Surf Life Saving Cebu. Plain JavaScript pages on GitHub Pages, with Firebase (free plan) behind them. This file is for 0.22.1. How to set up a new computer: `workshop/README.md`.
+Volunteer attendance and deployment for the Sinulog Tour of Duty of Surf Life Saving Cebu. Plain JavaScript pages on GitHub Pages, with Firebase (free plan) behind them. This file is for 0.23.0. How to set up a new computer: `workshop/README.md`.
 
 | Part | What it is |
 | --- | --- |

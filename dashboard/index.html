@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.22.1. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.23.0. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -393,6 +393,12 @@
   .homebtn:focus-visible { outline:3px solid #f78c1e; outline-offset:2px; }
   .noacc { display:flex; flex-direction:column; gap:12px; align-items:center; }
 
+  /* Rotations (tools/rotation.js): slate only, because green, blue and red mean station status */
+  .rot { display:flex; flex-wrap:wrap; align-items:center; gap:3px 4px; margin-top:3px; font-size:12.5px; font-weight:400; color:#475569; } .rot i { font-style:normal; border:1px solid #94a3b8; border-radius:5px; padding:0 5px; color:#334155; background:#fff; white-space:nowrap; }
+  .rtag { display:inline-block; margin-top:3px; font-size:12.5px; font-weight:600; border:1px solid #94a3b8; border-radius:5px; padding:0 6px; color:#334155; background:#fff; } .rtag::before { content:attr(data-t); } .rtag.new { background:#334155; border-color:#334155; color:#fff; }
+  body.phone .rot, body.phone .rtag { font-size:14px; } .rot-sw { min-height:46px; align-items:center !important; margin:4px 0 0 !important; } .rot-sw input { margin:0 !important; } .rot-card div + div { margin-top:3px; }
+  #rot-rows { margin-top:12px; border-top:1px solid var(--line); } #rot-rows td { vertical-align:top !important; } .rot-note { margin:6px 0 0; font-size:14px; color:#7c4a03; }
+
   /* ---------- The new look (tools/look.js) ---------- */
   :root { --muted:#526075; --ink:#1b2540; --go:#fdc82e; }
   button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline:3px solid #f78c1e; outline-offset:1px; }
@@ -615,7 +621,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.22.1';
+const APP_VERSION = 'Duty 0.23.0';
 const TEST = false;
 const VIEW = /[?&]view\b/.test(location.search), FULL = /[?&]full\b/.test(location.search), TV = VIEW || /[?&]tv\b/.test(location.search); let phoneOn = false, resting = false;        // VIEW: for officers who only look (tools/control.js)
 const PREFIX = VIEW ? 'duty.view.' : 'duty.dash.';
@@ -1669,7 +1675,7 @@ function personCard(id) {
     ${!q && !/^Spare/.test(p.type || '') ? ID_CHECK : ''}<div id="pc-sens"></div>
     <div class="btns" id="pc-acts"></div>
     <div class="actions">${isPass() ? '' : '<button id="pc-show">Show more details</button>'}<button class="dark" id="pc-x">Close</button></div>`);
-  $('pc-x').onclick = closeSheet;
+  $('pc-x').onclick = closeSheet; rotCard(id);
   const acts = [];
   const st = q ? q.state : '';
   if (!q && !/^Spare/.test(p.type || '')) acts.push(['Time out…', () => ask('Time out ' + p.name + '?', 'This laptop has no time in for them today. The time out counts when their time in arrives from a phone.' + (oneOut() ? ' A time out is final.' : ''), 'Time out now', () => leaveIn(id))]);
@@ -3144,7 +3150,7 @@ function sendPerson(id) {
     <p class="muted" style="font-size:12px">The tracker checks team sizes, leaders and the buddy system. If it refuses, you can send anyway (logged as an override).</p>
     <div class="actions"><button class="dark" id="sp-go">${moving ? 'Move' : 'Deploy'}</button><button id="sp-x">Cancel</button></div>`);
   const drawRole = () => { $('sp-role').innerHTML = roleSelect($('sp-to').value, 'Member') + occNote($('sp-to').value); };
-  $('sp-to').onchange = drawRole; drawRole();
+  $('sp-to').onchange = drawRole; drawRole(); rotTo(id);
   $('sp-x').onclick = closeSheet;
   $('sp-go').onclick = () => {
     const to = $('sp-to').value, role = $('sp-role').querySelector('select').value;
@@ -3161,6 +3167,7 @@ function fillRole(code, role) {
   openSheet(`<h2>${esc(role)} · ${esc(pl.name)}</h2><input id="fr-q" placeholder="Filter by name, ID or category" autocomplete="off">
     <div class="pick" id="fr-list">${list.map(q => { const p = person(q.id); return `<div class="row" data-id="${esc(q.id)}"><label style="display:flex;gap:8px;align-items:center;margin:0;flex:1;cursor:pointer"><input type="${one ? 'radio' : 'checkbox'}" name="fr" style="width:auto"><span class="nm">${esc(p.name || q.name)}<span class="cat">${esc(p.category || 'No category')}${q.state === 'Deployed' ? ' · already here as Member' : ''}</span></span></label></div>`; }).join('')}</div>
     <div class="actions"><button class="dark" id="fr-go">Assign</button><button id="fr-x">Cancel</button></div>`);
+  rotPick('fr-list', code);
   const rows = () => [...$('fr-list').querySelectorAll('[data-id]')];
   $('fr-q').oninput = () => { const v = $('fr-q').value.trim().toLowerCase(); rows().forEach(r => r.classList.toggle('hidden', !!v && !r.textContent.toLowerCase().includes(v) && !r.dataset.id.toLowerCase().includes(v))); };
   $('fr-x').onclick = closeSheet;
@@ -3181,6 +3188,7 @@ function deployHere(code) {
     <div class="pick" id="dh-list">${base.map(q => { const p = person(q.id); return `<div class="row" data-id="${esc(q.id)}"><label style="display:flex;gap:8px;align-items:center;margin:0;flex:1;cursor:pointer"><input type="checkbox" style="width:auto"><span class="nm">${esc(p.name)}<span class="cat">${esc(p.category || 'No category')}</span></span></label>${roleSelect(code, 'Member')}</div>`; }).join('')}</div>
     ${occNote(code)}<p class="muted" style="font-size:12px" id="dh-n">0 ticked.</p>
     <div class="actions"><button class="dark" id="dh-go">Deploy</button><button id="dh-x">Cancel</button></div>`);
+  rotPick('dh-list', code);
   const rows = () => [...$('dh-list').querySelectorAll('[data-id]')];
   const count = () => { $('dh-n').textContent = rows().filter(r => r.querySelector('input').checked).length + ' ticked.'; };
   rows().forEach(r => r.querySelector('input').onchange = count);
@@ -4346,6 +4354,116 @@ function mgIcAsk(p, t, typed) {
 /** Closes by itself when the 15 minutes are over, so the shared laptop is not left open. */
 setInterval(() => { if (mg && !working && Date.now() > mg.exp) mgSignIn('Your 15 minutes are over, so Manage closed itself. Sign in again to go on.'); }, 5000);
 
+// ======================= Rotations: where people were before, and where not yet (tools/rotation.js) =======================
+const rotNew = (kept) => ({ days: (kept && kept.v === 1 && kept.days) || {}, today: (kept && kept.v === 1 && kept.today) || null, ok: {}, seen: '', busy: false, next: 0, tries: 0, bad: false, at: 0, pic: 0 });
+let rot = rotNew(store.get('rotation', null)), rotSeen = 0;
+const rotSave = (r) => store.set('rotation', { v: 1, days: r.days, today: r.today });
+function rotErase() { rot = rotNew(); store.del('rotation'); }
+/** The real duty days before today. Before and on the first duty day there are none, and then nothing is shown. */
+const rotBefore = () => { const t = ymd(Date.now()); return TV ? [] : ((data && data.dutyDays) || []).filter((d) => !d.test && d.ymd < t).map((d) => d.ymd).sort().reverse(); };
+/** The days are looked at again when this changes: a new date, or every 3 hours. */
+const rotStamp = () => ymd(Date.now()) + '.' + Math.floor(((Date.now() + 28800000) % 86400000) / 10800000);
+const ROT_WAIT = 12000;          // several devices opened at once: a short wait, different on each, so that one works a day out and the others find it in the table
+const rotMissing = () => rotBefore().filter((d) => !rot.days[d] || rot.days[d].old);          // never loaded, or records came late and could not be read yet
+const rotDay = (d) => (d === 'now' || d === 'today' ? d : +d.slice(8) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+d.slice(5, 7) - 1]);
+/** Where someone was: [{ code, days }], the latest first. A day is 'now', 'today' or a date. */
+function rotBeen(id) {
+  const t = ymd(Date.now()), out = [], add = (c, d) => { const x = out.find((y) => y.code === c); if (!x) out.push({ code: c, days: [d] }); else if (!x.days.includes('now') || d !== 'today') x.days.push(d); };
+  const q = live().find((x) => x.id === id), real = (data.dutyDays || []).some((d) => d.ymd === t && !d.test);
+  if (q && q.state === 'Deployed' && q.place && !heldBy(q)) add(q.place, 'now');
+  if (real && rot.today && rot.today.day === t) (rot.today.places[id] || []).forEach((c) => add(c, 'today'));
+  rotBefore().forEach((d) => { const x = rot.days[d] || (rot.today && rot.today.day === d ? rot.today : null); ((x && x.places[id]) || []).forEach((c) => add(c, d)); });
+  return out;
+}
+const rotLabel = (c) => (places()[c] || {}).label || c, rotName = (c) => (places()[c] || {}).name || c;
+/** What is said while an earlier day is not here. '' when all are. */
+const rotGap = () => { const m = rotMissing(); return !m.length ? '' : !rot.bad && online() ? 'Earlier duty days are still loading.' : 'Some earlier duty days could not be loaded: ' + (m.length === 1 ? rotDay(m[0]) : m.length + ' of ' + rotBefore().length) + '. It tries again by itself with internet.'; };
+/** The tag for one place: [text, new]. null = nothing to say. */
+function rotTag(id, code) {
+  const x = rotBeen(id).find((y) => y.code === code); if (x) { const d = x.days.find((y) => y !== 'now'); return d ? ['Was here ' + rotDay(d), false] : null; }
+  return rotMissing().length ? null : ['New here', true];
+}
+/** The line under each name At Base, on the laptop's list and on a phone. */
+function rotBase() {
+  const on = rotBefore().length > 0, all = on && !rotMissing().length;
+  const line = (id) => { const b = rotBeen(id); return b.length ? 'Before: ' + b.slice(0, 4).map((x) => '<i>' + esc(rotLabel(x.code)) + (x.days[0] === 'today' ? ' today' : '') + '</i>').join('') + (b.length > 4 ? '<span>+' + (b.length - 4) + '</span>' : '') : all ? 'New: no place yet' : ''; };
+  const put = (el, id) => { const h = on ? line(id) : '', old = el.querySelector('.rot'); if (old && old.dataset.h === h) return; if (old) old.remove(); if (!h) return; const s = document.createElement('span'); s.className = 'rot'; s.dataset.h = h; s.innerHTML = h; el.append(s); };
+  document.querySelectorAll('#base-list .row[data-id]').forEach((r) => put(r.querySelector('.nm'), r.dataset.id));
+  if (phoneOn && phTab === 'base') document.querySelectorAll('#ph-people .who').forEach((r) => put(r, r.dataset.who));
+}
+/** Where people are chosen for one place: a tag for each, and the ones who have not been there first. Who is already there stays on top. */
+function rotPick(list, code) {
+  const box = $(list); if (!box || !rotBefore().length) return;
+  box.dataset.rot = code; const rows = [...box.children].filter((r) => r.dataset.id), here = {}; live().forEach((q) => { if (q.state === 'Deployed' && q.place === code) here[q.id] = true; });
+  rows.forEach((r, i) => { if (!r.dataset.n) r.dataset.n = i + 1; const t = rotTag(r.dataset.id, code), old = r.querySelector('.rtag'); if (old) old.remove(); r.dataset.rank = here[r.dataset.id] ? 0 : t && !t[1] ? 2 : 1; if (!t) return; const s = document.createElement('span'); s.className = 'rtag' + (t[1] ? ' new' : ''); s.dataset.t = t[0]; (r.querySelector('.nm') || r.querySelector('span')).append(s); });
+  const note = $('rot-note') || document.createElement('p'); note.id = 'rot-note'; note.className = 'rot-note'; note.textContent = rotGap() && rotGap() + ' So nobody is called new here.'; note.classList.toggle('hidden', !rotGap());
+  if (!note.parentNode) box.before(note);
+  if (list === 'ps-list') return;                                            // people who were ticked already: nothing to sort
+  const sort = () => { const on = $('rot-first').checked; rows.sort((a, b) => (on ? a.dataset.rank - b.dataset.rank : 0) || a.dataset.n - b.dataset.n).forEach((r) => box.append(r)); };
+  if (!$('rot-first')) {
+    note.insertAdjacentHTML('beforebegin', '<label class="check rot-sw"><input type="checkbox" id="rot-first"' + (store.get('rotFirst', true) ? ' checked' : '') + '> Not been here first</label>');
+    $('rot-first').onchange = () => { store.set('rotFirst', $('rot-first').checked); sort(); };
+    sort();
+  } else if (!rows.some((r) => r.querySelector('input').checked)) sort();     // never under a finger that is already ticking
+}
+/** The list To, when one person is sent. */
+function rotTo(id) {
+  const s = $('sp-to'); if (!s || !rotBefore().length) return; s.dataset.rot = id; const been = rotBeen(id), gap = rotGap();
+  [...s.options].forEach((o) => { if (!o.dataset.text) o.dataset.text = o.textContent; const x = been.find((y) => y.code === o.value), d = x && x.days.find((y) => y !== 'now'); o.textContent = o.dataset.text + (d ? ' · was there ' + rotDay(d) : x || gap ? '' : ' · not yet'); });
+  const note = $('rot-note') || document.createElement('p'); note.id = 'rot-note'; note.className = 'rot-note'; note.textContent = gap; note.classList.toggle('hidden', !gap); if (!note.parentNode) s.after(note);
+  const tag = $('rot-to') || document.createElement('span'), say = () => { const x = rotTag(id, s.value); tag.className = 'rtag' + (x && x[1] ? ' new' : '') + (x ? '' : ' hidden'); tag.dataset.t = !x ? '' : x[1] ? 'Not been there yet' : x[0].replace('here', 'there'); };       // on a phone the end of the chosen line is cut
+  if (!tag.parentNode) { tag.id = 'rot-to'; s.after(tag); s.addEventListener('change', () => { const q = $('sp-to'); if (q) rotTo(q.dataset.rot); }); } say();
+}
+/** The two rows on a person's card, under its buttons, so that these stay where everyone knows them. */
+function rotCard(id) {
+  const acts = $('pc-acts'); if (!acts || !rotBefore().length || /^Spare/.test(person(id).type || '')) return;
+  const t = $('rot-rows') || document.createElement('table'); t.id = 'rot-rows'; t.className = 'lineup'; t.dataset.rot = id; if (!t.parentNode) acts.after(t);
+  const been = rotBeen(id), gap = rotGap(), pl = places(), list = (l) => l.map((x) => '<div>' + esc(x) + '</div>').join(''), row = (n, h) => '<tr class="rot-card"><td>' + n + '</td><td>' + h + '</td></tr>';
+  const not = Object.keys(pl).filter((c) => pl[c].active && pl[c].type !== 'Base' && hasPin(c) && !been.some((x) => x.code === c)).sort((a, b) => (pl[b].type === 'Station') - (pl[a].type === 'Station') || a.localeCompare(b, undefined, { numeric: true }));
+  t.innerHTML = '<tbody>' + row('Been at', list(been.map((x) => rotName(x.code) + ' · ' + x.days.map(rotDay).join(' · '))) || (gap ? 'Not known yet' : 'No place yet')) +
+    row('Not yet', gap ? '<div class="rot-note" style="margin:0">' + esc(gap) + ' Until then this list is not shown.</div>' : list(not.map(rotName)) || 'They have been at every place.') + '</tbody>';
+}
+/** New facts came in: what is open now follows. */
+function rotShow() {
+  if (!data) return; rotBase();
+  ['dh-list', 'fr-list', 'ps-list'].forEach((k) => { if ($(k) && $(k).dataset.rot) rotPick(k, $(k).dataset.rot); });
+  if ($('sp-to') && $('sp-to').dataset.rot) rotTo($('sp-to').dataset.rot);
+  const t = $('rot-rows'); if (t) rotCard(t.dataset.rot);
+}
+/** After every drawing of the page: the lines, and in the background what is not here yet. */
+function rotFollow() {
+  rotBase(); const list = rotBefore(); if (!list.length) return;
+  const now = Date.now(), r = rot, want = rotMissing().length || r.seen !== rotStamp();
+  if (r.at !== data.fetchedAt && bridgeP && now - r.pic <= 5000) { clearTimeout(r.later); r.later = setTimeout(() => { if (data && rot === r) rotFollow(); }, 5200); }
+  if (r.at !== data.fetchedAt && bridgeP && now - r.pic > 5000) {                          // today: worked out on this device, at most every 5 seconds
+    r.at = data.fetchedAt; r.pic = now; bridge().then((b) => b.placesToday()).then((x) => { if (!x || rot !== r || JSON.stringify(x) === JSON.stringify(r.today)) return; r.today = x; rotSave(r); rotShow(); }).catch(() => {});
+  }
+  if (!want || r.busy || now < r.next || !online() || resting || switching || document.hidden) return;
+  if (!rotSeen) { rotSeen = now; setTimeout(() => { if (data) rotFollow(); }, 3000); return; } if (now - rotSeen < 2900) return;             // the page itself goes first
+  rotLoad(r, list, rotStamp());
+}
+async function rotLoad(r, list, today) {
+  const still = () => rot === r && !!data && !resting && !switching; r.busy = true; let bad = false;
+  try {
+    const b = await bridge(); let T = await b.placesTable(), waited = false;
+    for (const d of list) {                                                  // one day after the other, the newest first
+      if (!still()) { bad = true; break; }
+      try {
+        const k = r.days[d]; if (k && !k.old && r.ok[d] === today) continue;
+        const n = (await b.countDays([d]))[d]; if (k && n === k.n) { delete k.old; r.ok[d] = today; continue; }
+        if (k) { k.old = true; if (still()) rotSave(r); }          // late records: until they are read, this day is not complete
+        let x = T[d] && T[d].n === n ? T[d] : null;
+        if (!x && !waited) { waited = true; await new Promise((ok) => setTimeout(ok, Math.random() * ROT_WAIT)); if (!still()) { bad = true; break; } T = await b.placesTable(); x = T[d] && T[d].n === n ? T[d] : null; }
+        if (!x) { x = await b.placesSeen(d); b.placesShare(d, x); } if (!still()) { bad = true; break; } r.days[d] = x; r.ok[d] = today; rotSave(r); rotShow();
+      } catch (e) { bad = true; console.warn('Rotations ' + d, e && e.message); if (!navigator.onLine) break; }
+    }
+    if (rot === r && Object.keys(r.days).some((d) => !list.includes(d))) { Object.keys(r.days).forEach((d) => { if (!list.includes(d)) delete r.days[d]; }); rotSave(r); }
+  } catch (e) { bad = true; }
+  r.busy = false; r.bad = bad; r.tries = bad ? r.tries + 1 : 0; r.next = bad ? Date.now() + Math.min(3600000, 120000 * Math.pow(2, r.tries - 1)) : 0; if (!bad) r.seen = today; else setTimeout(() => { if (data && rot === r) rotFollow(); }, r.next - Date.now() + 500);
+  if (rot === r) rotShow();
+}
+addEventListener('online', () => { if (rot.tries < 4) rot.next = Math.min(rot.next, Date.now() + 20000); });
+
 // ======================= Summary (tools/summary.js, lib/summary-page.js) =======================
 let sum = { open: false, data: null }, sumP = null;
 const sumMod = () => sumP || (sumP = import('../lib/summary-page.js').then(m => m.connect({ $, esc, bridge, online, store, sum: () => sum, data: () => data, today: todayYmd, live, dutyDays: () => (data && data.dutyDays) || [],
@@ -4674,6 +4792,7 @@ function render() {
   renderEditUi();
   drawPins();
   phoneRender();
+  if (!TV) rotFollow();
 }
 
 // ---------------- Google sign-in (same as the scanner) ----------------
@@ -4868,6 +4987,7 @@ $('btn-tv').onclick = () => {
 
 // ---------------- Erase ----------------
 function wipe(reason) {
+  rotErase();
   const left = reason === 'removed' ? pendingCount() : 0, kept = left ? queue : null, seqKept = store.get('seq', 0);
   ['auth', 'session', 'data', 'queue', 'links', 'problems', 'draft', 'notes', 'noteHist', 'who', 'passOver'].forEach(store.del);
   hands++; who = null; over = null;
@@ -4930,6 +5050,8 @@ function guide() {
     <p><b>Summary</b> (top bar; on a phone in the Menu): the results of the Tour of Duty, by themselves. <b>Today</b> follows every change. <b>Whole Tour of Duty</b> says the same as the Tour of Duty report: volunteers, hours, patients, expenses,
     each duty day, the busiest hours, the places short of people and the supplies. <b>Outstanding</b> lists the reports that are not issued, the kits pending inventory and who is still timed in, each with a button that opens the right place.
     The reports of earlier days are read when the page opens, and again with <b>Refresh</b>. Nothing can be changed there, and practice records never count.</p>
+    <p><b>Rotations</b>: from the second duty day, each name At Base shows where that person was before. Their card lists where they have been and where not yet, and when you choose people for a place,
+    the ones who are new there come first. It is only a help: you decide. A place counts after 10 minutes there; practice days never count.</p>
     <p><b>Left column</b>: the Time in / out box, the counts and the filters always stay in view. Press <b>At Base</b> or <b>On standby</b> to choose the list below them.</p>
     <p><b>Map</b>: drag to move, scroll or pinch to zoom. <b>Recenter</b> brings back the Basilica view. Pin colours: green Active, blue Occupied,
     red Inactive; purple pins are positions (their ring shows the status); the black pin is Base. The white badge is the head count for the
@@ -5127,8 +5249,8 @@ function phoneRender() {
   else h = sets.exc.sort((a, b) => new Date(a.excused.until) - new Date(b.excused.until)).map((q) => row(q, 'Must be back by ' + hhmm(q.excused.until))).join('') || none('Nobody is Excused');
   const tabs = [['base', 'At Base'], ['out', 'Deployed'], ['standby', 'Standby'], ['exc', 'Excused']].map(([k, l]) => '<button role="tab" data-t="' + k + '" aria-selected="' + (phTab === k) + '"' + (phTab === k ? ' class="on"' : '') + '><b>' + sets[k].length + '</b>' + l + '</button>').join('');
   h = '<div id="ph-tabs" role="tablist">' + tabs + '</div>' + h;
-  if (h !== phDrawn) { phDrawn = h; $('ph-people').innerHTML = h; }                    // only when something changed, so that a tap is never lost
-  document.querySelectorAll('#places tr[data-code]').forEach((r) => { const p = pl[r.dataset.code], n = live().filter((q) => q.state === 'Deployed' && q.place === p.code).length; if (p.type !== 'Base' && statusOf(p.code) === 'Active' && p.min && n < p.min) r.cells[0].insertAdjacentHTML('beforeend', '<br><span class="tag warn" style="margin:0">Below the minimum: ' + n + ' of ' + p.min + '</span>'); });
+  if (h !== phDrawn) { phDrawn = h; setTimeout(() => { if (data) rotBase(); }, 0); $('ph-people').innerHTML = h; }                    // only when something changed, so that a tap is never lost
+  document.querySelectorAll('#places tr[data-code]').forEach((r) => { if (r.dataset.low) return; const p = pl[r.dataset.code], n = live().filter((q) => q.state === 'Deployed' && q.place === p.code).length; if (p.type !== 'Base' && statusOf(p.code) === 'Active' && p.min && n < p.min) r.dataset.low = '1', r.cells[0].insertAdjacentHTML('beforeend', '<br><span class="tag warn" style="margin:0">Below the minimum: ' + n + ' of ' + p.min + '</span>'); });
 }
 /** A place was tapped while people are ticked. */
 function phPlace(code) {
@@ -5141,7 +5263,8 @@ function phPlace(code) {
   const c = deployCheck(ids, ids.map(() => 'Member'), code), here = live().filter((q) => q.state === 'Deployed' && q.place === code).length;
   if (c.error) { openSheet('<h2>Not possible now</h2><div class="alert">' + esc(c.error) + '</div><div class="actions"><button class="dark" id="ps-card">Open the card of ' + esc(pl.label) + '</button><button id="ps-x">Close</button></div>'); $('ps-card').onclick = () => { closeSheet(); openCard(code, true); }; $('ps-x').onclick = closeSheet; return; }
   const free = ids.every((id) => now[id].state === BASE_STATE);
-  openSheet('<h2>' + esc(label()) + '</h2><p class="muted">' + esc(statusOf(code)) + '. ' + here + ' there now' + (pl.min ? ', at least ' + pl.min + ' needed' : '') + '. Choose the role of each person.</p><div id="ps-list">' + ids.map((id) => '<div class="phs"><span>' + esc(person(id).name) + '<small>' + esc(person(id).category || 'No category') + (now[id].state === BASE_STATE ? '' : ' · now ' + esc(heldBy(now[id]) ? now[id].role : (places()[now[id].place] || {}).name || now[id].state)) + '</small></span>' + roleSelect(code, 'Member') + '</div>').join('') + '</div><div class="actions"><button class="dark" id="ps-go">' + (free ? 'Deploy' : 'Send') + '</button>' + (free ? '<button id="ps-team">Standby Team</button>' : '') + '<button id="ps-card">Open the card</button><button id="ps-x">Cancel</button></div>');
+  openSheet('<h2>' + esc(label()) + '</h2><p class="muted">' + esc(statusOf(code)) + '. ' + here + ' there now' + (pl.min ? ', at least ' + pl.min + ' needed' : '') + '. Choose the role of each person.</p><div id="ps-list">' + ids.map((id) => '<div class="phs" data-id="' + esc(id) + '"><span>' + esc(person(id).name) + '<small>' + esc(person(id).category || 'No category') + (now[id].state === BASE_STATE ? '' : ' · now ' + esc(heldBy(now[id]) ? now[id].role : (places()[now[id].place] || {}).name || now[id].state)) + '</small></span>' + roleSelect(code, 'Member') + '</div>').join('') + '</div><div class="actions"><button class="dark" id="ps-go">' + (free ? 'Deploy' : 'Send') + '</button>' + (free ? '<button id="ps-team">Standby Team</button>' : '') + '<button id="ps-card">Open the card</button><button id="ps-x">Cancel</button></div>');
+  rotPick('ps-list', code);
   const roles = () => [...$('ps-list').querySelectorAll('select')].map((s) => s.value);
   $('ps-x').onclick = closeSheet; $('ps-card').onclick = () => { closeSheet(); openCard(code, true); };
   $('ps-go').onclick = () => { const r = roles(), next = (i) => (i < ids.length ? guardRole(ids[i], 'Move', () => next(i + 1)) : tryDeploy(ids, r, code, label())); next(0); };
@@ -5186,7 +5309,7 @@ function phoneNoEdit() { openSheet('<h2>Edit Mode is on the laptop</h2><p>Moving
 function phoneGuide() {
   const li = (t) => '<li style="margin:7px 0">' + t + '</li>';
   openSheet('<h2>The dashboard on a phone</h2><p>It does the same as the laptop at Base.</p><ul style="padding-left:20px;margin:0">' + [
-    '<b>Time in or out:</b> People, type a name, tap it.', '<b>Send people:</b> tick the circles beside the names, press Choose a place, tap the place.', '<b>Call back, or give a Base role:</b> tick the people, then tap Base.',
+    '<b>Time in or out:</b> People, type a name, tap it.', '<b>Send people:</b> tick the circles beside the names, press Choose a place, tap the place.', '<b>Rotations:</b> under each name At Base you see where they were before. Their card also shows where they have not been yet.', '<b>Call back, or give a Base role:</b> tick the people, then tap Base.',
     '<b>One person:</b> tap the name. Their card has everything: move, excuse, time out.', '<b>One place:</b> tap it on the Map or in Places. Set it Active first.', '<b>No signal:</b> go on working. Everything is saved here, and sent when there is signal.',
     '<b>Someone else has the map open?</b> Their name is under the search. Agree who controls it.', '<b>Only on the laptop:</b> Edit Mode (moving pins) and the TV view.'].map(li).join('') + '</ul><div class="actions"><button class="dark" id="gd-ok">Got it</button></div>');
   $('gd-ok').onclick = closeSheet; store.set('guideDay', ymd(Date.now()));
