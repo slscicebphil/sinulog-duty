@@ -72,6 +72,7 @@ $('save').onclick = async () => {
 };
 $('other').onclick = () => { keep(null); file = null; $('mine').hidden = true; $('sign').hidden = false; say(''); $('none').hidden = true; };
 const have = kept(); if (have) show(have);
+if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { /* works with internet */ });      // opens with no signal too
 let local = false, A = null, FS = null, auth = null, db = null;
 async function ready() {
   const [app, au, fs, cf] = await Promise.all([import('../lib/fb/firebase-app.js'), import('../lib/fb/firebase-auth.js'), import('../lib/fb/firebase-firestore.js'), import('../lib/config.js')]);

@@ -55,16 +55,18 @@ const link = (u, t) => '<a href="' + u + '" target="_blank" rel="noopener">' + t
 const APPS = [['Team page', 'Start here: one sign-in, and a button for every app', TEAM], ['Phone scanner', 'For officers who scan ID cards', SCAN], ['Map dashboard', 'For the Base laptop, a phone or a tablet', DASH], ['Admin page', 'People, officers, hours and backups', HOME]];
 const GUIDE = [
   ['Install on an iPhone', [
-    ['Open the team page in Safari', 'Open ' + link(TEAM, 'the team page') + ' in Safari, not in Messenger’s own browser.'],
+    ['Open the home page in Safari', 'Open ' + link(new URL('/', location.href).href, 'the home page') + ' in Safari, not in Messenger’s own browser.'],
     ['Add it to the Home Screen', 'Tap the Share button, then <b>Add to Home Screen</b>, then <b>Add</b>.'],
     ['Open it and sign in', 'Open it from the new icon. Tap <b>Sign in with Google</b> and choose your approved account. Once is enough for every app.'],
-    ['Open the scanner once', 'Tap <b>Scanner</b>, then <b>Start scanning</b>, then <b>Allow</b> the camera. Do this while you have internet. After that it also works with no signal.'],
+    ['Wait for Ready for no signal', 'Keep that page open until it says <b>Ready for no signal</b>. The scanner and the duty map then also open without internet.'],
+    ['Allow the camera', 'Tap <b>Scanner</b>, then <b>Start scanning</b>, then <b>Allow</b>.'],
     ['The old scanner icon', 'If you have one: open it, go to <b>Sync</b> and wait for <b>Everything is sent</b>. Then remove that icon.']]],
   ['Install on Android', [
-    ['Open the team page in Chrome', 'Open ' + link(TEAM, 'the team page') + ' in Chrome, not in Messenger’s own browser.'],
+    ['Open the home page in Chrome', 'Open ' + link(new URL('/', location.href).href, 'the home page') + ' in Chrome, not in Messenger’s own browser.'],
     ['Add it to the Home screen', 'Tap the three dots, then <b>Add to Home screen</b> or <b>Install app</b>.'],
     ['Open it and sign in', 'Open it from the new icon. Tap <b>Sign in with Google</b> and choose your approved account. Once is enough for every app.'],
-    ['Open the scanner once', 'Tap <b>Scanner</b>, then <b>Start scanning</b>, then <b>Allow</b> the camera. Do this while you have internet. After that it also works with no signal.'],
+    ['Wait for Ready for no signal', 'Keep that page open until it says <b>Ready for no signal</b>. The scanner and the duty map then also open without internet.'],
+    ['Allow the camera', 'Tap <b>Scanner</b>, then <b>Start scanning</b>, then <b>Allow</b>.'],
     ['The old scanner icon', 'If you have one: open it, go to <b>Sync</b> and wait for <b>Everything is sent</b>. Then remove that icon.']]],
   ['Move between the apps', [
     ['One sign-in', 'Sign in once on the ' + link(TEAM, 'team page') + '. The scanner, the duty map, Logistics and the Admin page then know you.'],
