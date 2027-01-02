@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Duty dashboard v0.21.0. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty dashboard v0.22.0. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -600,6 +600,7 @@
 <div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
 
 <script src="../lib/year.js"></script>
+<script src="../lib/countdown.js"></script>
 <script>
 'use strict';
 // ---------------- Opening intro (same as the scanner's v1.3): plays once when the app opens; a tap skips it ----------------
@@ -614,7 +615,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Duty 0.21.0';
+const APP_VERSION = 'Duty 0.22.0';
 const TEST = false;
 const VIEW = /[?&]view\b/.test(location.search), FULL = /[?&]full\b/.test(location.search), TV = VIEW || /[?&]tv\b/.test(location.search); let phoneOn = false, resting = false;        // VIEW: for officers who only look (tools/control.js)
 const PREFIX = VIEW ? 'duty.view.' : 'duty.dash.';
@@ -3601,7 +3602,7 @@ function renderHeader() {
   $('tv-clock').textContent = hhmm(Date.now());
   const b = [];
   if (TV) duty = store.get('duty', null);
-  if (isPractice()) b.push('<div class="test" id="practice-bar" style="background:#f78c1e;color:#1b1b1b;font-weight:700">' + (lockNow() ? 'Practice is closed until midnight. Scans made now are not kept.' : 'Practice: today is not a duty day, so nothing counts.') + (duty.warn && !TV ? ' ' + esc(duty.warn) : '') + '</div>');
+  if (isPractice()) b.push('<div class="test" id="practice-bar" style="background:#f78c1e;color:#1b1b1b;font-weight:700">' + countText() + (duty.warn && !TV ? ' ' + esc(duty.warn) : '') + '</div>');
   if (updateWorker && VIEW) updateWorker.postMessage('skip');
   if (updateWorker && !TV) note('update-' + APP_VERSION, 'A new version of the dashboard is ready. Press Update now (takes a few seconds).', 'update');
   if (data && !isToday()) b.push('<div>This is the copy from ' + esc(data.date) + '. Connect to the internet to load today.</div>');
@@ -4735,8 +4736,11 @@ async function call(action, payload, waitMs, as) {
 /** The duty days, from the people list (lib/practice.js). Any other day is practice: it never counts for hours, certificates or reports. */
 let duty = store.get('duty', null);
 function forgetSent() { const w = new Set(queue.links.map(l => l.linkId)); links = links.filter(l => w.has(l.linkId)); store.set('links', links); }
-function setDuty(b) { const s = b.dutyInfo(); if (s && JSON.stringify(s) !== JSON.stringify(duty)) { if (duty && duty.epoch !== s.epoch) forgetSent(); duty = s; store.set('duty', s); if (data) { data.bootAt = 0; soon(300); } render(); } }
+function setDuty(b) { const s = b.dutyInfo(); if (s && duty && duty.ready && !s.ready && duty.first === s.first) s.ready = duty.ready; if (s && JSON.stringify(s) !== JSON.stringify(duty)) { if (duty && duty.epoch !== s.epoch) forgetSent(); duty = s; store.set('duty', s); if (data) { data.bootAt = 0; soon(300); } render(); } }
 const isPractice = (d) => !!duty && !duty.days.includes(d ? ymd(d) : ymd(Date.now()));
+/** The countdown (lib/countdown.js) in the orange bar. */
+const countText = () => { const w = window.dutyCountdown && dutyCountdown.words(duty); return w && w.kind !== 'today' ? (w.kind === 'count' ? 'Practice: nothing counts today. ' + w.short : w.text + ' Scans made now are not kept.') : lockNow() ? 'Practice is closed until midnight. Scans made now are not kept.' : 'Practice: today is not a duty day, so nothing counts.'; };
+import('../lib/auto-ready.js').then((m) => m.watchReady(bridge, (r) => { if (duty) { duty = Object.assign({}, duty, { ready: { at: r.at, bad: r.bad || 0, kept: !!r.kept } }); store.set('duty', duty); } render(); })).catch(() => { /* the button on the Admin page does the same */ });
 const lockNow = () => { const t = new Date(Date.now() + 28800000), next = new Date(Date.now() + 115200000).toISOString().slice(0, 10); return !!duty && !!duty.first && t.getUTCHours() >= 18 && duty.first === next && isPractice(); };        // the practice lock (firestore.rules)
 const practiceTag = (d) => isPractice(d) ? '<span class="practice">Practice</span>' : '';
 

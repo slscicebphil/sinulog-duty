@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <title>SLSCI Sinulog ToD</title>
 <!--
-  Sinulog Duty scanner v0.21.0. The Firebase version for real duty. It never writes to a spreadsheet.
+  Sinulog Duty scanner v0.22.0. The Firebase version for real duty. It never writes to a spreadsheet.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -232,6 +232,7 @@
 <div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
 
 <script src="../lib/year.js"></script>
+<script src="../lib/countdown.js"></script>
 <script src="jsQR.js"></script>
 <script>
 'use strict';
@@ -246,7 +247,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these two lines at handover) ----------------
-const APP_VERSION = 'Duty 0.21.0';
+const APP_VERSION = 'Duty 0.22.0';
 const TEST = false;
 const PREFIX = 'duty.scan.';
 let bridgeP = null, bridgeN = 0;
@@ -992,8 +993,11 @@ async function call(action, payload) { const b = await bridge(), r = await b.han
 /** The duty days, from the people list (lib/practice.js). Any other day is practice: it never counts for hours, certificates or reports. */
 let duty = store.get('duty', null);
 function forgetSent() { const w = new Set(queue.links.map(l => l.linkId)); links = links.filter(l => w.has(l.linkId)); store.set('links', links); hist = hist.filter(h => !h.sent); store.set('hist', hist); }
-function setDuty(b) { const s = b.dutyInfo(); if (s && JSON.stringify(s) !== JSON.stringify(duty)) { if (duty && duty.epoch !== s.epoch) forgetSent(); duty = s; store.set('duty', s); render(); } }
+function setDuty(b) { const s = b.dutyInfo(); if (s && duty && duty.ready && !s.ready && duty.first === s.first) s.ready = duty.ready; if (s && JSON.stringify(s) !== JSON.stringify(duty)) { if (duty && duty.epoch !== s.epoch) forgetSent(); duty = s; store.set('duty', s); render(); } }
 const isPractice = (d) => !!duty && !duty.days.includes(d ? ymd(d) : ymd(Date.now()));
+/** The countdown (lib/countdown.js) in the orange bar. */
+const countText = () => { const w = window.dutyCountdown && dutyCountdown.words(duty); return w && w.kind !== 'today' ? (w.kind === 'count' ? 'Practice: nothing counts today. ' + w.short : w.text + ' Scans made now are not kept.') : lockNow() ? 'Practice is closed until midnight. Scans made now are not kept.' : 'Practice: today is not a duty day, so nothing counts.'; };
+import('../lib/auto-ready.js').then((m) => m.watchReady(bridge, (r) => { if (duty) { duty = Object.assign({}, duty, { ready: { at: r.at, bad: r.bad || 0, kept: !!r.kept } }); store.set('duty', duty); } render(); })).catch(() => { /* the button on the Admin page does the same */ });
 const lockNow = () => { const t = new Date(Date.now() + 28800000), next = new Date(Date.now() + 115200000).toISOString().slice(0, 10); return !!duty && !!duty.first && t.getUTCHours() >= 18 && duty.first === next && isPractice(); };        // the practice lock (firestore.rules)
 const practiceTag = (d) => isPractice(d) ? '<span class="practice">Practice</span>' : '';
 
@@ -1105,7 +1109,7 @@ function render() {
   $('nav-sum').classList.toggle('hidden', !sumReady());
   $('who').textContent = auth && auth.email ? auth.email.split('@')[0] : '';
   const b = [];
-  if (isPractice()) b.push('<div class="info" id="practice-bar" style="background:#f78c1e;color:#1b1b1b;font-weight:700">' + (lockNow() ? 'Practice is closed until midnight. Scans made now are not kept.' : 'Practice: today is not a duty day, so nothing counts.') + (duty.warn ? ' ' + esc(duty.warn) : '') + '</div>');
+  if (isPractice()) b.push('<div class="info" id="practice-bar" style="background:#f78c1e;color:#1b1b1b;font-weight:700">' + countText() + (duty.warn ? ' ' + esc(duty.warn) : '') + '</div>');
   if (updateWorker) b.push('<div class="update">A new version of the scanner is ready.<button class="ghost" id="bn-upd">Tap to update</button></div>');
   if (data && data.syncedAt && Date.now() - data.syncedAt > STALE_MS) b.push('<div class="stale">Roster last updated ' + ago(data.syncedAt) + '. Get signal and sync before duty.</div>');
   if (data && !tokenOk() && pending() && navigator.onLine) b.push('<div class="info">' + pending() + ' waiting: sign in to send them.<button class="ghost" id="bn-si">Sign in</button></div>');

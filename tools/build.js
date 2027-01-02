@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), acorn = require('acorn');
 const from = process.argv[2], root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(from, f), 'utf8');
 const out = (f, t) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); t = t.replace(/\bFritz\b/g, 'the maintainer'); fs.writeFileSync(path.join(root, f), /^lib\/fb/.test(f) ? t : words(t)); };   // these files are public: no names
 const { words } = require('./words.js');                              // "maintainer" is "Admin" for everyone who reads it
-const PAGE = '0.21.0';                                                // raise with every change to scanner, dashboard or lib
+const PAGE = '0.22.0';                                                // raise with every change to scanner, dashboard or lib
 
 // ---------- 1. The rules: only the functions that are really used, without comments ----------
 const PRESET = JSON.parse(fs.readFileSync(__dirname + '/preset.json', 'utf8')), PRESET_DAY = '2026-12-26';   // the locked layout, and the day it starts from here
@@ -42,7 +42,7 @@ out('lib/rules.js', blocks.rules(control.rules(patients.rules(excused.rules('// 
 const FB = ['app', 'auth', 'firestore'], fbDir = path.dirname(require.resolve('firebase/package.json'));
 FB.forEach((n) => out('lib/fb/firebase-' + n + '.js', fs.readFileSync(path.join(fbDir, 'firebase-' + n + '.js'), 'utf8').replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-app\.js/g, './firebase-app.js').replace(/\n?\/\/# sourceMappingURL=.*\s*$/, '\n')));
 
-const LIB = ['../lib/year.js', '../lib/bridge.js', '../lib/rules.js', '../lib/config.js', '../lib/practice.js', '../lib/people.js', '../lib/final.js', '../lib/stats.js', '../lib/mods.js'].concat(fs.readdirSync(path.join(root, 'mods')).filter((f) => f.endsWith('.js')).map((f) => '../mods/' + f)).concat(FB.map((n) => '../lib/fb/firebase-' + n + '.js'));
+const LIB = ['../lib/year.js', '../lib/countdown.js', '../lib/auto-ready.js', '../lib/bridge.js', '../lib/rules.js', '../lib/config.js', '../lib/practice.js', '../lib/people.js', '../lib/final.js', '../lib/stats.js', '../lib/mods.js'].concat(fs.readdirSync(path.join(root, 'mods')).filter((f) => f.endsWith('.js')).map((f) => '../mods/' + f)).concat(FB.map((n) => '../lib/fb/firebase-' + n + '.js'));
 
 // ---------- 2. The pages ----------
 const cut = (t, a, z, b) => { const i = t.indexOf(a), j = t.indexOf(z, i); if (i < 0 || j < 0) throw new Error('Not found: ' + a.slice(0, 60)); return t.slice(0, i) + b + t.slice(j); };
@@ -118,7 +118,7 @@ const YEAR = "(window.dutySeason ? ' ' + (dutySeason.set(data && data.dutyYear),
 const withYear = (t, firstScript) => {
   t = swap(t, "(data && data.dutyYear ? ' ' + data.dutyYear : '')", YEAR);
   t = swap(t, '<h2 id="intro-title">SLSCI Sinulog ToD</h2>', '<h2 id="intro-title">SLSCI Sinulog ToD <span data-year></span></h2>');
-  return swap(t, firstScript, '<script src="../lib/year.js"></script>\n' + firstScript);
+  return swap(t, firstScript, '<script src="../lib/year.js"></script>\n<script src="../lib/countdown.js"></script>\n' + firstScript);
 };
 
 /** Ask first (asked for by the maintainer, 28 Dec 2026): nothing is saved until the officer confirms. Scans are sent at once here, so an Undo afterwards came too late and is gone.

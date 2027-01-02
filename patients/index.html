@@ -13,7 +13,7 @@
 </script>
 <link rel="icon" href="../scanner/icon-192.png">
 <!--
-  Patient records, a module of Sinulog Duty v0.21.0. Made by tools/build.js from tools/patients-page.html: change that file.
+  Patient records, a module of Sinulog Duty v0.22.0. Made by tools/build.js from tools/patients-page.html: change that file.
   Nothing about a patient is kept on the device: it is on the screen only while the page is open.
 -->
 <style>
@@ -115,6 +115,7 @@ body.scribe nav,body.scribe #right{display:none}body.scribe .wrap{max-width:640p
 <div id="modal" class="hidden"></div>
 <div id="toast" class="hidden" role="status"></div>
 <div id="print"></div>
+<script src="../lib/countdown.js"></script>
 <script id="logic">
 'use strict';
 // ====================================================================================================================
@@ -1063,7 +1064,7 @@ const Host_ = (() => {
 
 /** Places that patients/history.js fills in: earlier days and years, and private notes. It is loaded on the Base laptop only, never on a Scribe's phone. */
 const MORE = { fresh: async () => {}, context: () => {}, tags: () => '', top: () => '', box: () => '', form: () => '', has: () => false, src: () => '', hand: () => [] };
-if (!SCRIBE) { const s = document.createElement('script'); s.src = 'history.js?v=0.21.0'; document.head.append(s); }
+if (!SCRIBE) { const s = document.createElement('script'); s.src = 'history.js?v=0.22.0'; document.head.append(s); }
 
 // ---------- Saving (every screen saves through these three) ----------
 let setups = [], setupKey = null;
@@ -1798,7 +1799,7 @@ document.addEventListener('change', (e) => { const t = e.target; if (t.id === 'p
 const Scribe_ = (() => {
   const CHECK = 20000, STALE = 10 * MIN; let stillIn = [], okAt = 0, asking = null, stale = false, said = '', C = null, cN = 0, timer = 0;
   /** The connection (scribe.js). A failed start is tried again under another name, because a browser remembers a failed file. */
-  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.21.0' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
+  const conn = async () => { if (C) return C; try { C = await import('./scribe.js?v=0.22.0' + (cN ? '-' + cN : '')); } catch (e) { cN++; throw new Error('No signal'); } C.onChange(() => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => { s.stop(e); }), 150); }); return C; };
   /** Moved: who is still marked as here at the station before. While a form is open it waits until the form closes. */
   let left = []; const movedNote = () => { const l = left; left = []; if (!me || !l.length) return; openSheet({ title: 'You are now at ' + esc(stationName(me.station)), body: l.map(x => '<div class="note"><b>Still marked as here at ' + esc(x[1]) + ':</b><ul>' + x[2].map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>Tell the next Scribe there, or Base.</div>').join('') }); };
   /** Takes the tracker's answer: who, which station now, and today's patients there. */
@@ -1951,7 +1952,7 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() 
 Storage_.onChange(async () => { await refresh(); draw(); });
 
 // ---------- How this works (lib/guide-view.js, patients/guide.js): the guide of the tab that is open. Loaded at once, so that it also opens when the signal is gone ----------
-const guide_ = () => Promise.all([import('../lib/guide-view.js?v=0.21.0'), import('./guide.js?v=0.21.0')]); guide_().catch(() => {});
+const guide_ = () => Promise.all([import('../lib/guide-view.js?v=0.22.0'), import('./guide.js?v=0.22.0')]); guide_().catch(() => {});
 { const h = document.querySelector('header'), f = () => document.documentElement.style.setProperty('--hh', h.offsetHeight + 'px'); f(); if ('ResizeObserver' in window) new ResizeObserver(f).observe(h); else addEventListener('resize', f); }
 ACT.how = () => guide_().then(([v, w]) => v.show({ guide: SCRIBE ? w.SCRIBE : w.OFFICER, at: SCRIBE ? (me ? 'station' : 'signin') : tab === 'list' && open_ ? 'record' : tab })).catch(() => toast('The guide could not load. Check the internet, then press How this works again.'));
 

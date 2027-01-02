@@ -12,7 +12,8 @@ service cloud.firestore {
     function verified() { return request.auth != null && request.auth.token.email_verified == true; }
     function me() { return request.auth.token.email.lower(); }
     // The owner always gets in, also before there is any officer list.
-    function owner() { return verified() && me() == 'OWNER_EMAIL'; }
+    function ownerMail() { return 'OWNER_EMAIL'; }
+    function owner() { return verified() && me() == ownerMail(); }
     function myself() { return get(/databases/$(database)/documents/officers/$(me())).data; }
     function officer() { return owner() || (verified() && myself().active == true); }
     function manager() { return owner() || (verified() && myself().active == true && myself().manage == true); }
@@ -46,8 +47,13 @@ service cloud.firestore {
     function adminOne() { return !owner() && verified() && myself().active == true && myself().manage == true; }
     function mainIc() { return !owner() && verified() && myself().active == true && myself().get('vid', '') != '' && myself().vid == config().get('mainIc', ''); }
     function pairOf(action) { return get(/databases/$(database)/documents/pair/$(action)).data; }
-    function both(action) { return adminOne() && pairOf(action).second != '' && pairOf(action).second != pairOf(action).by && (pairOf(action).by == me() || (pairOf(action).get('far', false) && pairOf(action).second == me())) && pairOf(action).secondAt > request.time - (pairOf(action).get('far', false) ? duration.value(24, 'h') : duration.value(30, 'm')); }
-    function bothFor(action, what) { return both(action) && pairOf(action).what == what; }
+    function paired(action) { return pairOf(action).second != '' && pairOf(action).second != pairOf(action).by && (pairOf(action).by == me() || (pairOf(action).get('far', false) && pairOf(action).second == me())) && pairOf(action).secondAt > request.time - (pairOf(action).get('far', false) ? duration.value(24, 'h') : duration.value(30, 'm')); }
+    function both(action) { return adminOne() && (paired(action) || byKey(action)); }
+    // The master key (2 Jan 2027): two Admins at most hold one (keys/1 and keys/2). What they do needs no second person, but it is written in pairlog first, like everything else.
+    // Never for 'patients': deleting real patient records always takes two people. Someone who is no Admin any more has no use of a key.
+    function keyAt(slot) { return exists(/databases/$(database)/documents/keys/$(slot)) && get(/databases/$(database)/documents/keys/$(slot)).data.email == me(); }
+    function hasKey() { return adminOne() && (keyAt('1') || keyAt('2')); }
+    function byKey(action) { return action in ['ids', 'restore', 'real', 'admin', 'logistics'] && pairOf(action).get('key', false) == true && pairOf(action).by == me() && pairOf(action).at > request.time - duration.value(30, 'm') && hasKey(); }
 
     // ---------- The practice lock ----------
     // From 6 PM on the day before the first duty day until midnight, no practice scan or action is taken. There is no way around it, and it always ends by itself.
@@ -97,7 +103,7 @@ service cloud.firestore {
       allow delete: if manager() && email != me() && (!isAdmin(old()) || adminChange(email));
       function isAdmin(d) { return d.get('manage', false) == true && d.get('active', false) == true; }
       // Adding or removing an Admin takes two people. The very first ones, before there are any settings, are added by the owner.
-      function adminChange(email) { return bothFor('admin', email) || both('restore') || (owner() && !exists(/databases/$(database)/documents/settings/main)); }
+      function adminChange(email) { return (both('admin') && email in pairOf('admin').what.split(',')) || both('restore') || (owner() && !exists(/databases/$(database)/documents/settings/main)); }
     }
 
     // ---------- One record each: people, settings, module switches ----------
@@ -257,16 +263,34 @@ service cloud.firestore {
     // ---------- Two people: who started, who confirmed ----------
     match /pair/{action} {
       allow get: if officer();
-      allow create, update: if action in ['patients', 'ids', 'restore', 'real', 'admin', 'logistics'] && (starts() || confirms() || refuses());
-      function starts() { return adminOne() && new().keys().hasOnly(['by', 'at', 'what', 'second', 'secondAt', 'log', 'far', 'tell']) && (new().get('far', false) == false || (new().far == true && action in ['real', 'ids', 'admin'])) && new().get('tell', '') is string && new().get('tell', '').size() <= 600 && new().by == me() && new().at == request.time && new().second == '' && new().what is string && new().what.size() <= 300; }
+      allow create, update: if action in ['patients', 'ids', 'restore', 'real', 'admin', 'logistics', 'key'] && (starts() || confirms() || refuses() || withKey());
+      // A holder of a master key: no second person, and the line in the log in the same moment.
+      function withKey() { return action in ['ids', 'restore', 'real', 'admin', 'logistics'] && new().keys().hasOnly(['by', 'at', 'what', 'second', 'secondAt', 'log', 'tell', 'key']) && new().key == true && new().by == me() && new().at == request.time && new().second == '' && new().what is string && new().what.size() <= 300 && new().get('tell', '') is string && new().get('tell', '').size() <= 600 && hasKey()
+        && !exists(/databases/$(database)/documents/pairlog/$(new().log)) && getAfter(/databases/$(database)/documents/pairlog/$(new().log)).data.key == true && getAfter(/databases/$(database)/documents/pairlog/$(new().log)).data.action == action && getAfter(/databases/$(database)/documents/pairlog/$(new().log)).data.what == new().what; }
+      function starts() { return adminOne() && new().keys().hasOnly(['by', 'at', 'what', 'second', 'secondAt', 'log', 'far', 'tell']) && (new().get('far', false) == false || (new().far == true && action in ['real', 'ids', 'admin', 'key'])) && new().get('tell', '') is string && new().get('tell', '').size() <= 600 && new().by == me() && new().at == request.time && new().second == '' && new().what is string && new().what.size() <= 300; }
       function open() { return resource != null && (adminOne() || mainIc()) && old().by != me() && old().second == '' && old().get('no', '') == '' && old().at > request.time - (old().get('far', false) ? duration.value(24, 'h') : duration.value(15, 'm')); }
       function refuses() { return open() && new().diff(old()).affectedKeys().hasOnly(['no']) && new().no == me(); }
       function confirms() { return open() && new().diff(old()).affectedKeys().hasOnly(['second', 'secondAt', 'log'])
         && new().second == me() && new().secondAt == request.time && logged(new().log); }
       function logged(id) { return !exists(/databases/$(database)/documents/pairlog/$(id)) && getAfter(/databases/$(database)/documents/pairlog/$(id)).data.second == me() && getAfter(/databases/$(database)/documents/pairlog/$(id)).data.action == action && getAfter(/databases/$(database)/documents/pairlog/$(id)).data.get('no', false) == false; }
     }
+    // Several Admins in one request (what = their emails, with a comma between). The page looks here to know that these rules are in use; nothing is ever kept here.
+    match /rules/batch { allow get: if manager(); allow write: if false; }
+    // The two master keys: { email, name, by, at }. The first one is given by two people. A holder can give the spare one, hand over their own, or put it back. Two people can move any key. Only an Admin can get one, and nobody gets both.
+    match /keys/{slot} {
+      allow read: if officer();
+      allow create: if slot in ['1', '2'] && good() && (hasKey() || asked());
+      allow update: if slot in ['1', '2'] && good() && ((hasKey() && old().email == me()) || asked());
+      allow delete: if (adminOne() && old().email == me()) || (both('key') && pairOf('key').what == slot + ' none');
+      function asked() { return both('key') && pairOf('key').what == slot + ' ' + new().email; }
+      function other() { return slot == '1' ? '2' : '1'; }
+      function good() { return new().keys().hasOnly(['email', 'name', 'by', 'at']) && new().by == me() && new().at == request.time && new().email == new().email.lower() && new().name is string
+        && get(/databases/$(database)/documents/officers/$(new().email)).data.active == true && get(/databases/$(database)/documents/officers/$(new().email)).data.manage == true && new().email != ownerMail()
+        && (!exists(/databases/$(database)/documents/keys/$(other())) || get(/databases/$(database)/documents/keys/$(other())).data.email != new().email); }
+    }
     match /pairlog/{id} {
       allow read: if manager();
+      allow create: if new().get('key', false) == true && new().keys().hasOnly(['action', 'what', 'by', 'second', 'at', 'tell', 'key']) && new().by == me() && new().second == me() && new().at == request.time && hasKey() && getAfter(/databases/$(database)/documents/pair/$(new().action)).data.log == id && getAfter(/databases/$(database)/documents/pair/$(new().action)).data.by == me();
       allow create: if (adminOne() || mainIc()) && new().keys().hasOnly(['action', 'what', 'by', 'second', 'at', 'tell', 'no']) && new().second == me() && new().at == request.time && new().by == pairOf(new().action).by && new().what == pairOf(new().action).what
         && (!('tell' in new()) || new().tell == pairOf(new().action).get('tell', '')) && (!('no' in new()) || (new().no == true && getAfter(/databases/$(database)/documents/pair/$(new().action)).data.get('no', '') == me()));   // no: they said no
     }

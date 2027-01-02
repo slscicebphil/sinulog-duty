@@ -79,6 +79,7 @@
   details.step { border:1px solid var(--line); border-radius:10px; padding:0 12px; margin:8px 0; } details.step[open] { padding-bottom:12px; border-color:var(--navy); } details.step > summary { border:0 !important; padding:10px 0 !important; margin:0 !important; width:100% !important; display:flex; flex-wrap:wrap; gap:0 12px; align-items:center; } details.step.ok { background:#f0fbf4; border-color:#86cfa0; } details.step.ok > summary b { color:#14532d; }
   .askone { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:8px 0; } input.radio { width:22px; height:22px; min-height:0; flex:none; margin:0; accent-color:var(--navy); }
   [hidden] { display:none !important; }
+  #offbar { max-height:70vh; overflow:auto; position:sticky; bottom:8px; z-index:5; box-shadow:0 4px 18px rgba(27,42,92,.28); white-space:normal; } #offbar ul { margin:6px 0; } #offs li.changed { background:#fff7e6; box-shadow:inset 4px 0 0 #f78c1e; padding-left:12px; } .notyet { color:#8a4b00; font-weight:600; margin:4px 0 0; } #twowhat, #farcard p, .what { white-space:pre-line; }
 </style>
 </head>
 <body>
@@ -128,13 +129,19 @@
   </details>
 
   <details class="card" id="cOff"><summary><h2>Officers</h2><span class="muted" id="hOff"></span></summary>
-    <p><b>Active</b> can open the apps. <b>Admin</b> can also use everything on this page; adding or taking away an Admin needs a second person. <b>Approves waivers</b> can clear a person here with a waiver. <b>Can give the pass</b> can lend the Base laptop to someone for one day (dashboard, Menu). A tick is saved at once. Nobody can change their own. <b>Edit</b> changes a name or an email, or removes someone.</p>
+    <p><b>Active</b> can open the apps. <b>Admin</b> can also use everything on this page; adding or taking away an Admin needs a second person. <b>Approves waivers</b> can clear a person here with a waiver. <b>Can give the pass</b> can lend the Base laptop to someone for one day (dashboard, Menu). Tick everything you want to change, for as many people as you like. Then press <b>Review and save</b> at the bottom: everything is saved together, and a second person is asked only once. Nobody can change their own. <b>Edit</b> changes a name or an email, or removes someone.</p>
     <div id="offask"></div>
     <ul id="offs" class="people"></ul>
+    <div id="offbar" class="st warn" role="region" aria-label="Changes not saved yet" hidden></div>
     <h3>Add an officer</h3>
     <div class="row"><input id="oMail" type="email" autocomplete="off" placeholder="Google Account email" aria-label="Email of the new officer"><input id="oName" autocomplete="off" placeholder="Name" aria-label="Name of the new officer"><button id="oAdd">Add officer</button></div>
     <p class="muted">To use the tracker’s Officers tab, load people from the tracker. It shows who gets access and who loses it.</p>
     <div id="s3" class="st" role="status"></div>
+  </details>
+
+  <details class="card" id="cKey"><summary><h2>Master keys</h2><span class="muted" id="hKey"></span></summary>
+    <div id="keybox"></div>
+    <div id="sKey" class="st" role="status"></div>
   </details>
 
   <details class="card" id="cIc"><summary><h2>Main Incident Commander</h2><span class="muted" id="hIc"></span></summary>
@@ -155,6 +162,10 @@
     <div class="row"><button id="mapon" class="main"></button></div>
     <div id="sMap" class="st" role="status"></div>
   </details>
+
+  <details class="card" id="cTimes"><summary><h2>Add a missed time</h2><span class="muted">Nobody scanned them when they came or left</span></summary><div id="timesbox"></div></details>
+
+  <details class="card" id="cDays"><summary><h2>Duty dates</h2><span class="muted">Add, rename or take off a date</span></summary><div id="daysbox"></div></details>
 
   <details class="card" id="cFix"><summary><h2>Corrections</h2><span class="muted" id="hFix"></span></summary>
     <p>Correct one detail of one person. It stays, also when the people are loaded again. Nothing in the tracker changes until you bring in the hours file.</p>
@@ -209,6 +220,19 @@
       <div class="row"><button id="rgo" class="main">Restore</button><button id="rno">Cancel</button></div></div>
   </details>
 
+  <details class="card" id="cElse"><summary><h2>Where everything else is changed</h2><span class="muted">The rest, one tap away</span></summary>
+    <ul>
+      <li><a href="dashboard/">Duty map</a>: pins, places, how many people a place needs, and roles. Menu, then Edit Mode (on a laptop).</li>
+      <li><a href="dashboard/">Duty map</a>: a person timed out by mistake, walk-ins, and the daily report.</li>
+      <li><a href="/logistics/">Logistics</a>: items, kits and containers, under Set up.</li>
+      <li><a href="dashboard/">Patients</a>, in the Menu of the duty map: the questions and lists of the Scribes, under More.</li>
+      <li><a href="/files/">Files</a>: the links to spreadsheets and folders.</li>
+      <li><a href="/guides/questions/manage/">Questions</a>: answers for the volunteers.</li>
+      <li id="elsesheet" hidden><a id="elselink" rel="noopener">The tracker</a>: registration, training, uniforms and certificates.</li>
+      <li><a href="https://console.firebase.google.com/project/sinulog-duty/firestore/rules" rel="noopener">Firebase, access rules</a>: who may do what. Only with the group’s Google account. No page can change its own locks: that is what keeps them safe.</li>
+    </ul>
+  </details>
+
   <details class="card" id="cPerf"><summary><h2>How the app is doing</h2><span class="muted">Speed and problems on every device</span></summary>
     <p>Only times and counts are kept, never names.</p>
     <div class="row"><label for="d3">Day</label><input type="date" id="d3"><button id="perf" class="main">Collect and show</button><button id="pfile" hidden>Save this report</button></div>
@@ -246,13 +270,16 @@
   <p class="muted" id="ver"></p>
 </main>
 <script src="lib/year.js"></script>
-<script type="importmap">{"imports":{"./lib/backup.js":"./lib/backup.js?v=0.21.0","./lib/bridge.js":"./lib/bridge.js?v=0.21.0","./lib/config.js":"./lib/config.js?v=0.21.0","./lib/final.js":"./lib/final.js?v=0.21.0","./lib/guide-view.js":"./lib/guide-view.js?v=0.21.0","./lib/handback.js":"./lib/handback.js?v=0.21.0","./lib/labels.js":"./lib/labels.js?v=0.21.0","./lib/logistics-page.js":"./lib/logistics-page.js?v=0.21.0","./lib/logistics.js":"./lib/logistics.js?v=0.21.0","./lib/modpanel.js":"./lib/modpanel.js?v=0.21.0","./lib/mods.js":"./lib/mods.js?v=0.21.0","./lib/names.js":"./lib/names.js?v=0.21.0","./lib/patients-alert.js":"./lib/patients-alert.js?v=0.21.0","./lib/patients-history.js":"./lib/patients-history.js?v=0.21.0","./lib/patients-page.js":"./lib/patients-page.js?v=0.21.0","./lib/patients-store.js":"./lib/patients-store.js?v=0.21.0","./lib/patients.js":"./lib/patients.js?v=0.21.0","./lib/people.js":"./lib/people.js?v=0.21.0","./lib/practice.js":"./lib/practice.js?v=0.21.0","./lib/qrcode.js":"./lib/qrcode.js?v=0.21.0","./lib/ready.js":"./lib/ready.js?v=0.21.0","./lib/reports-page.js":"./lib/reports-page.js?v=0.21.0","./lib/reports.js":"./lib/reports.js?v=0.21.0","./lib/rules.js":"./lib/rules.js?v=0.21.0","./lib/stats.js":"./lib/stats.js?v=0.21.0","./lib/summary-page.js":"./lib/summary-page.js?v=0.21.0","./lib/two.js":"./lib/two.js?v=0.21.0","./lib/year.js":"./lib/year.js?v=0.21.0","./lib/fb/firebase-app.js":"./lib/fb/firebase-app.js?v=0.21.0","./lib/fb/firebase-auth.js":"./lib/fb/firebase-auth.js?v=0.21.0","./lib/fb/firebase-firestore.js":"./lib/fb/firebase-firestore.js?v=0.21.0"}}</script>
+<script src="lib/countdown.js"></script>
+<script type="importmap">{"imports":{"./lib/auto-ready.js":"./lib/auto-ready.js?v=0.22.0","./lib/backup.js":"./lib/backup.js?v=0.22.0","./lib/bridge.js":"./lib/bridge.js?v=0.22.0","./lib/config.js":"./lib/config.js?v=0.22.0","./lib/countdown.js":"./lib/countdown.js?v=0.22.0","./lib/days-page.js":"./lib/days-page.js?v=0.22.0","./lib/final.js":"./lib/final.js?v=0.22.0","./lib/guide-view.js":"./lib/guide-view.js?v=0.22.0","./lib/handback.js":"./lib/handback.js?v=0.22.0","./lib/labels.js":"./lib/labels.js?v=0.22.0","./lib/logistics-page.js":"./lib/logistics-page.js?v=0.22.0","./lib/logistics.js":"./lib/logistics.js?v=0.22.0","./lib/modpanel.js":"./lib/modpanel.js?v=0.22.0","./lib/mods.js":"./lib/mods.js?v=0.22.0","./lib/names.js":"./lib/names.js?v=0.22.0","./lib/patients-alert.js":"./lib/patients-alert.js?v=0.22.0","./lib/patients-history.js":"./lib/patients-history.js?v=0.22.0","./lib/patients-page.js":"./lib/patients-page.js?v=0.22.0","./lib/patients-store.js":"./lib/patients-store.js?v=0.22.0","./lib/patients.js":"./lib/patients.js?v=0.22.0","./lib/people.js":"./lib/people.js?v=0.22.0","./lib/practice.js":"./lib/practice.js?v=0.22.0","./lib/qrcode.js":"./lib/qrcode.js?v=0.22.0","./lib/ready.js":"./lib/ready.js?v=0.22.0","./lib/reports-page.js":"./lib/reports-page.js?v=0.22.0","./lib/reports.js":"./lib/reports.js?v=0.22.0","./lib/rules.js":"./lib/rules.js?v=0.22.0","./lib/stats.js":"./lib/stats.js?v=0.22.0","./lib/summary-page.js":"./lib/summary-page.js?v=0.22.0","./lib/times-page.js":"./lib/times-page.js?v=0.22.0","./lib/two.js":"./lib/two.js?v=0.22.0","./lib/year.js":"./lib/year.js?v=0.22.0","./lib/fb/firebase-app.js":"./lib/fb/firebase-app.js?v=0.22.0","./lib/fb/firebase-auth.js":"./lib/fb/firebase-auth.js?v=0.22.0","./lib/fb/firebase-firestore.js":"./lib/fb/firebase-firestore.js?v=0.22.0"}}</script>
 <script type="module">
 import * as B from './lib/bridge.js';
 import { summary, together, TASKS, COUNTS } from './lib/stats.js';
 import { readTabs, parseCsv, whichTab, compare, moves, TAB_NAMES } from './lib/people.js';
 import { makeFile } from './lib/handback.js';
 import { listDays, realDays, listWarning, daysGone } from './lib/practice.js';
+import { timesCard } from './lib/times-page.js';
+import { daysCard } from './lib/days-page.js';
 import { makeBackup, checkBackup, restoreBackup } from './lib/backup.js';
 import * as F from './lib/fb/firebase-firestore.js';
 import { apply } from './lib/final.js';
@@ -288,7 +315,7 @@ async function opened() {
   me.email = String(me.email || u.email).toLowerCase();
   $('who').textContent = 'Signed in as ' + (me.name ? me.name + ' (' + me.email + ')' : me.email); say('s1', ''); $('apps').hidden = false;
   if (!me.manage) return;
-  try { await fill(); $('boss').hidden = false; askedAdmin('').catch(() => {}); askedElse().catch(() => {}); } catch (e) { $('again').hidden = false; say('s1', B.why(e), 'bad'); }
+  try { await fill(); $('boss').hidden = false; askedAdmin('').catch(() => {}); askedElse().catch(() => {}); paintKeys().catch(() => {}); } catch (e) { $('again').hidden = false; say('s1', B.why(e), 'bad'); }
 }
 act('in', 's1', async () => { say('s1', 'Waiting for the Google window…'); await B.signIn(new URLSearchParams(location.search).get('as') || undefined); await opened(); });
 act('again', 's1', opened);
@@ -296,12 +323,16 @@ act('out', 's1', async () => { token = ''; dropPreview(); closeAsks(); await B.s
 
 // ---------- What an Admin sees ----------
 let lastScan = 0;
+let times = null, dates = null;
 async function fill() {
   [settings, people, officers, fixes] = await Promise.all([B.readSettings(), B.getPeople(), B.readOfficers(), B.readFixes()]); settings = settings || {}; if (window.dutySeason && people) dutySeason.set(people.dutyYear);
   final = people && people.final ? await B.readFinal() : null;
   lastScan = await newestScan().catch(() => 0);
+  $('elsesheet').hidden = !settings.sheet; if (settings.sheet) $('elselink').href = settings.sheet;
   $('sheet').value = settings.sheet || ''; paint(); if (!people) $('cPeople').open = true;
+  if (window.dutyCountdown) { const first = listDays(people)[0] || '', a = (settings.ready || {}).auto; dutyCountdown.set(first ? { first, ready: a && a.first === first ? a : null } : null); if (!fill.auto) { fill.auto = true; import('./lib/auto-ready.js').then((m) => m.watchReady(async () => B, () => fill())).catch(() => {}); } }
   if (!ready) ready = readyPanel($('readybox'), readyTools); else ready.draw();
+  if (!times) times = timesCard($('timesbox'), readyTools); else times.draw(); if (!dates) dates = daysCard($('daysbox'), readyTools); else if (dates && dates.draw) dates.draw();
 }
 const readyTools = { B, el, dayName, when, count, millis, now: () => ({ people, settings, officers }), final: () => (final && people && String(final.year) === String(people.dutyYear) ? final : null), head: (x) => { $('hReady').textContent = x; },
   changed: async () => { await fill(); }, backup: () => backUp(true), tracker: async () => { if (fromFiles && Date.now() - fromFiles.at < 3600000) return { tabs: fromFiles.tabs, link: '' }; if (!settings.sheet && !$('sheet').value) { $('cPeople').open = true; throw new Error('The app does not know where the tracker is yet. Open the part People, paste the link of the tracker there, then try again.'); } return trackerTabs(() => {}); },
@@ -318,7 +349,7 @@ function paint() {
   const n = persons().length; $('hPeople').textContent = people ? count(n, 'person', 'people') + (people.at ? ', saved ' + when(millis(people.at)) : '') : 'No people yet. Start here.'; $('hPeople').classList.toggle('red', !people);
   $('load').textContent = people ? 'Load people again' : 'Load people from the tracker';
   const on = officers.filter((o) => o.active); $('hOff').textContent = count(on.length, 'officer has access', 'officers have access');
-  $('offs').replaceChildren(...officers.slice().sort((a, b) => b.active - a.active || (a.name < b.name ? -1 : 1)).map(officerRow));
+  $('offs').replaceChildren(...officers.slice().sort((a, b) => b.active - a.active || (a.name < b.name ? -1 : 1)).map(officerRow)); paintDraft();
   const ic = persons().find((p) => p.ID === settings.mainIc); $('hIc').textContent = ic ? ic.Name : settings.mainIc ? settings.mainIc + ' is not on the people list' : 'Nobody chosen'; $('hIc').classList.toggle('red', !!settings.mainIc && !ic); $('icno').hidden = !settings.mainIc;
   $('hLogi').textContent = settings.logistics && settings.logistics.on ? 'ON' : 'OFF';
   $('hPat').textContent = settings.patients && settings.patients.on ? (settings.patients.real ? 'ON, real patients approved' : 'ON, made-up patients only') : 'OFF'; paintFixes(); paintMap(); $('hRule').textContent = settings.timeRule === 'free' ? 'People can come and go' : 'One time out a day'; $('tr').value = settings.timeRule || ''; $('hCards').textContent = settings.usableSpares ? settings.usableSpares + ' cards' : 'All of them'; $('cn').value = settings.usableSpares || '';
@@ -471,16 +502,49 @@ async function preview(tabs, link) {
 }
 
 // ---------- Officers ----------
+/** Changes that are ticked but not saved yet: email -> { active, manage, approve, give } or { remove: true }. Saved together, so that a second person is asked once for all of them. */
+const draft = new Map(), RIGHTS = ['active', 'manage', 'approve', 'give'], isBoss = (o) => !!(o.active && o.manage);
+function keepDraft(o, n) { if (RIGHTS.every((k) => !!n[k] === !!o[k])) draft.delete(o.email); else draft.set(o.email, Object.fromEntries(RIGHTS.map((k) => [k, !!n[k]]))); say('s3', ''); paintDraft(); }
+/** Every change as { o, d, two, text }: two = it makes or takes away an Admin, so Firebase asks for a second person. text = one line, read by both people; runFar in lib/two.js reads its first words. */
+const changes = () => [...draft].map(([email, d]) => { const o = officers.find((x) => x.email === email); if (!o) return null; const who = (o.name || o.email) + ' (' + o.email + ')', two = d.remove ? isBoss(o) : isBoss(o) !== isBoss(d), w = { approve: 'approves waivers', give: 'can give the pass' };
+  const other = ['approve', 'give'].filter((k) => !!o[k] !== !!d[k]).map((k) => (d[k] ? '' : 'no longer ') + w[k]);
+  return { o, d, two, text: d.remove ? 'Remove ' + (two ? 'the Admin ' : '') + who + ' from the list.' : !d.active ? 'Take away all access of ' + who + '.' : two ? (d.manage ? 'Make ' + who + ' an Admin.' : 'Take away the Admin rights of ' + who + '.') : (o.active ? 'Change ' : 'Give access again to ') + who + (other.length ? ': ' + other.join(', ') : '') + '.' }; }).filter(Boolean);
+function paintDraft() {
+  const bar = $('offbar'), l = changes(); for (const e of [...draft.keys()]) if (!l.some((x) => x.o.email === e)) draft.delete(e); bar.hidden = !l.length; if (!l.length) { bar.replaceChildren(); return; }
+  const r = el('div', undefined, 'row'), go = el('button', 'Review and save', 'main'), no = el('button', 'Undo all'); go.id = 'offlook'; no.id = 'offundo'; go.onclick = lookDraft; no.onclick = () => { draft.clear(); paint(); say('s3', 'Nothing was changed.'); };
+  r.append(go, no); bar.replaceChildren(el('b', count(l.length, 'change', 'changes') + ' not saved yet'), r);
+}
+/** All changes in plain words, then one press. */
+function lookDraft() {
+  const l = changes(), one = l.filter((x) => !x.two), two = l.filter((x) => x.two), bar = $('offbar'), r = el('div', undefined, 'row'), go = el('button', 'Save ' + (l.length === 1 ? 'this change' : 'all ' + l.length), 'main'), x = el('button', 'Back'); go.id = 'offsave'; x.id = 'offback'; x.onclick = paintDraft; go.onclick = saveDraft;
+  const list = (a) => { const u = el('ul'); u.append(...a.map((c) => el('li', c.text))); return u; }, kids = [el('b', 'Is this right?')];
+  if (one.length) kids.push(...(two.length ? [el('p', 'Saved at once:')] : []), list(one)); if (two.length) kids.push(el('p', 'These change who is an Admin, so a second person confirms them' + (two.length > 1 ? ', all together' : '') + ':'), list(two));
+  r.append(go, x); bar.replaceChildren(...kids, r); go.focus({ preventScroll: true });
+}
+const applied = (c) => { officers = c.d.remove ? officers.filter((z) => z.email !== c.o.email) : officers.map((z) => (z.email === c.o.email ? Object.assign({}, z, c.d) : z)); draft.delete(c.o.email); };
+const write = async (c) => { if (c.d.remove) await B.removeOfficer(c.o.email); else await B.saveOfficers([Object.assign({ email: c.o.email }, c.d)]); applied(c); };
+async function saveDraft() {
+  const l = changes(), one = l.filter((x) => !x.two), two = l.filter((x) => x.two); $('offbar').querySelectorAll('button').forEach((b) => { b.disabled = true; }); say('s3', 'Saving…'); let n = 0;
+  try {
+    for (const c of one) { await write(c); n++; }
+    // All Admins in one request. Firebase's older access rules take one at a time: then each is asked apart.
+    const all = two.length > 1 && await B.manyAdmins(), groups = two.length ? (all ? [two] : two.map((c) => [c])) : [];
+    if (all && (two.map((c) => c.o.email).join(',').length > 300 || two.map((c) => c.text).join('\n').length > 600)) throw new Error('These are too many Admins for one request. Undo some of them, save, and do the rest after that.');
+    for (const g of groups) {
+      const k = await twoPeople(B, 'admin', g.map((c) => c.o.email).join(','), g.map((c) => c.text).join('\n'), async () => { for (const c of g) { await write(c); n++; } }, () => {});
+      if (k && k.later) { g.forEach((c) => draft.delete(c.o.email)); paint(); await askedAdmin((n ? count(n, 'change is', 'changes are') + ' saved. ' : '') + 'Now send the link to the second person.' + (draft.size ? ' The other Admins wait here until this one is answered.' : '')); return; }
+      if (!k) { paint(); return say('s3', n ? count(n, 'change is', 'changes are') + ' saved. The rest was cancelled and waits here.' : 'Cancelled. Nothing was changed.'); }
+    }
+    paint(); say('s3', n === 1 ? 'Saved: ' + l[0].text : 'Saved: all ' + n + ' changes.', 'ok');
+  } catch (e) { paint(); say('s3', (n ? count(n, 'change is', 'changes are') + ' saved, the rest is not. ' : '') + B.why(e), 'bad'); }
+}
+addEventListener('beforeunload', (e) => { if (draft.size) e.preventDefault(); });
 function officerRow(o) {
-  const li = el('li'), who = el('div'), self = o.email === me.email, ticks = el('span', undefined, 'row'); who.append(el('b', o.name || o.email), el('span', o.email + (self ? ' · you' : ''), 'muted'));
-  const tick = (key, word) => { const l = el('label', undefined, 'tick'), c = el('input'); c.type = 'checkbox'; c.checked = !!o[key]; c.disabled = self || (key !== 'active' && !o.active); c.setAttribute('aria-label', word + ': ' + (o.name || o.email));
-    c.onchange = async () => {
-      const next = Object.assign({}, o, { [key]: c.checked }); if (!next.active) next.manage = next.give = next.approve = false; c.disabled = true;
-      const was = !!(o.active && o.manage), is = !!(next.active && next.manage), write = () => B.saveOfficers([{ email: o.email, active: !!next.active, manage: !!next.manage, approve: !!next.approve, give: !!next.give }]);
-      try { if (was !== is) { const k = await twoPeople(B, 'admin', o.email, (is ? 'Make ' : 'Take away the Admin rights of ') + (o.name || o.email) + ' (' + o.email + ')' + (is ? ' an Admin.' : '.'), write, () => {}); if (!k || k.later) { c.checked = !c.checked; c.disabled = false; if (k) return askedAdmin(); return say('s3', 'Cancelled. Nothing was changed.'); } } else await write(); officers = officers.map((x) => x.email === o.email ? next : x); paint(); say('s3', (o.name || o.email) + (!next.active ? ' no longer has access.' : ' has access.' + (next.manage ? ' Admin.' : '') + (next.approve ? ' Approves waivers.' : '') + (next.give ? ' Can give the pass.' : '')), 'ok'); }
-      catch (e) { c.checked = !c.checked; c.disabled = false; say('s3', B.why(e), 'bad'); }
+  const li = el('li'), who = el('div'), self = o.email === me.email, d = draft.get(o.email), now = d && !d.remove ? Object.assign({}, o, d) : o, ticks = el('span', undefined, 'row'); who.append(el('b', o.name || o.email), el('span', o.email + (self ? ' · you' : ''), 'muted'));
+  const tick = (key, word) => { const l = el('label', undefined, 'tick'), c = el('input'); c.type = 'checkbox'; c.checked = !!now[key]; c.disabled = self || !!(d && d.remove) || (key !== 'active' && !now.active); c.setAttribute('aria-label', word + ': ' + (o.name || o.email));
+    c.onchange = () => { const n = Object.assign({}, now, { [key]: c.checked }); if (!n.active) n.manage = n.give = n.approve = false; keepDraft(o, n); li.replaceWith(officerRow(o)); const again = [...document.querySelectorAll('#offs input')].find((x) => x.getAttribute('aria-label') === word + ': ' + (o.name || o.email)); if (again) again.focus({ preventScroll: true });
     }; l.append(c, el('span', word)); return l; };
-  ticks.append(tick('active', 'Active'), tick('manage', 'Admin'), tick('approve', 'Approves waivers'), tick('give', 'Can give the pass')); if (self || !o.active) ticks.append(el('span', self ? 'You can’t change your own rights. Another Admin can.' : 'The other rights need Active: tick it first.', 'muted'));
+  ticks.append(tick('active', 'Active'), tick('manage', 'Admin'), tick('approve', 'Approves waivers'), tick('give', 'Can give the pass')); if (d) { li.classList.add('changed'); who.append(el('p', d.remove ? 'Will be removed from the list. Not saved yet.' : 'Changed, not saved yet.', 'notyet')); } if (self || !now.active) ticks.append(el('span', self ? 'You can’t change your own rights. Another Admin can.' : 'The other rights need Active: tick it first.', 'muted'));
   // Their own ID: needed for the offer to take over the laptop, and for the Incident Commander to give a pass
   const link = el('span', undefined, 'muted'), hit = persons().find((p) => p.ID === o.vid), b = el('button', hit ? 'Change ID' : 'Link their ID'); link.textContent = hit ? 'ID: ' + hit.ID + ' ' + hit.Name + ' ' : 'No ID linked. ';
   b.onclick = () => { const i = el('input'); i.placeholder = 'ID, for example 001 (empty = none)'; const ok = el('button', 'Save'); link.replaceChildren(i, ok); i.focus();
@@ -503,15 +567,12 @@ function editOfficer(o, li, ed) {
     officers = officers.map((x) => x.email === o.email ? Object.assign({}, x, { name, email }) : x); paint(); say('s3', 'Saved: ' + name + ', ' + email + '.' + (email !== o.email ? ' The old email has no access any more.' : ''), 'ok');
   });
   rm.onclick = () => {
-    const c = el('div', undefined, 'st warn'), y = el('button', 'Yes, remove', 'danger'), x = el('button', 'Cancel'), r2 = el('div', undefined, 'row'); r2.append(y, x); c.append(el('p', 'Remove ' + (o.name || o.email) + '? They lose access at once. What they scanned stays in the records.'), r2); rm.disabled = true; w.append(c); y.focus(); x.onclick = () => { c.remove(); rm.disabled = false; };
-    y.onclick = go(async () => {
-      if (o.active && o.manage) { const k = await twoPeople(B, 'admin', o.email, 'Remove the Admin ' + (o.name || o.email) + ' (' + o.email + ') from the list.', () => B.removeOfficer(o.email), () => {}); if (k && k.later) return askedAdmin(); if (!k) { c.remove(); return say('s3', 'Cancelled. Nothing was changed.'); } } else await B.removeOfficer(o.email);
-      officers = officers.filter((z) => z.email !== o.email); paint(); say('s3', (o.name || o.email) + ' is removed.', 'ok');
-    });
+    const c = el('div', undefined, 'st warn'), y = el('button', 'Add to the changes', 'danger'), x = el('button', 'Cancel'), r2 = el('div', undefined, 'row'); r2.append(y, x); c.append(el('p', 'Remove ' + (o.name || o.email) + '? They lose access when you save the changes. What they scanned stays in the records.'), r2); rm.disabled = true; w.append(c); y.focus(); x.onclick = () => { c.remove(); rm.disabled = false; };
+    y.onclick = () => { draft.set(o.email, { remove: true }); paint(); };
   };
 }
 /** The card on top: what waits for a second person (asked from another phone), and the way to it. For every Admin, not only for the one who asked. */
-const WHERE = { real: 'cPat', ids: 'cReady', admin: 'cOff' }, TWOLINK = new URL('confirm.html', location.href).href;
+const WHERE = { real: 'cPat', ids: 'cReady', admin: 'cOff', key: 'cTwo' }, TWOLINK = new URL('confirm.html', location.href).href;
 let twoRun = 0;
 async function askedElse() {
   const run = ++twoRun, l = (await Promise.all(Object.keys(WHERE).map(async (a) => [a, await B.pairGet(a, true)]))).filter(([, p]) => p && (!p.late || p.mine)); if (run !== twoRun) return;
@@ -520,7 +581,7 @@ async function askedElse() {
   $('asked').replaceChildren(...(l.length ? l.map(([a, p]) => {
     if (p.late) return lateCard(a, p); const w = el('div', undefined, 'st ' + (p.second ? 'ok' : p.no ? 'bad' : 'warn')), r = el('div', undefined, 'row'), end = (t) => when(t + 86400000);
     w.append(el('b', ACTIONS[a] + ': ' + (p.second ? 'confirmed by ' + p.second + '. Not finished yet' : p.no ? p.no + ' said no' : 'waiting for the second person')), el('p', p.tell || p.what), el('p', 'Asked by ' + p.by + ', ' + when(p.at) + '. ' + (p.second ? 'Finish it before ' + end(p.secondAt) + '.' : p.no ? 'Nothing was changed.' : 'To be answered before ' + end(p.at) + '.'), 'muted'));
-    if (p.mine) { const b = el('button', p.second ? 'Finish it' : 'Open'); b.onclick = () => { $(WHERE[a]).open = true; ($('farcard') && $(WHERE[a]).contains($('farcard')) ? $('farcard') : $(WHERE[a])).scrollIntoView({ block: 'start' }); }; r.append(b); }
+    if (p.mine && (a !== 'key' || p.second)) { const b = el('button', p.second ? 'Finish it' : 'Open'); b.onclick = a === 'key' ? async () => { b.disabled = true; try { await runFar(B, 'key', p); await paintKeys(); say('sTwo', 'Done.', 'ok'); } catch (e) { say('sTwo', B.why(e), 'bad'); } } : () => { $(WHERE[a]).open = true; ($('farcard') && $(WHERE[a]).contains($('farcard')) ? $('farcard') : $(WHERE[a])).scrollIntoView({ block: 'start' }); }; r.append(b); }
     else if (!p.second && !p.no) { const b = el('a', 'Read it and answer'); b.className = 'btn'; b.href = TWOLINK + location.search; r.append(b); }
     if (r.childNodes.length) w.append(r); return w; }) : [el('p', 'Nothing is waiting.', 'muted')]));
   if ($('twolog').open) await twoHistory(new Set(l.filter(([, p]) => p.second).map(([, p]) => p.log)));
@@ -535,7 +596,7 @@ function lateCard(a, p) {
 }
 /** Every answer of a second person. unfinished = confirmed, but the one who asked has not pressed Finish. */
 async function twoHistory(unfinished) {
-  try { const l = await B.pairLog(); $('twolist').replaceChildren(...(l.length ? l.map((x) => { const li = el('li'); li.append(el('b', (ACTIONS[x.action] || x.action) + (x.no ? ': NO, not changed' : unfinished && unfinished.has(x.id) ? ': confirmed, not finished yet' : ': confirmed')), el('p', x.tell || x.what), el('span', when(x.at) + ' · asked by ' + x.by + ' · ' + (x.no ? 'refused by ' : 'confirmed by ') + x.second, 'muted')); return li; }) : [el('li', 'Nothing yet.')])); }
+  try { const l = await B.pairLog(); $('twolist').replaceChildren(...(l.length ? l.map((x) => { const li = el('li'); li.append(el('b', (ACTIONS[x.action] || x.action) + (x.key ? ': with a master key' : x.no ? ': NO, not changed' : unfinished && unfinished.has(x.id) ? ': confirmed, not finished yet' : ': confirmed')), el('p', x.tell || x.what), el('span', when(x.at) + (x.key ? ' · by ' + x.by : ' · asked by ' + x.by + ' · ' + (x.no ? 'refused by ' : 'confirmed by ') + x.second), 'muted')); return li; }) : [el('li', 'Nothing yet.')])); }
   catch (e) { $('twolist').replaceChildren(el('li', B.why(e))); }
 }
 { let t = 0; const soon = () => { clearTimeout(t); t = setTimeout(() => { if (!$('boss').hidden) askedElse().catch(() => {}); }, 400); }; window.addEventListener('pair', soon); document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(); }); $('twolog').ontoggle = () => { if ($('twolog').open) soon(); };
@@ -544,8 +605,8 @@ async function twoHistory(unfinished) {
 /** An Admin is added or taken away, and the second person was asked on another phone. */
 async function askedAdmin(text, kind) {
   const p = await B.pairGet('admin').catch(() => null), box = $('offask'); if (!p || !p.mine) { box.replaceChildren(); if (text) say('s3', text, kind); return; }
-  const make = /^Make /.test(p.tell), gone = /^Remove /.test(p.tell);
-  box.replaceChildren(farCard(B, 'admin', p, { finish: make ? 'Finish: make them an Admin' : gone ? 'Finish: remove them' : 'Finish: take away their Admin rights', forget() {}, redraw: askedAdmin, work: async () => { await runFar(B, 'admin', p); box.replaceChildren(); await fill(); say('s3', 'Done.', 'ok'); } }));
+  const many = p.what.includes(','), make = /^Make /.test(p.tell), gone = /^Remove /.test(p.tell);
+  box.replaceChildren(farCard(B, 'admin', p, { finish: many ? 'Finish: save all of them' : make ? 'Finish: make them an Admin' : gone ? 'Finish: remove them' : 'Finish: take away their Admin rights', forget() {}, redraw: askedAdmin, work: async () => { await runFar(B, 'admin', p); box.replaceChildren(); await fill(); say('s3', 'Done.', 'ok'); } }));
   $('cOff').open = true; if (text === '') return; say('s3', text === undefined ? 'Now send the link to the second person.' : text, kind || 'ok');
 }
 act('oAdd', 's3', async () => {
@@ -553,6 +614,24 @@ act('oAdd', 's3', async () => {
   if (!MAIL.test(email)) throw new Error('This email is not complete. Type the full email of their Google Account, for example ana@example.com.'); if (!name) throw new Error('Type their name too, so that the others know who this is.');
   listed(email); const o = { email, name, active: true, manage: false, approve: false, give: false, vid: '' }; await B.saveOfficers([o]); officers.push(o); $('oMail').value = $('oName').value = ''; paint(); say('s3', name + ' can now sign in. Tick Admin if they should also use this page.', 'ok');
 });
+
+// ---------- Master keys: two Admins at most work without a second person (lib/two.js, firestore.rules) ----------
+async function paintKeys() {
+  const box = $('keybox'), l = await B.readKeys().catch(() => undefined), P = (x, c) => el('p', x, c); if (l === undefined) return box.replaceChildren(P('The keys could not be read. Check the internet.', 'muted'));
+  if (l === null) { $('hKey').textContent = 'Not ready yet'; return box.replaceChildren(P('The access rules in Firebase must be renewed once before keys work. Until then everything goes on as before.')); }
+  const mine = l.find((k) => k && k.email === me.email), free = l.findIndex((k) => !k), bosses = officers.filter((o) => isBoss(o) && !l.some((k) => k && k.email === o.email)), kids = [P('Who holds a key needs no second person: for Admins, the final IDs, a backup, real patients and emptying Logistics. Every use is written in the history above. Deleting patient records always takes two people.'), P('There are only two keys. Only an Admin can get one. Is there no spare one? Then a holder hands over their own.', 'muted')];
+  $('hKey').textContent = l.filter(Boolean).length + ' of 2 given' + (mine ? ', you have one' : '');
+  l.forEach((k, i) => { const d = el('div', undefined, 'box'), r = el('div', undefined, 'row'), slot = String(i + 1); d.id = 'key' + slot; d.append(el('b', 'Key ' + slot + ': ' + (k ? (k.name || k.email) + (k.email === me.email ? ' (you)' : '') : 'spare'))); if (k) d.append(P(k.email + ', since ' + when(k.at), 'muted'));
+    const can = k ? true : i === free, own = k && k.email === me.email, list = k ? bosses : mine ? bosses.filter((o) => o.email !== me.email) : bosses; if (!can) { box.append(d); kids.push(d); return; }
+    if (list.length) { const s = el('select'), b = el('button', k ? 'Hand over' : 'Give this key', 'main'); s.setAttribute('aria-label', 'Who gets key ' + slot); s.append(...list.map((o) => { const x = el('option', (o.name || o.email) + (o.email === me.email ? ' (you)' : '')); x.value = o.email; return x; })); if (!k && !mine && list.some((o) => o.email === me.email)) s.value = me.email; b.onclick = () => moveKey(slot, officers.find((o) => o.email === s.value), own || (!k && !!mine), k); r.append(s, b); }
+    if (k) { const b = el('button', own ? 'Put my key back' : 'Take this key away'); b.onclick = () => moveKey(slot, null, own, k); r.append(b); } if (!own && !(!k && mine)) d.append(P('This needs a second person.', 'muted')); d.append(r); kids.push(d); });
+  box.replaceChildren(...kids);
+}
+async function moveKey(slot, o, alone, k) {
+  const text = o ? 'Give master key ' + slot + ' to ' + (o.name || o.email) + ' (' + o.email + ')' + (k ? '. ' + (k.name || k.email) + ' has no key any more' : '') + '.' : 'Take away master key ' + slot + ' of ' + (k.name || k.email) + ' (' + k.email + ').', work = () => B.setKey(slot, o); $('keybox').querySelectorAll('button').forEach((b) => { b.disabled = true; }); say('sKey', 'One moment…');
+  try { const r = alone ? (await work(), true) : await twoPeople(B, 'key', slot + ' ' + (o ? o.email : 'none'), text, work, () => {}); say('sKey', !r ? 'Cancelled. Nothing was changed.' : r.later ? 'Asked. Send the link to the second person: open Second person at the top and press Copy the link.' : 'Done. ' + text, r && !r.later ? 'ok' : ''); } catch (e) { say('sKey', B.why(e), 'bad'); } await paintKeys();
+}
+$('cKey').ontoggle = () => { if ($('cKey').open) paintKeys(); };
 
 // ---------- Main Incident Commander ----------
 let icPick = null;
